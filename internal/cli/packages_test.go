@@ -12,6 +12,7 @@ import (
 
 	"github.com/akira-toriyama/glyph/v6/internal/bump"
 	"github.com/akira-toriyama/glyph/v6/internal/core"
+	"github.com/akira-toriyama/glyph/v6/internal/github"
 	"github.com/akira-toriyama/glyph/v6/internal/testutil"
 )
 
@@ -1148,11 +1149,15 @@ func TestBumpPackagesScalarsDescribeNoLine(t *testing.T) {
 // from one clock (tick), a second apart, so that order is the fixture's and
 // not the machine's: commits made within one second leave git's order to
 // how it traversed the merges.
+//
+// With under set (newCrissCrossUnder), A and B each land one commit under
+// that message before a and b — haiku/a0.go and curry/b0.go — and under is
+// the one held sits on: in the union and released on every line, as held is.
 type crissCross struct {
-	t                          *testing.T
-	dir, a, b, held, side, fix string
-	union                      []string
-	clock                      int
+	t                                 *testing.T
+	dir, a, b, held, side, under, fix string
+	union                             []string
+	clock                             int
 }
 
 // tick stamps the next commit one second after the last.
@@ -1172,6 +1177,11 @@ func (cc *crissCross) touch(message, path string) string {
 
 func newCrissCross(t *testing.T, messageA, messageB, side string) crissCross {
 	t.Helper()
+	return newCrissCrossUnder(t, messageA, messageB, side, "")
+}
+
+func newCrissCrossUnder(t *testing.T, messageA, messageB, side, under string) crissCross {
+	t.Helper()
 	cc := crissCross{t: t, dir: testutil.NewTwoLineRepo(t)}
 	git := func(args ...string) string { cc.tick(); return testutil.Git(t, cc.dir, "akira-toriyama", args...) }
 	if side != "" {
@@ -1179,10 +1189,17 @@ func newCrissCross(t *testing.T, messageA, messageB, side string) crissCross {
 		cc.side = cc.touch(side, "haiku/c.go")
 		git("checkout", "-q", "main")
 	}
+	var underA, underB string
 	git("checkout", "-q", "-b", "A")
+	if under != "" {
+		underA = cc.touch(under, "haiku/a0.go")
+	}
 	a := cc.touch(messageA, "haiku/a.go")
 	git("checkout", "-q", "main")
 	git("checkout", "-q", "-b", "B")
+	if under != "" {
+		underB = cc.touch(under, "curry/b0.go")
+	}
 	b := cc.touch(messageB, "curry/b.go")
 	git("checkout", "-q", "A")
 	git("merge", "-q", "--no-ff", "-m", "Merge branch 'B' into A", b)
@@ -1203,9 +1220,11 @@ func newCrissCross(t *testing.T, messageA, messageB, side string) crissCross {
 	// which both tags hold.
 	base := git("merge-base", "--octopus", "haiku/v0.1.0", "curry/v0.1.0")
 	held := a
+	cc.under = underA
 	switch base {
 	case a:
 		held = b
+		cc.under = underB
 	case b:
 	default:
 		t.Fatalf("the union starts at %.7s, want one of the criss-cross's two common ancestors %.7s and %.7s", base, a, b)
@@ -1218,6 +1237,9 @@ func newCrissCross(t *testing.T, messageA, messageB, side string) crissCross {
 		if !slices.Contains(strings.Fields(git("log", "--format=%H", tag)), held) {
 			t.Fatalf("%s does not hold %.7s, so it is not released on every line", tag, held)
 		}
+	}
+	if cc.under != "" && !slices.Contains(union, cc.under) {
+		t.Fatalf("the union %.7s..HEAD does not walk %.7s, the commit under %.7s", base, cc.under, held)
 	}
 	if cc.side != "" && slices.Index(union, cc.side) < slices.Index(union, held) {
 		t.Fatalf("the walk visits %.7s before the side commit %.7s, want the side commit first", held, cc.side)
@@ -1299,6 +1321,185 @@ func TestSinceTagPackagesCommitReleasedOnEveryLineIsDroppedNotRefused(t *testing
 				t.Errorf("notes --since-tag shares the walk and exited %d, want 0\nstderr: %s", code, stderr)
 			}
 		})
+	}
+}
+
+// The two sentences a listing at GitHub's cap gets under the criss-cross's
+// pull #7: the warning of a truncated listing, and the notice of one whose
+// merge point every line has released with nothing unreleased left uncounted.
+const (
+	heldCapWarning = "pull request #7 returned 250 commits — GitHub truncates this listing at 250, so some commits (and their sigils) may be missing from the verdict"
+	heldCapNotice  = "::notice::glyph: pull request #7 returned 250 commits — GitHub truncates this listing at 250, but every line has already released the pull's merge point, so no commit past the cap is unreleased and uncounted: nothing is missing from the verdict"
+)
+
+// cappedAtHeld is the stand-in's routes for pull #7 merged at the
+// criss-cross's held commit with a listing at GitHub's cap: PullCommitsCap
+// commits no repository holds, each a :memo:= under haiku/, the last one
+// replaced by last when it is set. Every commit of aside names #7 as a pull
+// that carries it, so it stands aside for the held commit; the rest of the
+// union names no pull.
+func cappedAtHeld(cc crissCross, last string, aside ...string) map[string]string {
+	pull := `[` + apiPullRef(7, "2026-07-22T00:00:00Z", cc.held) + `]`
+	routes := map[string]string{}
+	for _, sha := range cc.union {
+		routes[commitPullsPath(sha)] = `[]`
+	}
+	routes[commitPullsPath(cc.held)] = pull
+	for _, sha := range aside {
+		routes[commitPullsPath(sha)] = pull
+	}
+	listing := make([]string, github.PullCommitsCap)
+	for i := range listing {
+		sha := fmt.Sprintf("c%03d", i)
+		listing[i] = apiCommit(sha, "akira-toriyama", fmt.Sprintf(":memo:= document part %d", i))
+		routes[commitFilesPath(sha)] = apiFiles("haiku/a.go")
+	}
+	if last != "" {
+		listing[len(listing)-1] = last
+	}
+	routes[pullCommitsPath(7)] = `[` + strings.Join(listing, ",") + `]`
+	return routes
+}
+
+// TestSinceTagPackagesCappedListingAtAReleasedMergePointIsNotAShortfall: a
+// pull's listing at GitHub's cap whose merge point every line has released
+// leaves nothing unreleased unread, so the walk is complete — release hands
+// down its verdict and the notice replaces the cap warning — unless a commit
+// stood aside for the pull and nothing represented it
+// (TestSinceTagPackagesCappedListingAtAReleasedMergePointIsTruncatedOverACommitThatStoodAside).
+// A commit past the cap that the released branch holds under no sha of its
+// own is governed by the merge point, released on every line; the refusal
+// this arm used to hand down named no line and a tag both lines already sat
+// past (measured 2026-11-24 and again 2026-11-29: exit 4 on the first row
+// here; DESIGN §4.1, "The walk is one walk").
+//
+// The rows are what can stand aside for such a pull without making it a
+// truncation: nothing; a commit every line has released too — a merge-merged
+// pull's own branch commit under the released merge point — which is behind
+// every line's tag; and a commit the capped listing does return, which the
+// expansion folds, so its sigil moves the line it is placed on.
+func TestSinceTagPackagesCappedListingAtAReleasedMergePointIsNotAShortfall(t *testing.T) {
+	const side = ":sparkles:^ add a season"
+	for name, tc := range map[string]struct {
+		side, under string
+		routes      func(cc crissCross) map[string]string
+		next        string
+		counted     func(cc crissCross) []string
+	}{
+		"nothing stood aside for the pull": {
+			routes:  func(cc crissCross) map[string]string { return cappedAtHeld(cc, "") },
+			next:    "v0.1.1",
+			counted: func(cc crissCross) []string { return []string{cc.fix} },
+		},
+		"the commit that stood aside is released on every line": {
+			under:   ":memo:= document a draft",
+			routes:  func(cc crissCross) map[string]string { return cappedAtHeld(cc, "", cc.under) },
+			next:    "v0.1.1",
+			counted: func(cc crissCross) []string { return []string{cc.fix} },
+		},
+		"the commit that stood aside is the listing's last entry": {
+			side: side,
+			routes: func(cc crissCross) map[string]string {
+				routes := cappedAtHeld(cc, apiCommit(cc.side, "akira-toriyama", side), cc.side)
+				routes[commitFilesPath(cc.side)] = apiFiles("haiku/c.go")
+				return routes
+			},
+			next:    "v0.2.0",
+			counted: func(cc crissCross) []string { return []string{cc.side, cc.fix} },
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			cc := newCrissCrossUnder(t, "Document a (#7)", "Document b (#8)", tc.side, tc.under)
+			usePR(t, dryServer(t, tc.routes(cc)))
+			t.Chdir(cc.dir)
+			said := func(command, stderr string) {
+				t.Helper()
+				if !strings.Contains(stderr, heldCapNotice) {
+					t.Errorf("%s must say why the capped listing is no shortfall:\n  %s\nstderr: %s", command, heldCapNotice, stderr)
+				}
+				if strings.Contains(stderr, "may be missing from the verdict") {
+					t.Errorf("%s warned that commits may be missing from the verdict, which is false here:\nstderr: %s", command, stderr)
+				}
+			}
+
+			code, stdout, stderr := runGlyph(t, "release", "--dry-run")
+			if code != 0 {
+				t.Fatalf("release --dry-run exited %d, want 0 — nothing unreleased is unread\nstdout: %s\nstderr: %s", code, stdout, stderr)
+			}
+			if want := "dry run: the upsert would create the rolling draft haiku/" + tc.next; !strings.Contains(stderr, want) || strings.Contains(stderr, "the rolling draft curry/") {
+				t.Errorf("release --dry-run must plan haiku's draft and none for curry:\n  %s\nstderr: %s", want, stderr)
+			}
+			said("release --dry-run", stderr)
+
+			code, stdout, stderr = runGlyph(t, "release", "--dry-run", "--json")
+			if code != 0 {
+				t.Fatalf("release --dry-run --json exited %d, want 0\nstderr: %s", code, stderr)
+			}
+			if res := decodeJSON[releaseVerdictLines](t, stdout); len(res.Packages) != 2 || res.Packages[0].Tag != "haiku/"+tc.next || res.Packages[1].Action != "none" {
+				t.Errorf("release --dry-run --json = %+v, want haiku's draft at %s and no curry release", res.Packages, tc.next)
+			}
+
+			code, stdout, stderr = runGlyph(t, "bump", "--since-tag")
+			if code != 0 || strings.TrimSpace(stdout) != "haiku/"+tc.next {
+				t.Errorf("bump --since-tag = exit %d %q, want 0 and haiku/%s alone\nstderr: %s", code, stdout, tc.next, stderr)
+			}
+			said("bump --since-tag", stderr)
+
+			code, stdout, stderr = runGlyph(t, "bump", "--since-tag", "--json")
+			if code != 0 {
+				t.Fatalf("bump --since-tag --json exited %d, want 0\nstderr: %s", code, stderr)
+			}
+			res := decodeJSON[packagesVerdict](t, stdout)
+			h, c := res.Packages[0], res.Packages[1]
+			var counted []string
+			for _, commit := range h.Commits {
+				counted = append(counted, commit.SHA)
+			}
+			if want := tc.counted(cc); h.Path != "haiku" || h.Next != tc.next || !slices.Equal(counted, want) {
+				t.Errorf("haiku = %+v, want %s over %v", h, tc.next, want)
+			}
+			if c.Path != "curry" || c.Level != "none" || len(c.Commits) != 0 {
+				t.Errorf("curry = %+v, want none: nothing is pending on it", c)
+			}
+			said("bump --since-tag --json", stderr)
+		})
+	}
+}
+
+// TestSinceTagPackagesCappedListingAtAReleasedMergePointIsTruncatedOverACommitThatStoodAside:
+// a commit of the range that names a merged pull stands aside for that pull's
+// merge point, and when the pull's listing is capped and does not return it,
+// nothing folds it — the pull did expand, so no lost pull is named. Where
+// such a commit is unreleased on some line, the capped listing is a
+// truncation although every line has released the merge point: release
+// refuses at 4 and names, per line whose range holds the commit, a tag at or
+// past the commit — never the merge point, which every line already passed.
+// Answered as no shortfall, the release goes out short by the commit, in
+// silence (measured 2026-11-29 with the truncation switched off at a released
+// merge point: exit 0, haiku/v0.1.1, and the side commit's ^ on no line).
+func TestSinceTagPackagesCappedListingAtAReleasedMergePointIsTruncatedOverACommitThatStoodAside(t *testing.T) {
+	cc := newCrissCross(t, "Document a (#7)", "Document b (#8)", ":sparkles:^ add a season")
+	usePR(t, dryServer(t, cappedAtHeld(cc, "", cc.side)))
+	t.Chdir(cc.dir)
+
+	code, stdout, stderr := runGlyph(t, "release", "--dry-run")
+	if code != 4 || stdout != "" {
+		t.Fatalf("release --dry-run = exit %d stdout %q, want 4: the side commit %.7s stood aside for #7 and nothing counted it\nstderr: %s", code, stdout, cc.side, stderr)
+	}
+	msg := decodeErrorEnvelope(t, stderr[strings.Index(stderr, "{"):]).Message
+	if want := "merged pull request #7 returned the maximum 250 commits"; !strings.Contains(msg, want) {
+		t.Errorf("the refusal must name the capped pull (%q):\n%s", want, msg)
+	}
+	if want := "cut a tag on every line whose range holds what the walk cannot read, the commits that stood aside for merged pull request #7 and its listing did not return — a haiku/ tag at or past " + cc.side[:7] + " / a curry/ tag at or past " + cc.side[:7]; !strings.HasSuffix(msg, want) {
+		t.Errorf("the remedy must name, per line, a tag at or past the commit that stood aside:\n  %s\n%s", want, msg)
+	}
+	if strings.Contains(msg, "merge point") || strings.Contains(msg, cc.held[:7]) {
+		t.Errorf("every line has released #7's merge point, so the remedy must not send a tag there:\n%s", msg)
+	}
+
+	_, _, stderr = runGlyph(t, "bump", "--since-tag")
+	if !strings.Contains(stderr, heldCapWarning) || strings.Contains(stderr, "every line has already released the pull's merge point") {
+		t.Errorf("bump --since-tag must warn that the capped listing may leave commits out of the verdict, and not call it whole:\nstderr: %s", stderr)
 	}
 }
 

@@ -1,0 +1,13 @@
+diff --git a/internal/walk/expand.go b/internal/walk/expand.go
+index 53da301..5e289de 100644
+--- a/internal/walk/expand.go
++++ b/internal/walk/expand.go
+@@ -385,7 +385,7 @@ func (w *walk) expand(ctx context.Context, m *merged, canonical string) error {
+ 	// still be unreleased is one the branch holds under its own sha, which
+ 	// stood aside for this pull; whether anything represented it is known
+ 	// only at the close (closeCapped).
+-	if m.capped && w.ranges.releasedEverywhere(canonical) {
++	if false {
+ 		w.cappedReleased = append(w.cappedReleased, cappedPull{number: number, listed: len(listing)})
+ 	} else if m.capped {
+ 		w.warnCapped(number, len(listing))

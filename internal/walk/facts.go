@@ -2,6 +2,7 @@ package walk
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/akira-toriyama/glyph/v6/internal/github"
@@ -56,15 +57,26 @@ type Facts struct {
 	// used second-best evidence".
 	dropped []string
 	// truncated are pulls whose commit listing came back at GitHub's hard cap
-	// (github.PullCommitsCap), in walk order: the API stops at that many
+	// (github.PullCommitsCap) with a commit past it that may be unreleased,
+	// in walk order, those of truncatedAside last: the API stops at that many
 	// however far the pagination follows, so the commits past it are
 	// unreachable, not absent, and any one could carry the deciding sigil.
+	// Under [[packages]] a capped listing whose merge point every line has
+	// released is here only when a commit that stood aside for the pull is
+	// left uncounted on a line that has not released it (walk.closeCapped);
+	// otherwise nothing unreleased is unread and the walk is complete.
 	truncated []int
+	// truncatedAside are the pulls of truncated whose merge point every line
+	// has released: what the walk could not read of them is the commits that
+	// stood aside for them and no expansion represented, so Remedy sends the
+	// tags at or past those commits and names no merge point for them.
+	truncatedAside []int
 	// truncatedTags is, under [[packages]], the tag that takes the truncated
-	// pulls out of each line whose range holds a merge point of theirs, as
-	// lineTags words a wedge's: a commit past the cap may touch any line, and
-	// a bare tag is no line's. "" on the single line, whose one tag needs no
-	// naming.
+	// pulls out of each line whose range holds what the walk could not read
+	// of them — a pull's merge point, or a commit that stood aside for a pull
+	// of truncatedAside — as lineTags words a wedge's: a commit past the cap
+	// may touch any line, and a bare tag is no line's. "" on the single line,
+	// whose one tag needs no naming.
 	truncatedTags string
 	// shallow: this checkout is a --depth clone, so git cannot answer the
 	// footprint question at all — a commit it does not HAVE is
@@ -198,6 +210,9 @@ func (f Facts) Remedy() string {
 		at := make([]string, len(f.truncated))
 		for i, n := range f.truncated {
 			at[i] = fmt.Sprintf("merged pull request #%d's merge point", n)
+			if slices.Contains(f.truncatedAside, n) {
+				at[i] = fmt.Sprintf("the commits that stood aside for merged pull request #%d and its listing did not return", n)
+			}
 		}
 		step := "cut a tag at or past what the walk cannot read, " + strings.Join(at, " and ")
 		if f.truncatedTags != "" {

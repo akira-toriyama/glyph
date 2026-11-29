@@ -2295,7 +2295,9 @@ when the walk **read** the range. A walk that came back short — every commit
 unknown to the queried repository, a merged pull whose merge point nothing
 resolved, a merge commit or a message no pattern claims that GitHub had not
 indexed, a pull whose commit listing GitHub
-**truncated** at its 250 cap, a **shallow** checkout in which git cannot place
+**truncated** at its 250 cap (under `[[packages]]` a listing at the cap is one
+only where it can leave an unreleased commit unread — §4.1, "The walk is one
+walk"), a **shallow** checkout in which git cannot place
 a listed commit at all, or under `[[packages]]` a commit's file listing GitHub
 capped or would not give (§4.1) — hands down the same empty fold as a range
 that genuinely holds nothing, and glyph acted on both alike: it deleted
@@ -3572,6 +3574,50 @@ pull's inner commit at such a merge point was refused by both (measured
 output byte for byte;
 `TestSinceTagPackagesCommitReleasedOnEveryLineIsDroppedNotRefused` builds the
 history, mutation row `packages-walk-refuses-a-commit-every-line-released`).
+The capped-listing arm asks the same question of a pull GitHub listed at its
+250 cap. What such a listing leaves unread is the pull's commits past the
+cap, and each is unreleased only where its governing identity is: one the
+released branch holds under no sha of its own is governed by the pull's merge
+point, so it is unreleased on the lines whose range holds the merge point;
+one the branch holds under its own sha is in the walk's log, where it stood
+aside for the pull, and is unreleased on the lines whose range holds it. When
+some line's range holds the merge point — always on the single line — the
+truncation is recorded at the expansion, unchanged. When none does, the
+answer waits for the walk's close (`walk.closeCapped`), because whether
+another expansion represented a commit that stood aside is known only then.
+With no commit that stood aside for the pull left both unrepresented and
+unreleased on some line, the listing is no truncation: the walk is complete,
+and one notice — the pull, the cap, and that every line has released its
+merge point — replaces the cap warning, whose "may be missing from the
+verdict" would be false. Otherwise it is one, recorded after those the
+expansions recorded, and release's refusal names, per line whose range holds
+such a commit, a tag at or past that commit, not the merge point every line
+has passed. A commit that stood aside and every line has released — a
+merge-merged pull's own branch commits under a released merge commit, a
+rebase's copies — is behind every line's tag and makes no truncation. Before
+this the arm recorded every capped listing: on the criss-cross above, with
+the held commit the squash of a pull listed at the cap, `release --dry-run`
+exited 4 on "cut a tag at or past what the walk cannot read, merged pull
+request #7's merge point" — no line named, and both lines' tags already past
+that merge point — while `bump --since-tag` answered `haiku/v0.1.1` under the
+cap warning (measured 2026-11-24 on 161efd9 and bc9d00a over a stand-in API;
+`release --dry-run`'s exit 4 again 2026-11-29 on 12405d2). Rejected: keeping
+the refusal and rewording it — what clears it is that the lines' tags share a
+common ancestor past the merge point, which no "cut a tag at or past X"
+sentence states, and glyph would refuse while knowing nothing unreleased is
+unread; and dropping the truncation at a released merge point
+unconditionally — a commit of the range that stood aside for the pull and
+that the capped listing did not return is counted by nothing, the pull having
+expanded, so the release goes out short in silence (measured 2026-11-29 on
+12405d2 with the arm switched off there: exit 0 and `haiku/v0.1.1`, an
+unreleased `^` commit on no line).
+`TestSinceTagPackagesCappedListingAtAReleasedMergePointIsNotAShortfall` and
+`TestSinceTagPackagesCappedListingAtAReleasedMergePointIsTruncatedOverACommitThatStoodAside`
+build the rows; mutation rows
+`packages-walk-refuses-a-capped-listing-at-a-released-merge-point`,
+`packages-walk-drops-a-commit-that-stood-aside-for-a-capped-listing-at-a-released-merge-point`
+and
+`packages-walk-refuses-a-capped-listing-at-a-released-merge-point-over-a-commit-every-line-released`.
 A commit two pulls list is judged under each sighting's governing identity —
 a squash-merged pull's inner commit under that pull's merge point, a landed
 commit under its landing site whichever pull lists it — and one judged
