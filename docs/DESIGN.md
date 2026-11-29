@@ -5752,618 +5752,753 @@ for the attestation verify.
 
 ## 7. Repository preconditions (`glyph doctor`)
 
+**`doctor` machine-checks the repository configuration glyph never observes.**
 Everything above assumes repository configuration glyph never observes: that the
 repo squash-merges, that the squash subject and body policy leave a subject the
-repository's patterns can classify on `main`, that a caller pins a concrete tag. When one of those drifts
-nothing turns red — the workflows are green and the verdict is simply computed
-over a repository that no longer matches the model. The 2026-07-21 fleet
-measurement found 31 of 34 non-archived repos allowing merge commits and rebase
-merges, and `glyph-test` sitting on `squash_merge_commit_title = PR_TITLE` /
+repository's patterns can classify on `main`, that a caller pins a concrete tag.
+When one of those drifts nothing turns red — the workflows are green and the
+verdict is simply computed over a repository that no longer matches the model.
+The 2026-07-21 fleet measurement found 31 of 34 non-archived repos allowing
+merge commits and rebase merges, and `glyph-test` sitting on
+`squash_merge_commit_title = PR_TITLE` /
 `squash_merge_commit_message = PR_BODY`; nothing detected either until a human
 ran `gh api` by hand. `doctor` is the machine-checkable half of that, and the
 prevention side of t-7zt7 (a merge-commit PR vanishing from the release walk).
 
-The checks follow no vocabulary, and they guard two layers. Three checks read
-the CONFIG: `glyph-toml-loads` — `glyph.toml` exists at the checkout's top
-level and loads, v2's config-first invariant, which until this check had no
-machine verification anywhere (the fleet reality it exists for: a repository
-whose pin moves before its config exists fails every gate at exit 2, with
-nothing having said so in advance) — and the two package checks §4.1 argues,
-`package-paths-exist` and `root-line-tags`. The rest guard the WALK (squash
-policy, pins, hooks), which is grammar-free since v2: every walk precondition
-holds whatever the repository's `glyph.toml` says.
+**The doctor checks follow no vocabulary, and they guard two layers.** Three
+checks read the CONFIG: `glyph-toml-loads` — `glyph.toml` exists at the
+checkout's top level and loads, v2's config-first invariant, which until this
+check had no machine verification anywhere (the fleet reality it exists for: a
+repository whose pin moves before its config exists fails every gate at exit 2,
+with nothing having said so in advance) — and the two package checks §4.1
+argues, `package-paths-exist` and `root-line-tags`. The rest guard the WALK
+(squash policy, pins, hooks), which is grammar-free since v2: every walk
+precondition holds whatever the repository's `glyph.toml` says.
 
-Shape: independent checks → one report object → an exit on the aggregate.
-**Read-only, always** — a diagnostic that mutates cannot be run casually, and
-this one is meant to be. Each finding carries a stable kebab-case id (branch on
-that, never on the prose), the observed and expected values, what breaks, and the
-concrete command or edit that resolves it — a `gh api -X PATCH` only for the
-repository-settings checks. Independence is structural: one unreadable input
-degrades *that* check to `unknown` and no other, and `unknown` is deliberately
-distinguishable from `fail` — "we could not check" is not "it is fine", so
-neither exits 0.
+**Doctor's shape is independent checks → one report object → an exit on the
+aggregate.**
 
-The line between the two is drawn on what the API **said**, not on whether the
-call returned an error (`github.IsRepoRefused`). A 401, a 403 that is no rate limit
+**Doctor is read-only, always.** A diagnostic that mutates cannot be run
+casually, and this one is meant to be.
+
+**Each doctor finding carries a stable id, both values, what breaks and its
+fix.** Each finding carries a stable kebab-case id (branch on that, never on the
+prose), the observed and expected values, what breaks, and the concrete command
+or edit that resolves it — a `gh api -X PATCH` only for the repository-settings
+checks.
+
+**Doctor's checks are independent, and `unknown` is not `fail`.** Independence
+is structural: one unreadable input degrades *that* check to `unknown` and no
+other, and `unknown` is deliberately distinguishable from `fail` — "we could not
+check" is not "it is fine", so neither exits 0.
+
+**Doctor draws the line between `fail` and `unknown` on what the API said.** The
+line between the two is drawn on what the API **said**, not on whether the call
+returned an error (`github.IsRepoRefused`). A 401, a 403 that is no rate limit
 and a 404 from the repository read are answers about the credential — it is
-rejected, it is refused this repository, or there is no such repository *for this
-credential* — and fail at `3`, with a credential to configure as the fix. A rate
-limit, a 5xx that outlived the retry schedule, a dead socket or a body that would
-not parse is no answer at all: nothing about the repository was observed, so it is
-`unknown` at `4`, the same code every other glyph command gives that failure, and
-the fix is to re-run. Collapsing the two the other way made a transient GitHub
-outage tell the fleet's CI wrappers — which branch on `jq -e '.error.code == 3'`
-to hard-fail and treat everything else as retryable infra — that the repository was
-misconfigured, and never retry. Drawing the line at the 404 alone told them a
-rejected token was retryable infra, and reported it as "GitHub did not answer"
-(measured at 2f9428a). A verdict command still exits `4` on a 401 (`bump --pr`,
-measured 2026-11-04): for it a read failed, while doctor was asked whether this
-credential can read the repository.
-A rate limit is told from a refusal on the answer itself: a primary limit carried
-`X-RateLimit-Remaining: 0` and no `Retry-After`, a permission 403 a nonzero count
-(both measured against api.github.com on 2026-11-04: the anonymous search budget
-run dry, and a repository's Actions permissions read without the grant), and GitHub
-documents a secondary limit as carrying `Retry-After`, the count at 0, or neither
-and only its message, so any of the three keeps it on the no-answer side
-(`TestRepositoryClassifiesAnAnswerApartFromNoAnswer`). The settings checks that
-never ran take their remedy from the same split: they told a 502 to fix the
-credential beside a token check telling it to wait
+rejected, it is refused this repository, or there is no such repository *for
+this credential* — and fail at `3`, with a credential to configure as the fix. A
+rate limit, a 5xx that outlived the retry schedule, a dead socket or a body that
+would not parse is no answer at all: nothing about the repository was observed,
+so it is `unknown` at `4`, the same code every other glyph command gives that
+failure, and the fix is to re-run. Collapsing the two the other way made a
+transient GitHub outage tell the fleet's CI wrappers — which branch on
+`jq -e '.error.code == 3'` to hard-fail and treat everything else as retryable
+infra — that the repository was misconfigured, and never retry. Drawing the line
+at the 404 alone told them a rejected token was retryable infra, and reported it
+as "GitHub did not answer" (measured at 2f9428a). A verdict command still exits
+`4` on a 401 (`bump --pr`, measured 2026-11-04): for it a read failed, while
+doctor was asked whether this credential can read the repository. A rate limit
+is told from a refusal on the answer itself: a primary limit carried
+`X-RateLimit-Remaining: 0` and no `Retry-After`, a permission 403 a nonzero
+count (both measured against api.github.com on 2026-11-04: the anonymous search
+budget run dry, and a repository's Actions permissions read without the grant),
+and GitHub documents a secondary limit as carrying `Retry-After`, the count at
+0, or neither and only its message, so any of the three keeps it on the
+no-answer side (`TestRepositoryClassifiesAnAnswerApartFromNoAnswer`). The
+settings checks that never ran take their remedy from the same split: they told
+a 502 to fix the credential beside a token check telling it to wait
 (`TestDoctorSplitsTheRepoReadOnWhatTheAPISaid`, mutation rows
 `doctor-reads-a-credential-answer-as-no-answer`,
 `doctor-reads-any-403-as-a-credential-answer` and
 `doctor-settings-tell-an-outage-to-fix-the-credential`).
 
-The severities are the argued part:
+**The severities below are the argued part of doctor.**
 
-- **`glyph.toml` missing or unloadable ⇒ fail.** The verdict commands exit `2`
-  on a missing config because for *them* the invocation was the mistake — the
-  caller assumed a v2 repository. `doctor` was asked whether the repository
-  satisfies glyph's preconditions, and an observed absence is the honest answer
-  no: the whole gate is down, at `3` like every other violated precondition. A
-  file that exists but does not load is the same failure carrying the loader's
-  own error (the loader rejects rather than repairs — no silent none). So is a
-  path that holds something other than a regular file — a directory, a named
-  pipe, a socket, a device, or a symbolic link that resolves to no file: the
-  loader stats it and never opens it, so what is there was observed, and the
-  fix is the missing file's behind a removal (t-zvax: before the stat a
-  directory graded `unknown` with "fix the file permissions" as its fix, and a
-  named pipe hung `doctor` in the read, measured 2026-10-20 at `ec53ed3`; read
-  through `os.Stat` alone (the state mutation row
-  `config-stat-reads-a-broken-link-as-missing-or-unreadable` restores), a
-  looping link, one through a file or one to an over-long name grades
-  `unknown` with that same fix, and a link to nothing fails with the missing
-  file's fix, which `glyph init` refuses;
-  `TestConfigNotARegularFileIsAFailure`, mutation rows
-  `doctor-grades-a-non-file-glyph-toml-could-not-run` and
-  `doctor-tells-a-non-file-glyph-toml-to-edit-its-keys`). Only content that was
-  never *observed* — a read the filesystem refused (permission denied, an I/O
-  fault), no top level to resolve the path against — is `unknown` at `4`.
-- **`allow_squash_merge` false ⇒ fail.** *Not* because only a squash commit
-  resolves — every style does (`glyph doctor --help` states the mechanism, §4
-  the walk). What squash-off removes is not a fallback — it is the guarantee
-  that a pull request is resolved all-or-nothing: a squash-merged pull is
-  either expanded or fallen back on, while every multi-commit landing has a
-  partial state. Measured (`TestSinceTagMergeCommitReproducesVerdictWhenFullyDark`):
-  fully dark, a merge-merged pull reproduces its live verdict (`minor` either
-  way); with only the merge point at 422, the same repository is a lost pull —
-  an incomplete walk, which `release` refuses at exit `4` (§4) and
-  `bump`/`notes` report at two warnings. A rebase splits them the other way: it
-  writes new shas that appear in no pull's listing, so a replayed commit
-  classified during the lag is folded in again when the last one expands the
-  pull. Which failures reach the fallback at all is §4's rule (a 422 only). The
-  cost of a dark API under squash is that a squash of TWO or more commits
-  besides merge commits carries the PR title, so the fallback reads one
-  subject the range walk never saw. `lint
-  --pr` is that subject's own gate — CONTRIBUTING ratifies the title as a
-  commit subject and lint.yml runs it beside the range — so the
-  fallback now reads a *linted* subject, though only as reliably as the gate's
-  trigger re-fires on a retitle, which takes `edited` in the caller's `types:`:
-  GitHub's default list leaves it out (`TestLintCallersRefireOnARetitle`). Measured
-  `minor` → `patch`, and `minor` → `none` for a title
-  with no gitmoji — `TestSinceTagSquashMultiCommitDivergesWhenAPIDark`,
-  `TestSinceTagNonGitmojiPRTitleCountsNoneWhenDark`. One wrong level on one pull, versus a whole pull lost.
-- **`allow_merge_commit` / `allow_rebase_merge` true ⇒ advice, not failure.** A
-  merge commit *used* to be data loss (the walk dropped every commit with 2+
-  parents before resolving it, so the PR vanished — t-7zt7); with the walk expanding merge commits correctly it costs
-  no bump while the API answers, and none at full darkness either — the branch
-  commits are on `main` and classify themselves. What is left is the squash-only
-  house convention plus one *loud* window per style: an unresolved merge point
-  (API lag) is a lost pull that stops `release` at exit `4` until the re-run
-  resolves it (§4), and a rebase
-  whose listing the walk cannot align
-  against what landed — one that dropped a commit it was asked to replay, already
-  upstream or rebased empty — can still
-  fold a replayed commit in twice during the lag. Neither is the silent wrong
-  verdict `fail` is reserved for.
-  A rebase merge was never lenient either — the last replayed commit expands the
-  whole PR through the API and an unknown `:code:` inside it hard-fails exactly as a
-  squash's would, while the earlier replayed commits resolve as *covered* and are
-  skipped; it costs one round-trip per replayed commit and the dedup key, not
-  strictness. Failing over settings glyph handles correctly would train the fleet
-  to ignore the report, which is the one failure mode a voluntary check cannot
-  survive. The merge-commit severity is downstream of that fix: revert the fix and
-  it must move back to `fail`. It is downstream of the *loudness* too — advice only
-  holds while a lost pull stops `release` at exit 4 and `bump`/`notes` name it
-  (§4); silence either and this severity moves to `fail` with it. *Allowing* a
-  second method leaves squash there for the traffic that matters — which is why this is advice while turning squash
-  **off** is a failure.
-- **The squash title/message policy ⇒ fail.** `PR_TITLE` hands the PR title to
-  *every* squash, single-commit PRs included, so `main` fills with subjects the
-  repository's patterns cannot classify — and while GitHub has not indexed the
-  squash (the lag arm, right after a push) §4's fallback judges exactly that
-  message and counts none, so the bump is lost. `PR_BODY` drops the per-commit list that is the only
-  offline record of a PR's pre-squash types.
-- **Workflow pins ⇒ fail on any non-`vX.Y.Z` ref**, scanned in the LOCAL
-  checkout. Whether the pin is the *latest* release is deliberately NOT checked:
-  `glyph-pin-audit.yml` in `akira-toriyama/.github` already owns that question
-  fleet-wide, and a second implementation would be a second source of truth. The
-  scan's trap is that a `uses:`-shaped line need not be an executing step: every
-  reusable ships a COMMENTED caller stub containing `uses:` and a version that
-  is never the live pin (glyph's own carry the `@vX.Y.Z` placeholder; scan
-  comments and glyph reports that version as a pin, read the first match in
-  a file and you read the comment instead of the real line), and a fleet-sync
-  step *writes* stubs from a `run: |` heredoc, so the
-  scan must skip block scalars whole or it fails a repository over text it emits
-  rather than runs. Whole-line comments are dropped, block scalars are skipped by
-  indentation, `uses:` is only recognised as a YAML key — the line's own, or an
-  entry of a one-line flow mapping — and its value is read as a plain scalar, a
-  one-line block scalar or a flat flow-mapping entry, under the key plain or
-  quoted (each a spelling GitHub Actions runs, at step and at job level:
-  glyph-test-2 PR #32, 2026-11-24). The reader works on lines and is not a
-  YAML parser. It reads the spellings measured on GitHub (glyph-test-2 PRs #32
-  to #35) and answers could-not-run for the unread ones in those measurements
-  and in its tests' rows; for any other spelling its aim is could-not-run over
-  zero references, and it claims that only for the rows measured. It applies
-  one rule and no list of spellings. A reference is a token of a reference's shape — the
-  repository as the scan compares it, followed by `@…` or `/…@…` — outside a
-  comment. It is accounted for when it is (a) the value of a `uses:` read as
-  above, or one the scan reports unread at that `uses:` itself: an anchor
-  (`&a`) or a tag (`!!str`) on the value, an explicit `? uses` key with its
-  value on the `:` line, a block or flow value read any other way, a value on
-  the line(s) below an empty `uses:` (valid YAML; whether Actions runs it is
-  unmeasured); (b) text inside a block scalar under a key other than `uses`
-  whose header line carries no anchor; or (c) on a `key: value` line whose key
-  is not `uses` and whose value carries no anchor, when that line, cut only at
-  a certain comment, does not spell a `uses` key (the word `uses`, bare or in
-  one pair of quotes, then optional spaces and a colon) and holds no reference
-  before its first key colon (a colon followed by whitespace or ending the
-  line), or holds no reference and no such colon. A one-line flat flow mapping
-  is held to (c) as one line: one on which a glyph `uses:` was read is
-  accounted for whole although it spells a `uses` key
-  (`- {uses: …@v4.0.0, name: '…@main'}`, row m7a: one reference; r3s-ii, and
-  r3j-ii at job level), unless an entry holds a reference behind an anchor
-  (`name: &a '…@main'`, rows r3s-i and r3j-i: could-not-run); one on which
-  none was read and that spells a `uses` key is not (row m7b). A line (c)
-  refuses for spelling a `uses` key is reported with that reason and both ways
-  out: a reference a step or a job runs is written as a one-line `uses:`
-  value, and text clears as the text of a block scalar under its key or, in a
-  comment, as a whole-line comment. An anchor is `&name` where a node starts
-  (after the key's colon, a list dash, `[`, `{` or `,`, with at most a tag
-  before the value); `&name` inside a plain scalar's text is not one. Any other
-  token is a reference doctor does not read: could-not-run, never zero
-  references, quoting its line. `workflow-glyph-pins` always answers so; each
-  caller check, which never passes over a call it did not read, answers so when
-  that line names `.github/workflows/` or does not hold the reference whole (a
-  step's action reference calls no reusable and is the pin check's alone).
-  Aliases are neither resolved nor inspected: a reference an alias (`*a`) hands
-  to a `uses:` has its text at the anchor, an anchored node is never accounted
-  for, and that line is the one reported — so an alias of another action's
-  anchor reports nothing. What Actions was measured running are examples of the
-  rule, not its definition: a value carrying an anchor or a tag and an alias of
-  an anchor set on an earlier `uses:` value or under the top-level `env:`, each
-  at step and at job level, and at step level an explicit `? uses` key and an
-  anchor inside a flow-mapped step (glyph-test-2 PR #33, 2026-11-24); a
-  reference on the line after its `uses` key's line — after an anchor, a tag, a
-  tagged or anchored block header, or an explicit key's `:` (PR #34); and an
-  alias of a whole job or step, which needs no rule, since the anchored job or
-  step is ordinary block YAML the scan reads where it is written (PR #35, where
-  Actions also refused the merge key `<<` at job and at step level, in block
-  and in flow form). Three limits. (i) The scan works on lines, so glyph-shaped text
-  on a line (a)–(c) cannot place is reported as a reference doctor does not
-  read although Actions runs nothing there: a continuation line of a scalar
-  that spans lines, quoted or plain; a line of a flow collection that spans
-  lines and holds no `uses`; a keyless list item; and a trailing comment
-  behind a quote character, on a line the reader does not otherwise account
-  for (`- "x" # …@main`, row h5) — the reader cannot vouch for a `#` that
-  follows a quote character, so on such a line it takes a comment only from a
-  `#` that starts the line or follows whitespace with no quote character
-  before it — each clears on a `key: value` line of its own (c) that spells no
-  `uses` key, or inside a block scalar under a key (b); a reference that is a
-  mapping key (`env:` over `  …@v6.1.0: pinned`), which stands before its
-  line's first key colon and clears as the value of a key (`with:` over a
-  `pin:` line holding the reference, row N4; the mapping key is row z1); and
-  a `uses` key spelled where no step or job
-  reads one: inside a one-line value of another key
-  (`- run: 'echo "uses: …@main"'`, row g1q; `- run: '? uses : …@v6.1.0'`, row
-  f06; an action's `description: 'add uses: …@v6.1.0 to your workflow'`, row
-  g2), which clears only as the text inside a block scalar under its key (b);
-  in a comment behind a quote character on a `key: value` line
-  (`- name: "x" # uses: …@main`, row p4a3), which clears as a whole-line
-  comment (row p4a2) or with no quote character before its `#` (row p4a); and
-  in a flat flow mapping on which no glyph `uses:` was read
-  (`- {uses: actions/checkout@v4, name: '…@main'}`, row m7b), which clears
-  with the reference on a `key: value` line of its own (row m7c). (ii) A
-  reference a double-quoted scalar assembles with escapes has no token in the
-  text, so doctor does not see it (row lii-a). A `uses:` value a line
-  continuation assembles (`- uses: "…/actions/\` over `install@main"`, row
-  lii-b) is read up to the backslash and failed as naming no ref at all: the
-  verdict is a failure, and the detail's "no ref" is not what the file says.
-  (iii) The scanner that finds where a flow value or a comment ends takes a
-  quote behind a tag or an anchor for text and opens one after any colon, so
-  it can misplace either end and hide a `uses` entry from (a); (c) vouching
-  for no line that spells a `uses` key or holds a reference before its first
-  key colon, and the last loop searching a line cut only at a certain
-  comment, turn the measured cases (rows w01–w04, w06–w12, t1–t4, L3, L4 and
-  L7) into could-not-run. Two measured rows still answer zero references: a
-  multi-line flow mapping whose quoted scalar runs onto a line where a `#`
-  follows with no quote character before it, so the certain-comment cut
-  removes the `uses` entry behind it (`- {name: !!str 'a}` over
-  `    b # c', uses: …@main}`, row L1, and its job twin, row L2). For a
-  misjudged quote the reader claims nothing beyond those rows.
-  The
-  owner/repo match is case-insensitive because GitHub's resolution is —
-  `Akira-Toriyama/glyph/…@main` executes, and a case-sensitive scan called that
-  repository clean.
-  The scan reads the two places a glyph reference executes from, and nothing
-  else: the workflow files (`.github/workflows/*.y[a]ml` — GitHub reads
-  workflows from that directory alone, so a published reusable is there too)
-  and every action metadata file (`action.yml` / `action.yaml`) at any path.
-  GitHub runs a composite from wherever it sits — `uses: ./tools/installer` in
-  this repository's own runs, `owner/repo/<path>@ref` (a root `action.yml`:
-  `owner/repo@ref`) in a consumer's — and a moving ref inside a published
-  action changes under every consumer at once while no consumer's doctor can
-  see it: the ref is not in the consumer's tree. The scan once stopped at
-  `.github/actions` because that is where the first measured miss sat; nothing
-  makes an author keep a composite there either, and a checkout whose
-  `tools/installer/action.yml` and root `action.yml` pinned `@main` passed
-  (measured at adfc5e1 by the D2b ruling). Following the workflows' local
-  `uses: ./…` references instead was rejected: it never reaches a published
-  action nothing in the repository calls (the hub's `actions/*`), and the
-  references it would follow include runtime self-checkouts that are not in
-  the tree at all (`./.go-bite-hub/…`; glyph's own reusables did the same with
-  `./.glyph-action/…` until t-fzhx moved them to `$/`). The action files
-  are listed by git — tracked, the tracked files of an initialized submodule
-  included, plus untracked files no ignore rule excludes — resolved in
-  `internal/cli` beside the hooks directory, never by walking the filesystem,
-  whose "any path" includes what is not the repository: dependency checkouts
-  under ignored build directories can carry action files whose pins are
-  someone else's, and sill's ignored `.build` held 280,803 entries, a 2.9 s
-  walk where git answered in 20 ms (the ruling's measurement, 2026-09-29). It
-  takes two listings because git refuses `--recurse-submodules` beside
-  `--others` ("unsupported mode"), and a submodule's composite is code the
-  checkout runs — the filesystem walk caught one under `.github/actions` that a
-  single listing missed (the D2b review's measurement; the
-  `action-files-skip-submodules` row re-breaks it). When git cannot list them
-  the check is `unknown`,
-  like any unread input; a sparse-checkout entry, tracked but never put on
-  disk, is unread too, while a tracked file the working tree deleted is an
-  observed absence, as the workflows directory's is under a git-named root.
-  A workflows path the filesystem will not list leaves the action files read
-  all the same: a moving ref in one fails at `3` with the listing failure in
-  its details, since a defect observed outranks a blind spot beside it, and only
-  clean action files leave the check `unknown` (a regular file at the path exited
-  `4` with them unread, measured at 2f9428a;
-  `TestCheckWorkflowPinsReadsTheActionFilesPastAnUnlistableDirectory`, mutation
-  row `doctor-pin-scan-lets-an-unlistable-directory-outrank-a-defect`).
-  The price of "any path": an action file kept as a test fixture is judged
-  like a published one — which it is, since GitHub runs it for anyone who
-  names its path. `TestCheckWorkflowPinsScansCompositeActions`,
-  `TestActionFilesListsWhatGitCounts` and
-  `TestDoctorPinScanReadsEveryActionFileGitLists` hold it; mutation rows
-  `doctor-pin-scan-blind-to-composite-actions` (re-derived onto the listed
-  files), `doctor-pin-scan-reads-only-github-actions`,
-  `doctor-pin-scan-reads-a-deleted-action-as-unread`,
-  `doctor-pin-scan-reads-a-sparse-entry-as-deleted`,
-  `action-files-skip-submodules`, and `action-files-miss-the-yaml-spelling`,
-  which holds the pathspec.
-- **A credential that cannot write releases ⇒ advice (`token-repo-write`).**
-  Only `glyph release` writes; every read command is unaffected, and doctor must
-  not red the fleet's read-side wiring over a command a repository does not use.
-  The check answers from the same repository read as `token-repo-read` — glyph
-  never infers a scope the API did not report — and its value is timing: without
-  it the 403 lands only after the release walk has already spent its API budget.
-- **A caller granting less than its reusable declares ⇒ fail
-  (`workflow-caller-permissions`).** The one failure class NO runtime diagnosis
-  can see, glyph's included: the run dies as `startup_failure` before any job —
-  no step, no exit code, nothing red in the caller's own YAML (measured,
-  `.github#186`). Reading the checkout's workflow files is the only vantage
-  point that works, which is doctor's. Two boundaries, both against crying wolf:
-  a caller with no `permissions:` block anywhere is not judged (the repository
-  default may be fine, and doctor cannot see it), and grants are unioned across
-  workflow and job level (a sibling-job grant could in principle false-pass —
-  the pin check's own documented trade, made for the same reason).
-- **A caller omitting an input its reusable marks required ⇒ fail
-  (`workflow-caller-inputs`).** The other member of the same startup-death
-  class, and the quieter one: GitHub surfaces NO error anywhere for it — not
-  in the run, not in the check suite, not in the API (measured, glyph-test3
-  2026-08-26: three pushes, three silent `startup_failure`s). The required-set
-  is a table mirroring the shipped reusables' `workflow_call.inputs`, held
-  lockstep by test exactly as the permissions table is — empty since
-  `install-notes` became optional after v6.1.0, so the check's judging is
-  kept live by a fixture table in its tests. Both caller checks read
-  every workflow file, and one they cannot read leaves them `unknown`, never
-  skipped: skipping it once turned `chmod 000` on a failing caller into a pass
-  whose observation claimed no caller existed — the pin check's own unknown
-  did not cover it, because that one answers whether a ref is concrete, not
-  whether a caller starts. A defect observed in a file that was read still
-  fails (`TestCallerChecksNeverPassOverAnUnreadableFile`, mutation row
-  `doctor-caller-checks-skip-an-unreadable-file`).
-- **A `release.yml` caller naming `app` or `binary` on a repository that
-  declares `[[packages]]` ⇒ fail (`workflow-caller-artifact`).** The reusable
-  refuses the same pair (§4.1, "The reusables"), so the run is red on every
-  push until the input goes; doctor reads the same two facts — the value the
-  caller's `with:` gives the input, through the inputs check's reader, and
-  the loaded `glyph.toml` — and names the pair before the push. The value,
-  not the key, because the reusable asks `inputs.app != '' || inputs.binary
-  != ''`: an input with no value or an empty quoted one is `""` at run time
-  and is not named (a key-presence check failed a caller the reusable ran
-  green; glyph-monorepo-test-2 runs 42450511719, `binary: ""`, and
-  43678383110, a bare `binary:`), and so is YAML null spelled out — `~`,
-  `null`, `Null`, `NULL` unquoted (runs 43689418881, 43689421291 and
-  43690575673; quoted, each is a string and is named, run 43690585767). The
-  reader reads two forms of `with:` and no other: a block of `key: value`
-  lines, each key a plain scalar or a simply quoted one (`"binary"` is the key
-  binary), and a flow mapping that opens and closes on the `with:` line, split
-  on the commas outside quotes. Anything else — an alias, an anchor or a tag
-  on `with:`, a `{` closing on a later line, a nested collection, a merge key,
-  a `?` key — is `unknown` here and in the inputs check wherever the pinned
-  release requires an input (where it requires none, `with:` is not read), and
-  in a file that is valid YAML never a key set either way: read as text, a
-  quoted key and `with: *w` passed callers that name `binary` as YAML reads
-  them (`TestJobWithReadsTheFormsItNamesAndNoOther`). The job's own keys are
-  read the same way, so `with  :` and `"with":` are `with`.
-  Each line's comment is cut before a continuation line joins: under
-  `binary: # which tool` the next line is the value, and read behind the
-  comment it passed a caller the reusable refused (run 43689423925,
-  `TestJobWithDropsEachLinesCommentBeforeTheFold`). A value the checkout
-  does not hold — a `${{ }}` expression, a block scalar, an alias, a value
-  carrying an anchor or a tag (`&b ""` and `!!null` are empty) — is
-  `unknown`, the grade both other caller checks give what they cannot
-  read, with a non-empty literal beside it still failing. No pin rule: one artifact has no line to attach to at
-  any release, so the pair is wrong at every pin — which is also why the
-  check's text never says where in the run the refusal lands (after the
-  drafts are rewritten through v6.1.0, before the verdict from the next
-  release on). Unknown when `glyph.toml` was not loaded (the config check
-  owns that) or a workflow file could not be read; a repository without
-  `[[packages]]` passes with nothing to judge. `TestCallerArtifactOutcomes`;
-  mutation rows `doctor-caller-artifact-blesses-a-packages-repository`,
-  `doctor-caller-artifact-fails-an-empty-input`,
-  `doctor-caller-artifact-fails-a-spelled-null`,
-  `doctor-caller-artifact-fails-an-expression`,
-  `doctor-caller-with-value-folds-behind-its-key-comment` and
-  `doctor-caller-with-flow-line-keeps-its-comment`.
-- **Both caller checks judge a caller at the release it pins, and only where
-  this binary can speak for that release — any other caller is `unknown`,
-  never a verdict.** GitHub starts a caller against the reusable at the
-  caller's `@ref`; the two tables mirror the reusables of the tree this binary
-  was built from. They are one object only while the declarations hold still,
-  and they have moved: read with the checks' own parsers at every release tag
-  (33 on 2026-09-29, and confirmed with an independent YAML parser by the
-  ruling's review), `lint.yml` gained `pull-requests: read` at v2.0.0 and
-  `release.yml` stopped requiring `app` at v0.8.0 and `install-notes` after
-  v6.1.0 — a repository whose release is the notes has nothing to install, and
-  the placeholder footer it had to pass to satisfy the input was the first
-  thing a README-only adopter tripped on (glyph-test-2, 2026-11-04; an empty
-  input reaches `release` as an empty `--footer-file`, for which it appends
-  nothing, `TestReleaseEmptyFooterAppendsNothing`). Judging every pin by the
-  running binary's tables was wrong both ways at adfc5e1: a `lint.yml@v1.0.0`
-  caller granting exactly what v1.0.0 declares failed at `3` — crying wolf, on
-  nine of the 57 local checkouts measured (stale branches and worktrees, each
-  granting `contents: read` at a lint tag that declares nothing more) — and a
-  `release.yml@v0.4.0` caller omitting the `app` v0.4.0 requires passed, the
-  silent startup death this check exists for. So each table row also names the
-  newest release whose reusable declared otherwise (`After`, verified against
-  glyph's own tags by `TestCallerDeclarationBoundsMatchReleasedTags` — all 34
-  plain tags through v4.3.0 on 2026-10-05), and a caller is judged when it
-  pins a release tag above its row's bound and — for a stamped build, which
-  knows its own release — not above that release. Everything else is
-  could-not-run: at or below the bound the binary knows the declarations
-  differ but not what they were; above its own release it cannot know; a
-  branch moves, a sha names a commit doctor cannot map to a release offline,
-  and a release candidate is a tag glyph cuts ahead of the release it
-  precedes, not that release (`workflow-glyph-pins` already fails all three,
-  and a candidate's line is that check's own sentence); and a call into a
-  reusable this binary has no row for — one added after it was built — is
-  unjudged too, never skipped (skipped, a `notes.yml@v5.0.0` caller passed as
-  "no workflow calls a glyph reusable … observed — not assumed", measured by
-  the review). A defect observed in any judged caller still fails, and the
-  no-`permissions:`-block exemption runs before the pin rule, so a block-less
-  caller at an old pin is the exemption's pass. An unreleased build — `dev`, a
-  Go pseudo-version, or `build.sh`'s git-describe stamp (`v4.2.0-3-g…`) — has
-  no upper end and trusts its own tree, which misjudges only a release cut
-  after a declaration change the build predates. Those stamps are read with
-  `bump.ParseVersion`, never `ParseBaseTag`, which would read the describe
-  stamp as its base triple v4.2.0 and cap the build there: every pin above
-  v4.2.0 would be `unknown` to a tree built past it (the pseudo-version case of
-  `TestCallerChecksJudgeTheCallerAtItsPin`; mutation row
-  `doctor-caller-checks-cap-an-unreleased-build-at-its-base-tag`).
-  This is not a latest-ness check — the pin check's stance holds: a pin
-  several releases old whose reusable declares what this tree declares is
-  judged exactly, offline. The price, said once: when a newer glyph moves a
-  bound, a caller pinned at or below it is could-not-run for that glyph until
-  its pin moves. Two alternatives lost. A per-tag history table, judging every
-  pin at its own release: for every era today's bounds retire no release
-  binary carries those facts either — the checks arrived at v2.1.0 and v3.1.0,
-  after every bound (glyph v0.4.0 has no doctor at all; v1.0.0's has no caller
-  checks) — and no live pin sits there (every live pin was v4.2.0 on
-  2026-09-29, above every bound); any future bound is v4.2.0 or later, and the doctor of a pin from
-  v3.1.0 on judges its own reusables exactly, so a history table would serve no
-  caller. The `Fix` therefore offers "run the doctor of the release you pin"
-  only for a pin at or above the check's first release (mutation row
-  `doctor-caller-fix-offers-a-doctor-below-its-floor`). Rewording to "what
-  this glyph declares" and degrading pins older than the binary lost too: the
-  source-build wrapper doctor actually runs as reports `dev` (measured
-  2026-09-29), where "older than the binary" is undefined, and a release that
-  left the declarations alone would stop judging the fleet's pins for
-  nothing. It is the hooks' rule seen from the other side: each artefact is
-  judged against what executes with it — a hook against the binary on
-  `PATH`, a caller against the reusable at its pin. The bound moves only when
-  a reusable's grants or required inputs change, and the lockstep tests fail
-  at exactly that commit; its own test needs glyph's tags, so `build.yml`'s
-  `extras` job checks out full history to run it under
-  `GLYPH_RELEASE_HISTORY=required`, and `scripts/check.sh` mirrors it as the
-  `release-history` gate (a depth-1 checkout, or the mutation ledger's
-  `.git`-less snapshot, skips it). Mutation rows
-  `doctor-caller-checks-judge-every-pin-by-this-tree`,
-  `doctor-caller-checks-trust-a-binary-older-than-the-pin`,
-  `doctor-caller-checks-skip-a-reusable-they-do-not-know` and
-  `doctor-caller-perms-judges-the-pin-before-the-exemption`.
-- **A stale glyph-written hook ⇒ fail; no hook at all ⇒ pass.** One check per
-  kind (`commit-msg-hook`, `pre-push-hook`), because a `Check` carries ONE
-  observed/expected pair and folding the two would collapse "commit-msg current,
-  pre-push stale" into prose a CI gate has to parse. The
-  question is drift, not adoption. `internal/hook` interpolates the lint gate
-  code from `core.CodeLint` so a renumbered constant cannot leave behind a hook
-  comparing against a code glyph no longer emits — one that waves every
-  violation through. That holds for the hook glyph *writes*; it holds for
-  nothing already on disk. A hook under `.git/hooks` is untracked, so no pull, no
-  fleet-sync and no CI job refreshes one; a tracked `core.hooksPath` (below)
-  moves only when someone re-installs and commits, and a pull then delivers that
-  commit's bytes, not the running glyph's. Either way everything it decides — the
-  gate code, the arguments it hands `lint` — was frozen by whichever glyph ran
-  the install. It fails
-  in the quiet direction: a stale hook still exits 0, which is what a clean
-  message looks like. Hence the one artefact here that glyph itself wrote is
-  also the one nothing else can notice going wrong.
-  Absence passing is the argued half. A hook is opt-in, CI is the authority, and
-  an Actions checkout cannot have one *by construction* — grading that as advice
-  would post a notice on every run in every repository, which is the noise that
-  teaches a fleet to stop reading the report. A hook glyph did not write is
-  advice: `hook.Install` refuses to overwrite one, so it is a standing choice
-  rather than drift, and rare enough to say so once. The hooks directory is
-  git's answer (`core.hooksPath` relocates it; the family's older repos point it
-  at a tracked `scripts/hooks`), and doctor takes it the way it takes every
-  input a subprocess or a request answers: `internal/doctor` runs no git, fires
-  no hook and calls no API — `internal/cli` asks git, fires the commit-msg probe
-  and fetches the repository object, and hands each answer over in
-  `doctor.Input` with its error, so a failed read degrades only the checks that
-  read it. Two answers carry no error, both read only of a fired hook that
-  exited `0`, in this order: whether `glyph` resolves (`glyphResolves` asks the
-  hook's own `command -v glyph` in the hook's shell, and a shell that did not
-  answer reads as absent), then the probe's claim (`probeClaimed` reads git's
-  config the way the fired hook does, and a question git does not answer reads
-  as unset). Because neither hands an error back, `internal/cli` asks the
-  context once after both, and `internal/doctor` reads the absence before the
-  claim (`commit-msg-hook-fires`, below). Two failures end the run before
-  doctor judges anything: a repository it cannot name (no `--repo`,
-  `$GITHUB_REPOSITORY` or GitHub `origin`, or a malformed one — usage, 2), and
-  an interrupt in any read that takes the context, the remote listing that
-  names the repository included (130). The plain file reads — `glyph.toml`, the
-  hooks, the workflow and action files — take none: an interrupt landing in one
-  lets the report finish, and the run is `130` unless it finished with `0`
-  (§5, the CLI's funnel).
-- **The byte-identical hook is also FIRED (`commit-msg-hook-fires`).** Current
-  bytes prove the script; they prove nothing about the glyph the script resolves
-  on PATH at run time, and the script blocks only on the gate code and waves
-  every other failure through *by design* — so a PATH wrapper building a
-  different checkout (the documented worktree trap) or a tree that no longer
-  compiles is a local gate answering 0 to everything while the byte-compare
-  calls it healthy. `internal/cli` executes the hook with a violating scratch
-  message (a subprocess, like the hooks-dir read; `internal/doctor` only renders
-  the outcome) and the check fails when the probe passes through — the split
-  "bytes current, gate dead" is the finding. It fires the byte-identical arm and
-  nothing else: someone else's hook is theirs to run, a stale glyph hook already
-  fails the drift check, and a read-only diagnosis must not execute code it does
-  not vouch for. Executing the hook glyph itself wrote is still read-only in the
-  sense the report claims — the hook lints a scratch file and changes nothing.
-  A probe that cannot run, or an exit outside the script's own two-code
-  vocabulary, is unknown, never a verdict. So is a pass-through on a checkout
-  whose `glyph.toml` does not load: the fired lint exits `2` there (`4` when
-  the file cannot be read) before judging anything and the hook waves both
-  through as `0`, so that `0` is the
-  config's absence answering and `glyph-toml-loads` owns the finding. Failing
-  it sent the reader to repair a PATH wrapper nothing had observed broken
-  (`TestHookFiresDefersAPassThroughToAnUnloadedConfig`, mutation row
-  `doctor-hook-fires-blames-the-path-for-an-unloaded-config`). A hook a signal
-  killed is the same unknown (`os/exec` reports `-1`; mutation row
-  `doctor-hook-fires-reads-a-killed-probe-as-blocked`). A `glyph` absent from
-  `PATH` is its own diagnosis in this check, and still a failure: the hook's
-  `command -v glyph` finds nothing, so it warns and passes every commit, by the
-  design that never lets a missing tool block one, and the local gate is dead all
-  the same. The generic pass-through told the reader to check what that command
-  resolves to, when it resolves to nothing (measured at 2f9428a), so an exit `0`
-  is followed by the hook's own question, asked in the shell the hook runs under
-  rather than modelled with a `PATH` walk. The absence is read before the two
-  readings above: a config claiming the probe text would call it the whole chain
-  answering, and an unloaded one the config's absence answering, and nothing ran
-  to make either true (`TestHookFiresNamesAGlyphAbsentFromPATH`, mutation rows
-  `doctor-hook-fires-reads-an-absent-glyph-as-a-pass-through` and
-  `doctor-never-asks-whether-glyph-resolves`).
-- **A byte-identical pre-push hook nobody fired ⇒ advice (`pre-push-hook`).**
-  Only commit-msg is fired, and its answer covers pre-push because both hooks
-  resolve one `PATH` — which holds while a byte-identical commit-msg hook sits
-  beside the pre-push one, as the default `glyph hook install` writes them.
-  Two states break it with every check green: pre-push installed alone by name,
-  and a commit-msg hook deleted or replaced after install (the default install
-  cannot get there by itself: it refuses a foreign commit-msg at `2` and,
-  planning every kind before writing any, writes neither). Nothing is fired
-  in either, and a pre-push hook over a glyph that cannot answer lets every
-  push through. So the pre-push check says the glyph on `PATH` was not
-  executed, at the severity of a hook glyph did not write: a standing choice,
-  rare (none of 52 clones in t-2etd's census, 2026-09-27), and no reason to
-  move `ok` (`TestPrePushHookSaysWhenNothingWasFired`, mutation row
-  `doctor-pre-push-pass-vouches-for-an-unfired-path`). The same check carries
-  one more advice line for the same reason: the hook refuses a violation only
-  on the remote's default branch, read from `refs/remotes/<remote>/HEAD` — a
-  local ref, never the network — and a clone that does not record it warns
-  and exits `0` on every push (t-2etd's triage measured `0`, then `3` once
-  `git remote set-head origin -a` had run). `internal/cli` reads each remote's
-  recorded head through `gitsource.DefaultBranch` only when the pre-push hook
-  is byte-identical, so a checkout with no hook — every CI runner — pays
-  nothing; a read that fails is `unknown`, like any unread input
-  (`TestPrePushHookSaysWhenNoRemoteHeadIsRecorded`, mutation row
-  `doctor-pre-push-ignores-an-unrecorded-remote-head`). A recorded name whose
-  ref no longer exists records nothing either: a default branch renamed on the
-  remote leaves that ref dangling after `git fetch --prune`, git warns once, and
-  `symbolic-ref` still answers exit `0` with the old name. Believed, the new
-  default branch read as off the default branch, so a violating push landed at
-  exit `0` with no remedy named while this check passed (measured at 2f9428a, git
-  2.54). So `gitsource.DefaultBranch` verifies the name first, and the hook and
-  this check give what they give an unrecorded remote
-  (`TestPrePushReadsADanglingDefaultBranchAsUnrecorded`, mutation row
-  `default-branch-believes-a-dangling-ref`). A recorded name whose commit this
-  clone holds and cannot read — an empty object file, one git cannot open, a
-  body that does not parse — is the read failing, not a name that records
-  nothing: set-head repairs no object store, so it is `unknown` at `4` and the
-  fix names what must change first, the object `git fsck` names (a re-fetch
-  does not replace it: the ref is up to date, so nothing is sent; measured on
-  git 2.54), then the re-run (`TestDefaultBranchFailsOnATargetGitCannotRead`,
-  mutation rows `gitsource-names-commit-reads-a-held-object-it-cannot-read-as-no-commit`,
-  `gitsource-names-commit-reads-a-held-object-git-is-silent-about-as-no-commit`,
-  `doctor-pre-push-unread-head-fix-names-no-condition`). The signal is git's
-  `error:` line paired with `cat-file -e`, and §4 states where neither sees:
-  under git ≤ 2.39 a fan-out directory git cannot open reads as unrecorded
-  here and names set-head. A store whose alternates directory is gone writes
-  the line too, and is this failure for a recorded name whose commit it does
-  not hold — on 2.56 for a dangling one too, where 2.54.0 and 2.39.5 name
-  set-head (`TestDefaultBranchFailsOnADanglingRefOverAGoneAlternatesStore`,
-  mutation row
-  `gitsource-names-commit-reads-an-unknown-name-over-an-incomplete-store-as-no-commit`)
-  — while a name whose commit it holds reads as recorded (measured on 2.39.5,
-  2.54.0 and 2.56.0). The remedy is
-  `git remote set-head <remote> -a` only where git can record a head at all:
-  a name config accepts and refs refuse (`my fork`, `mirror..x`) makes
-  set-head exit 129 unquoted and 1 quoted (git 2.54). `git remote
-  rename` is no remedy either: with git's usual fetch refspec it dies on that
-  refspec (rc=128), and with the url alone the renamed remote has no refspec
-  for set-head to read (rc=1, re-measured). So for a name
-  `git check-ref-format refs/remotes/<name>/HEAD` refuses, doctor's fix and
-  the hook's own warning both offer "pick a name git accepts for
-  `<new-name>`, then" `git config --rename-section`, a rewritten fetch
-  refspec, `git fetch` and set-head — rc=0 in both shapes, pasted through `sh`
-  with the placeholder filled (`TestSetHeadRemedyRunsPasted`). No sanitised
-  name is computed: that would reimplement git's ref rules. Both arms
-  single-quote the old name, since `git remote add` accepts names a shell
-  splits (`a;b`, `it's`) (`hook.SetHeadRemedy`,
-  `gitsource.RemoteCanRecordHead`). Firing pre-push itself
-  — a `PrePushProbe` beside the commit-msg one — stays unbuilt. It would carry
-  a fabricated push into a read-only diagnosis: a scratch repository, a bare
-  remote, a pushed base, a recorded remote HEAD and a violating commit (without
-  the recorded HEAD the same hook warned and exited 0, measured by t-2etd's
-  triage), for a question the commit-msg probe already answers on every
-  default install; and a new check id that can turn `ok` false on an unchanged
-  machine is a breaking change to the report. The residual states are named
-  instead of fired; the probe returns to the table if one is ever met.
+**`glyph.toml` missing or unloadable ⇒ fail.** The verdict commands exit `2` on
+a missing config because for *them* the invocation was the mistake — the caller
+assumed a v2 repository. `doctor` was asked whether the repository satisfies
+glyph's preconditions, and an observed absence is the honest answer no: the
+whole gate is down, at `3` like every other violated precondition. A file that
+exists but does not load is the same failure carrying the loader's own error
+(the loader rejects rather than repairs — no silent none).
+
+**A `glyph.toml` path that holds no regular file ⇒ fail, with the missing file's
+fix.** (t-zvax; `TestConfigNotARegularFileIsAFailure`, mutation rows
+`doctor-grades-a-non-file-glyph-toml-could-not-run` and
+`doctor-tells-a-non-file-glyph-toml-to-edit-its-keys`) A path that holds
+something other than a regular file — a directory, a named pipe, a socket, a
+device, or a symbolic link that resolves to no file — is the same failure: the
+loader stats it and never opens it, so what is there was observed, and the fix
+is the missing file's behind a removal. Before the stat a directory graded
+`unknown` with "fix the file permissions" as its fix, and a named pipe hung
+`doctor` in the read (measured 2026-10-20 at `ec53ed3`). Read through `os.Stat`
+alone (the state mutation row
+`config-stat-reads-a-broken-link-as-missing-or-unreadable` restores), a looping
+link, one through a file or one to an over-long name grades `unknown` with that
+same fix, and a link to nothing fails with the missing file's fix, which
+`glyph init` refuses.
+
+**Only a `glyph.toml` that was never observed is `unknown` at `4`.** Only
+content that was never *observed* — a read the filesystem refused (permission
+denied, an I/O fault), no top level to resolve the path against — is `unknown`
+at `4`.
+
+**`allow_squash_merge` false ⇒ fail.** *Not* because only a squash commit
+resolves — every style does (`glyph doctor --help` states the mechanism, §4 the
+walk). What squash-off removes is not a fallback — it is the guarantee that a
+pull request is resolved all-or-nothing: a squash-merged pull is either expanded
+or fallen back on, while every multi-commit landing has a partial state.
+Measured (`TestSinceTagMergeCommitReproducesVerdictWhenFullyDark`): fully dark,
+a merge-merged pull reproduces its live verdict (`minor` either way); with only
+the merge point at 422, the same repository is a lost pull — an incomplete walk,
+which `release` refuses at exit `4` (§4) and `bump`/`notes` report at two
+warnings. A rebase splits them the other way: it writes new shas that appear in
+no pull's listing, so a replayed commit classified during the lag is folded in
+again when the last one expands the pull. Which failures reach the fallback at
+all is §4's rule (a 422 only).
+
+**A dark API under squash costs one wrong level on one pull, versus a whole pull
+lost.** The cost of a dark API under squash is that a squash of TWO or more
+commits besides merge commits carries the PR title, so the fallback reads one
+subject the range walk never saw. Measured `minor` → `patch`, and `minor` →
+`none` for a title with no gitmoji —
+`TestSinceTagSquashMultiCommitDivergesWhenAPIDark`,
+`TestSinceTagNonGitmojiPRTitleCountsNoneWhenDark`.
+
+**`lint --pr` gates the PR title a dark squash fallback reads.** `lint --pr` is
+the PR title's own gate — CONTRIBUTING ratifies the title as a commit subject
+and lint.yml runs it beside the range — so the fallback now reads a *linted*
+subject, though only as reliably as the gate's trigger re-fires on a retitle,
+which takes `edited` in the caller's `types:`: GitHub's default list leaves it
+out (`TestLintCallersRefireOnARetitle`).
+
+**`allow_merge_commit` / `allow_rebase_merge` true ⇒ advice, not failure.** With
+the walk expanding merge commits correctly a merge commit costs no bump while
+the API answers, and none at full darkness either — the branch commits are on
+`main` and classify themselves. What is left is the squash-only house convention
+plus one *loud* window per style: an unresolved merge point (API lag) is a lost
+pull that stops `release` at exit `4` until the re-run resolves it (§4), and a
+rebase whose listing the walk cannot align against what landed — one that
+dropped a commit it was asked to replay, already upstream or rebased empty — can
+still fold a replayed commit in twice during the lag. Neither is the silent
+wrong verdict `fail` is reserved for. A rebase merge was never lenient either —
+the last replayed commit expands the whole PR through the API and an unknown
+`:code:` inside it hard-fails exactly as a squash's would, while the earlier
+replayed commits resolve as *covered* and are skipped; it costs one round-trip
+per replayed commit and the dedup key, not strictness. Failing over settings
+glyph handles correctly would train the fleet to ignore the report, which is the
+one failure mode a voluntary check cannot survive. *Allowing* a second method
+leaves squash there for the traffic that matters — which is why this is advice
+while turning squash **off** is a failure. A merge commit *used* to be data loss
+(the walk dropped every commit with 2+ parents before resolving it, so the PR
+vanished — t-7zt7).
+
+**The merge-commit advice holds only while the walk expands merge commits and a
+lost pull is loud.** The merge-commit severity is downstream of that fix, the
+walk expanding merge commits correctly: revert the fix and it must move back to
+`fail`. It is downstream of the *loudness* too — advice only holds while a lost
+pull stops `release` at exit 4 and `bump`/`notes` name it (§4); silence either
+and this severity moves to `fail` with it.
+
+**The squash title/message policy ⇒ fail.** `PR_TITLE` hands the PR title to
+*every* squash, single-commit PRs included, so `main` fills with subjects the
+repository's patterns cannot classify — and while GitHub has not indexed the
+squash (the lag arm, right after a push) §4's fallback judges exactly that
+message and counts none, so the bump is lost. `PR_BODY` drops the per-commit
+list that is the only offline record of a PR's pre-squash types.
+
+**Workflow pins ⇒ fail on any non-`vX.Y.Z` ref, scanned in the LOCAL checkout.**
+Whether the pin is the *latest* release is deliberately NOT checked:
+`glyph-pin-audit.yml` in `akira-toriyama/.github` already owns that question
+fleet-wide, and a second implementation would be a second source of truth.
+
+**The pin scan reads `uses:` only as a YAML key, skipping comments and block
+scalars.** Whole-line comments are dropped, block scalars are skipped by
+indentation, `uses:` is only recognised as a YAML key — the line's own, or an
+entry of a one-line flow mapping — and its value is read as a plain scalar, a
+one-line block scalar or a flat flow-mapping entry, under the key plain or
+quoted (each a spelling GitHub Actions runs, at step and at job level:
+glyph-test-2 PR #32, 2026-11-24). The scan's trap is that a `uses:`-shaped line
+need not be an executing step: every reusable ships a COMMENTED caller stub
+containing `uses:` and a version that is never the live pin (glyph's own carry
+the `@vX.Y.Z` placeholder; scan comments and glyph reports that version as a
+pin, read the first match in a file and you read the comment instead of the real
+line), and a fleet-sync step *writes* stubs from a `run: |` heredoc, so the scan
+must skip block scalars whole or it fails a repository over text it emits rather
+than runs.
+
+**The pin reader works on lines and is not a YAML parser.** It reads the
+spellings measured on GitHub (glyph-test-2 PRs #32 to #35) and answers
+could-not-run for the unread ones in those measurements and in its tests' rows;
+for any other spelling its aim is could-not-run over zero references, and it
+claims that only for the rows measured. It applies one rule and no list of
+spellings.
+
+**A pin-scan reference is accounted for only in the three places (a) to (c).** A
+reference is a token of a reference's shape — the repository as the scan
+compares it, followed by `@…` or `/…@…` — outside a comment. It is accounted for
+when it is (a) the value of a `uses:` read as above, or one the scan reports
+unread at that `uses:` itself: an anchor (`&a`) or a tag (`!!str`) on the value,
+an explicit `? uses` key with its value on the `:` line, a block or flow value
+read any other way, a value on the line(s) below an empty `uses:` (valid YAML;
+whether Actions runs it is unmeasured); (b) text inside a block scalar under a
+key other than `uses` whose header line carries no anchor; or (c) on a
+`key: value` line whose key is not `uses` and whose value carries no anchor,
+when that line, cut only at a certain comment, does not spell a `uses` key (the
+word `uses`, bare or in one pair of quotes, then optional spaces and a colon)
+and holds no reference before its first key colon (a colon followed by
+whitespace or ending the line), or holds no reference and no such colon. A
+one-line flat flow mapping is held to (c) as one line: one on which a glyph
+`uses:` was read is accounted for whole although it spells a `uses` key
+(`- {uses: …@v4.0.0, name: '…@main'}`, row m7a: one reference; r3s-ii, and
+r3j-ii at job level), unless an entry holds a reference behind an anchor
+(`name: &a '…@main'`, rows r3s-i and r3j-i: could-not-run); one on which none
+was read and that spells a `uses` key is not (row m7b).
+
+**A line (c) refuses for spelling a `uses` key is reported with both ways out.**
+A line (c) refuses for spelling a `uses` key is reported with that reason and
+both ways out: a reference a step or a job runs is written as a one-line `uses:`
+value, and text clears as the text of a block scalar under its key or, in a
+comment, as a whole-line comment.
+
+**A pin-scan anchor is `&name` where a node starts.** An anchor is `&name` where
+a node starts (after the key's colon, a list dash, `[`, `{` or `,`, with at most
+a tag before the value); `&name` inside a plain scalar's text is not one.
+
+**A token the pin scan cannot account for is could-not-run, never zero
+references.** Any other token is a reference doctor does not read:
+could-not-run, never zero references, quoting its line. `workflow-glyph-pins`
+always answers so; each caller check, which never passes over a call it did not
+read, answers so when that line names `.github/workflows/` or does not hold the
+reference whole (a step's action reference calls no reusable and is the pin
+check's alone).
+
+**Aliases are neither resolved nor inspected by the pin scan.** Aliases are
+neither resolved nor inspected: a reference an alias (`*a`) hands to a `uses:`
+has its text at the anchor, an anchored node is never accounted for, and that
+line is the one reported — so an alias of another action's anchor reports
+nothing.
+
+**What Actions was measured running are examples of the pin-scan rule, not its
+definition.** What Actions was measured running are examples of the rule, not
+its definition: a value carrying an anchor or a tag and an alias of an anchor
+set on an earlier `uses:` value or under the top-level `env:`, each at step and
+at job level, and at step level an explicit `? uses` key and an anchor inside a
+flow-mapped step (glyph-test-2 PR #33, 2026-11-24); a reference on the line
+after its `uses` key's line — after an anchor, a tag, a tagged or anchored block
+header, or an explicit key's `:` (PR #34); and an alias of a whole job or step,
+which needs no rule, since the anchored job or step is ordinary block YAML the
+scan reads where it is written (PR #35, where Actions also refused the merge key
+`<<` at job and at step level, in block and in flow form).
+
+**The pin scan has three limits: line-bound text, escaped references, misjudged
+quotes.** (i) The scan works on lines, so glyph-shaped text on a line (a)–(c)
+cannot place is reported as a reference doctor does not read although Actions
+runs nothing there: a continuation line of a scalar that spans lines, quoted or
+plain; a line of a flow collection that spans lines and holds no `uses`; a
+keyless list item; and a trailing comment behind a quote character, on a line
+the reader does not otherwise account for (`- "x" # …@main`, row h5) — the
+reader cannot vouch for a `#` that follows a quote character, so on such a line
+it takes a comment only from a `#` that starts the line or follows whitespace
+with no quote character before it — each clears on a `key: value` line of its
+own (c) that spells no `uses` key, or inside a block scalar under a key (b); a
+reference that is a mapping key (`env:` over `  …@v6.1.0: pinned`), which stands
+before its line's first key colon and clears as the value of a key (`with:` over
+a `pin:` line holding the reference, row N4; the mapping key is row z1); and a
+`uses` key spelled where no step or job reads one: inside a one-line value of
+another key (`- run: 'echo "uses: …@main"'`, row g1q;
+`- run: '? uses : …@v6.1.0'`, row f06; an action's
+`description: 'add uses: …@v6.1.0 to your workflow'`, row g2), which clears only
+as the text inside a block scalar under its key (b); in a comment behind a quote
+character on a `key: value` line (`- name: "x" # uses: …@main`, row p4a3), which
+clears as a whole-line comment (row p4a2) or with no quote character before its
+`#` (row p4a); and in a flat flow mapping on which no glyph `uses:` was read
+(`- {uses: actions/checkout@v4, name: '…@main'}`, row m7b), which clears with
+the reference on a `key: value` line of its own (row m7c). (ii) A reference a
+double-quoted scalar assembles with escapes has no token in the text, so doctor
+does not see it (row lii-a). A `uses:` value a line continuation assembles
+(`- uses: "…/actions/\` over `install@main"`, row lii-b) is read up to the
+backslash and failed as naming no ref at all: the verdict is a failure, and the
+detail's "no ref" is not what the file says. (iii) The scanner that finds where
+a flow value or a comment ends takes a quote behind a tag or an anchor for text
+and opens one after any colon, so it can misplace either end and hide a `uses`
+entry from (a); (c) vouching for no line that spells a `uses` key or holds a
+reference before its first key colon, and the last loop searching a line cut
+only at a certain comment, turn the measured cases (rows w01–w04, w06–w12,
+t1–t4, L3, L4 and L7) into could-not-run. Two measured rows still answer zero
+references: a multi-line flow mapping whose quoted scalar runs onto a line where
+a `#` follows with no quote character before it, so the certain-comment cut
+removes the `uses` entry behind it (`- {name: !!str 'a}` over
+`    b # c', uses: …@main}`, row L1, and its job twin, row L2). For a misjudged
+quote the reader claims nothing beyond those rows.
+
+**The pin scan's owner/repo match is case-insensitive because GitHub's
+resolution is.** `Akira-Toriyama/glyph/…@main` executes, and a case-sensitive
+scan called that repository clean.
+
+**The pin scan reads the workflow files and every action metadata file, and
+nothing else.** The scan reads the two places a glyph reference executes from,
+and nothing else: the workflow files (`.github/workflows/*.y[a]ml` — GitHub
+reads workflows from that directory alone, so a published reusable is there too)
+and every action metadata file (`action.yml` / `action.yaml`) at any path
+(`TestCheckWorkflowPinsScansCompositeActions`; mutation rows
+`doctor-pin-scan-blind-to-composite-actions`, re-derived onto the listed files,
+and `action-files-miss-the-yaml-spelling`, which holds the pathspec). GitHub
+runs a composite from wherever it sits — `uses: ./tools/installer` in this
+repository's own runs, `owner/repo/<path>@ref` (a root `action.yml`:
+`owner/repo@ref`) in a consumer's — and a moving ref inside a published action
+changes under every consumer at once while no consumer's doctor can see it: the
+ref is not in the consumer's tree. Following the workflows' local `uses: ./…`
+references instead was rejected: it never reaches a published action nothing in
+the repository calls (the hub's `actions/*`), and the references it would follow
+include runtime self-checkouts that are not in the tree at all
+(`./.go-bite-hub/…`; glyph's own reusables did the same with `./.glyph-action/…`
+until t-fzhx moved them to `$/`). The scan once stopped at `.github/actions`
+because that is where the first measured miss sat; nothing makes an author keep
+a composite there either, and a checkout whose `tools/installer/action.yml` and
+root `action.yml` pinned `@main` passed (measured at adfc5e1 by the D2b ruling;
+mutation row `doctor-pin-scan-reads-only-github-actions`).
+
+**The pin scan lists action files by git, never by walking the filesystem.** The
+action files are listed by git — tracked, the tracked files of an initialized
+submodule included, plus untracked files no ignore rule excludes — resolved in
+`internal/cli` beside the hooks directory, never by walking the filesystem,
+whose "any path" includes what is not the repository: dependency checkouts under
+ignored build directories can carry action files whose pins are someone else's,
+and sill's ignored `.build` held 280,803 entries, a 2.9 s walk where git
+answered in 20 ms (the ruling's measurement, 2026-09-29;
+`TestActionFilesListsWhatGitCounts`,
+`TestDoctorPinScanReadsEveryActionFileGitLists`).
+
+**The action-file scan takes two git listings, so a submodule's composite is
+read.** The action-file scan takes two listings because git refuses
+`--recurse-submodules` beside `--others` ("unsupported mode"), and a submodule's
+composite is code the checkout runs — the filesystem walk caught one under
+`.github/actions` that a single listing missed (the D2b review's measurement;
+the `action-files-skip-submodules` row re-breaks it).
+
+**An action-file listing git cannot give leaves the pin check `unknown`.** When
+git cannot list the action files the check is `unknown`, like any unread input;
+a sparse-checkout entry, tracked but never put on disk, is unread too, while a
+tracked file the working tree deleted is an observed absence, as the workflows
+directory's is under a git-named root (mutation rows
+`doctor-pin-scan-reads-a-deleted-action-as-unread` and
+`doctor-pin-scan-reads-a-sparse-entry-as-deleted`).
+
+**A defect in a read action file outranks an unlistable workflows path.** A
+workflows path the filesystem will not list leaves the action files read all the
+same: a moving ref in one fails at `3` with the listing failure in its details,
+since a defect observed outranks a blind spot beside it, and only clean action
+files leave the check `unknown` (a regular file at the path exited `4` with them
+unread, measured at 2f9428a;
+`TestCheckWorkflowPinsReadsTheActionFilesPastAnUnlistableDirectory`, mutation
+row `doctor-pin-scan-lets-an-unlistable-directory-outrank-a-defect`).
+
+**The pin scan judges a test-fixture action file like a published one.** The
+price of "any path": an action file kept as a test fixture is judged like a
+published one — which it is, since GitHub runs it for anyone who names its path.
+
+**A credential that cannot write releases ⇒ advice (`token-repo-write`).** Only
+`glyph release` writes; every read command is unaffected, and doctor must not
+red the fleet's read-side wiring over a command a repository does not use. The
+check answers from the same repository read as `token-repo-read` — glyph never
+infers a scope the API did not report — and its value is timing: without it the
+403 lands only after the release walk has already spent its API budget.
+
+**A caller granting less than its reusable declares ⇒ fail
+(`workflow-caller-permissions`).** The one failure class NO runtime diagnosis
+can see, glyph's included: the run dies as `startup_failure` before any job — no
+step, no exit code, nothing red in the caller's own YAML (measured,
+`.github#186`). Reading the checkout's workflow files is the only vantage point
+that works, which is doctor's.
+
+**The caller-permissions check has two boundaries, both against crying wolf.** A
+caller with no `permissions:` block anywhere is not judged (the repository
+default may be fine, and doctor cannot see it), and grants are unioned across
+workflow and job level (a sibling-job grant could in principle false-pass — the
+pin check's own documented trade, made for the same reason).
+
+**A caller omitting an input its reusable marks required ⇒ fail
+(`workflow-caller-inputs`).** The other member of the same startup-death class,
+and the quieter one: GitHub surfaces NO error anywhere for it — not in the run,
+not in the check suite, not in the API (measured, glyph-test3 2026-08-26: three
+pushes, three silent `startup_failure`s). The required-set is a table mirroring
+the shipped reusables' `workflow_call.inputs`, held lockstep by test exactly as
+the permissions table is — empty since `install-notes` became optional after
+v6.1.0, so the check's judging is kept live by a fixture table in its tests.
+
+**Both caller checks read every workflow file, and an unreadable one leaves them
+`unknown`.** Both caller checks read every workflow file, and one they cannot
+read leaves them `unknown`, never skipped: skipping it once turned `chmod 000`
+on a failing caller into a pass whose observation claimed no caller existed —
+the pin check's own unknown did not cover it, because that one answers whether a
+ref is concrete, not whether a caller starts. A defect observed in a file that
+was read still fails (`TestCallerChecksNeverPassOverAnUnreadableFile`, mutation
+row `doctor-caller-checks-skip-an-unreadable-file`).
+
+**A `release.yml` caller naming `app` or `binary` on a repository that declares
+`[[packages]]` ⇒ fail (`workflow-caller-artifact`).**
+(`TestCallerArtifactOutcomes`; mutation row
+`doctor-caller-artifact-blesses-a-packages-repository`) The reusable refuses the
+same pair (§4.1, "The reusables"), so the run is red on every push until the
+input goes; doctor reads the same two facts — the value the caller's `with:`
+gives the input, through the inputs check's reader, and the loaded `glyph.toml`
+— and names the pair before the push.
+
+**The artifact check names an input by its value, not its key.** The value, not
+the key, because the reusable asks `inputs.app != '' || inputs.binary != ''`: an
+input with no value or an empty quoted one is `""` at run time and is not named
+(a key-presence check failed a caller the reusable ran green;
+glyph-monorepo-test-2 runs 42450511719, `binary: ""`, and 43678383110, a bare
+`binary:`), and so is YAML null spelled out — `~`, `null`, `Null`, `NULL`
+unquoted (runs 43689418881, 43689421291 and 43690575673; quoted, each is a
+string and is named, run 43690585767; mutation rows
+`doctor-caller-artifact-fails-an-empty-input` and
+`doctor-caller-artifact-fails-a-spelled-null`).
+
+**The `with:` reader reads two forms of `with:` and no other.** The reader reads
+two forms of `with:` and no other: a block of `key: value` lines, each key a
+plain scalar or a simply quoted one (`"binary"` is the key binary), and a flow
+mapping that opens and closes on the `with:` line, split on the commas outside
+quotes. Anything else — an alias, an anchor or a tag on `with:`, a `{` closing
+on a later line, a nested collection, a merge key, a `?` key — is `unknown` here
+and in the inputs check wherever the pinned release requires an input (where it
+requires none, `with:` is not read), and in a file that is valid YAML never a
+key set either way: read as text, a quoted key and `with: *w` passed callers
+that name `binary` as YAML reads them
+(`TestJobWithReadsTheFormsItNamesAndNoOther`). The job's own keys are read the
+same way, so `with  :` and `"with":` are `with`.
+
+**Each `with:` line's comment is cut before a continuation line joins.** Under
+`binary: # which tool` the next line is the value, and read behind the comment
+it passed a caller the reusable refused (run 43689423925,
+`TestJobWithDropsEachLinesCommentBeforeTheFold`; mutation rows
+`doctor-caller-with-value-folds-behind-its-key-comment` and
+`doctor-caller-with-flow-line-keeps-its-comment`).
+
+**A `with:` value the checkout does not hold is `unknown`.** A value the
+checkout does not hold — a `${{ }}` expression, a block scalar, an alias, a
+value carrying an anchor or a tag (`&b ""` and `!!null` are empty) — is
+`unknown`, the grade both other caller checks give what they cannot read, with a
+non-empty literal beside it still failing (mutation row
+`doctor-caller-artifact-fails-an-expression`).
+
+**The artifact check has no pin rule: the artifact pair is wrong at every pin.**
+No pin rule: one artifact has no line to attach to at any release, so the pair
+is wrong at every pin — which is also why the check's text never says where in
+the run the refusal lands (after the drafts are rewritten through v6.1.0, before
+the verdict from the next release on).
+
+**The artifact check is `unknown` without its inputs and passes without
+`[[packages]]`.** Unknown when `glyph.toml` was not loaded (the config check
+owns that) or a workflow file could not be read; a repository without
+`[[packages]]` passes with nothing to judge.
+
+**Both caller checks judge a caller at the release it pins, or answer
+`unknown`.** Both caller checks judge a caller at the release it pins, and only
+where this binary can speak for that release — any other caller is `unknown`,
+never a verdict. GitHub starts a caller against the reusable at the caller's
+`@ref`; the two tables mirror the reusables of the tree this binary was built
+from. They are one object only while the declarations hold still, and they have
+moved: read with the checks' own parsers at every release tag (33 on 2026-09-29,
+and confirmed with an independent YAML parser by the ruling's review),
+`lint.yml` gained `pull-requests: read` at v2.0.0 and `release.yml` stopped
+requiring `app` at v0.8.0 and `install-notes` after v6.1.0 — a repository whose
+release is the notes has nothing to install, and the placeholder footer it had
+to pass to satisfy the input was the first thing a README-only adopter tripped
+on (glyph-test-2, 2026-11-04; an empty input reaches `release` as an empty
+`--footer-file`, for which it appends nothing,
+`TestReleaseEmptyFooterAppendsNothing`).
+
+**A caller check judges a pin above its row's bound and not above this binary's
+release.** Each table row also names the newest release whose reusable declared
+otherwise (`After`, verified against glyph's own tags by
+`TestCallerDeclarationBoundsMatchReleasedTags` — all 34 plain tags through
+v4.3.0 on 2026-10-05), and a caller is judged when it pins a release tag above
+its row's bound and — for a stamped build, which knows its own release — not
+above that release (mutation row
+`doctor-caller-checks-trust-a-binary-older-than-the-pin`). Judging every pin by
+the running binary's tables was wrong both ways at adfc5e1: a `lint.yml@v1.0.0`
+caller granting exactly what v1.0.0 declares failed at `3` — crying wolf, on
+nine of the 57 local checkouts measured (stale branches and worktrees, each
+granting `contents: read` at a lint tag that declares nothing more) — and a
+`release.yml@v0.4.0` caller omitting the `app` v0.4.0 requires passed, the
+silent startup death this check exists for (mutation row
+`doctor-caller-checks-judge-every-pin-by-this-tree`).
+
+**Every caller pin a caller check does not judge is could-not-run, never
+skipped.** Everything a caller check does not judge is could-not-run: at or
+below the bound the binary knows the declarations differ but not what they were;
+above its own release it cannot know; a branch moves, a sha names a commit
+doctor cannot map to a release offline, and a release candidate is a tag glyph
+cuts ahead of the release it precedes, not that release (`workflow-glyph-pins`
+already fails all three, and a candidate's line is that check's own sentence);
+and a call into a reusable this binary has no row for — one added after it was
+built — is unjudged too, never skipped (skipped, a `notes.yml@v5.0.0` caller
+passed as "no workflow calls a glyph reusable … observed — not assumed",
+measured by the review; mutation row
+`doctor-caller-checks-skip-a-reusable-they-do-not-know`).
+
+**A defect in any judged caller still fails, and the no-`permissions:`-block
+exemption runs before the pin rule.** A defect observed in any judged caller
+still fails, and the no-`permissions:`-block exemption runs before the pin rule,
+so a block-less caller at an old pin is the exemption's pass (mutation row
+`doctor-caller-perms-judges-the-pin-before-the-exemption`).
+
+**An unreleased glyph build has no upper end and trusts its own tree.** An
+unreleased build — `dev`, a Go pseudo-version, or `build.sh`'s git-describe
+stamp (`v4.2.0-3-g…`) — has no upper end and trusts its own tree, which
+misjudges only a release cut after a declaration change the build predates.
+Those stamps are read with `bump.ParseVersion`, never `ParseBaseTag`, which
+would read the describe stamp as its base triple v4.2.0 and cap the build there:
+every pin above v4.2.0 would be `unknown` to a tree built past it (the
+pseudo-version case of `TestCallerChecksJudgeTheCallerAtItsPin`; mutation row
+`doctor-caller-checks-cap-an-unreleased-build-at-its-base-tag`).
+
+**The caller pin rule is not a latest-ness check, and a moved bound is its
+price.** The pin check's stance holds: a pin several releases old whose reusable
+declares what this tree declares is judged exactly, offline. The price, said
+once: when a newer glyph moves a bound, a caller pinned at or below it is
+could-not-run for that glyph until its pin moves.
+
+**A per-tag history table of caller declarations lost: it would serve no
+caller.** Two alternatives lost. A per-tag history table, judging every pin at
+its own release: for every era today's bounds retire no release binary carries
+those facts either — the checks arrived at v2.1.0 and v3.1.0, after every bound
+(glyph v0.4.0 has no doctor at all; v1.0.0's has no caller checks) — and no live
+pin sits there (every live pin was v4.2.0 on 2026-09-29, above every bound); any
+future bound is v4.2.0 or later, and the doctor of a pin from v3.1.0 on judges
+its own reusables exactly, so a history table would serve no caller.
+
+**The caller checks' `Fix` offers the pinned release's doctor only from the
+check's first release.** The `Fix` therefore offers "run the doctor of the
+release you pin" only for a pin at or above the check's first release (mutation
+row `doctor-caller-fix-offers-a-doctor-below-its-floor`).
+
+**Degrading caller pins older than the binary lost too.** Rewording to "what
+this glyph declares" and degrading pins older than the binary lost too: the
+source-build wrapper doctor actually runs as reports `dev` (measured
+2026-09-29), where "older than the binary" is undefined, and a release that left
+the declarations alone would stop judging the fleet's pins for nothing.
+
+**Each artefact is judged against what executes with it, hooks and callers
+alike.** The caller pin rule is the hooks' rule seen from the other side: each
+artefact is judged against what executes with it — a hook against the binary on
+`PATH`, a caller against the reusable at its pin.
+
+**A caller bound moves only when a reusable's grants or required inputs
+change.** The bound moves only when a reusable's grants or required inputs
+change, and the lockstep tests fail at exactly that commit; its own test needs
+glyph's tags, so `build.yml`'s `extras` job checks out full history to run it
+under `GLYPH_RELEASE_HISTORY=required`, and `scripts/check.sh` mirrors it as the
+`release-history` gate (a depth-1 checkout, or the mutation ledger's `.git`-less
+snapshot, skips it).
+
+**A stale glyph-written hook ⇒ fail; no hook at all ⇒ pass.** The question is
+drift, not adoption. `internal/hook` interpolates the lint gate code from
+`core.CodeLint` so a renumbered constant cannot leave behind a hook comparing
+against a code glyph no longer emits — one that waves every violation through.
+That holds for the hook glyph *writes*; it holds for nothing already on disk. A
+hook under `.git/hooks` is untracked, so no pull, no fleet-sync and no CI job
+refreshes one; a tracked `core.hooksPath` (below) moves only when someone
+re-installs and commits, and a pull then delivers that commit's bytes, not the
+running glyph's. Either way everything it decides — the gate code, the arguments
+it hands `lint` — was frozen by whichever glyph ran the install. It fails in the
+quiet direction: a stale hook still exits 0, which is what a clean message looks
+like. Hence the one artefact here that glyph itself wrote is also the one
+nothing else can notice going wrong.
+
+Absence passing is the argued half. A hook is opt-in, CI is the authority, and
+an Actions checkout cannot have one *by construction* — grading that as advice
+would post a notice on every run in every repository, which is the noise that
+teaches a fleet to stop reading the report.
+
+**Hook checks are one per kind, `commit-msg-hook` and `pre-push-hook`.** One
+check per kind (`commit-msg-hook`, `pre-push-hook`), because a `Check` carries
+ONE observed/expected pair and folding the two would collapse "commit-msg
+current, pre-push stale" into prose a CI gate has to parse.
+
+**A hook glyph did not write is advice.** `hook.Install` refuses to overwrite
+one, so it is a standing choice rather than drift, and rare enough to say so
+once.
+
+**`internal/doctor` runs no git, fires no hook and calls no API.** The hooks
+directory is git's answer (`core.hooksPath` relocates it; the family's older
+repos point it at a tracked `scripts/hooks`), and doctor takes it the way it
+takes every input a subprocess or a request answers: `internal/doctor` runs no
+git, fires no hook and calls no API — `internal/cli` asks git, fires the
+commit-msg probe and fetches the repository object, and hands each answer over
+in `doctor.Input` with its error, so a failed read degrades only the checks that
+read it.
+
+**Two doctor inputs carry no error and are read only of a fired hook that exited
+`0`.** Two answers carry no error, both read only of a fired hook that exited
+`0`, in this order: whether `glyph` resolves (`glyphResolves` asks the hook's
+own `command -v glyph` in the hook's shell, and a shell that did not answer
+reads as absent), then the probe's claim (`probeClaimed` reads git's config the
+way the fired hook does, and a question git does not answer reads as unset).
+Because neither hands an error back, `internal/cli` asks the context once after
+both, and `internal/doctor` reads the absence before the claim
+(`commit-msg-hook-fires`, below).
+
+**Two failures end a doctor run before it judges anything.** Two failures end
+the run before doctor judges anything: a repository it cannot name (no `--repo`,
+`$GITHUB_REPOSITORY` or GitHub `origin`, or a malformed one — usage, 2), and an
+interrupt in any read that takes the context, the remote listing that names the
+repository included (130).
+
+**Doctor's plain file reads take no context, so an interrupt there lets the
+report finish.** The plain file reads — `glyph.toml`, the hooks, the workflow
+and action files — take no context: an interrupt landing in one lets the report
+finish, and the run is `130` unless it finished with `0` (§5, the CLI's funnel).
+
+**The byte-identical commit-msg hook is also FIRED (`commit-msg-hook-fires`).**
+Current bytes prove the script; they prove nothing about the glyph the script
+resolves on PATH at run time, and the script blocks only on the gate code and
+waves every other failure through *by design* — so a PATH wrapper building a
+different checkout (the documented worktree trap) or a tree that no longer
+compiles is a local gate answering 0 to everything while the byte-compare calls
+it healthy. `internal/cli` executes the hook with a violating scratch message (a
+subprocess, like the hooks-dir read; `internal/doctor` only renders the outcome)
+and the check fails when the probe passes through — the split "bytes current,
+gate dead" is the finding.
+
+**The commit-msg probe fires the byte-identical arm and nothing else.** Someone
+else's hook is theirs to run, a stale glyph hook already fails the drift check,
+and a read-only diagnosis must not execute code it does not vouch for. Executing
+the hook glyph itself wrote is still read-only in the sense the report claims —
+the hook lints a scratch file and changes nothing.
+
+**A hook probe that cannot run or exits outside its vocabulary is unknown, never
+a verdict.** A probe that cannot run, or an exit outside the script's own
+two-code vocabulary, is unknown, never a verdict. A hook a signal killed is the
+same unknown (`os/exec` reports `-1`; mutation row
+`doctor-hook-fires-reads-a-killed-probe-as-blocked`).
+
+**A hook probe's pass-through over an unloaded `glyph.toml` is unknown;
+`glyph-toml-loads` owns it.** A pass-through on a checkout whose `glyph.toml`
+does not load is unknown too: the fired lint exits `2` there (`4` when the file
+cannot be read) before judging anything and the hook waves both through as `0`,
+so that `0` is the config's absence answering and `glyph-toml-loads` owns the
+finding. Failing it sent the reader to repair a PATH wrapper nothing had
+observed broken (`TestHookFiresDefersAPassThroughToAnUnloadedConfig`, mutation
+row `doctor-hook-fires-blames-the-path-for-an-unloaded-config`).
+
+**A `glyph` absent from `PATH` is its own diagnosis in `commit-msg-hook-fires`,
+and still a failure.** The hook's `command -v glyph` finds nothing, so it warns
+and passes every commit, by the design that never lets a missing tool block one,
+and the local gate is dead all the same. The generic pass-through told the
+reader to check what that command resolves to, when it resolves to nothing
+(measured at 2f9428a), so an exit `0` is followed by the hook's own question,
+asked in the shell the hook runs under rather than modelled with a `PATH` walk.
+The absence is read before the two readings above: a config claiming the probe
+text would call it the whole chain answering, and an unloaded one the config's
+absence answering, and nothing ran to make either true
+(`TestHookFiresNamesAGlyphAbsentFromPATH`, mutation rows
+`doctor-hook-fires-reads-an-absent-glyph-as-a-pass-through` and
+`doctor-never-asks-whether-glyph-resolves`).
+
+**A byte-identical pre-push hook nobody fired ⇒ advice (`pre-push-hook`).** Only
+commit-msg is fired, and its answer covers pre-push because both hooks resolve
+one `PATH` — which holds while a byte-identical commit-msg hook sits beside the
+pre-push one, as the default `glyph hook install` writes them. Two states break
+it with every check green: pre-push installed alone by name, and a commit-msg
+hook deleted or replaced after install (the default install cannot get there by
+itself: it refuses a foreign commit-msg at `2` and, planning every kind before
+writing any, writes neither). Nothing is fired in either, and a pre-push hook
+over a glyph that cannot answer lets every push through. So the pre-push check
+says the glyph on `PATH` was not executed, at the severity of a hook glyph did
+not write: a standing choice, rare (none of 52 clones in t-2etd's census,
+2026-09-27), and no reason to move `ok`
+(`TestPrePushHookSaysWhenNothingWasFired`, mutation row
+`doctor-pre-push-pass-vouches-for-an-unfired-path`).
+
+**The pre-push check advises when a clone records no remote default branch.**
+The pre-push check carries one more advice line for the same reason: the hook
+refuses a violation only on the remote's default branch, read from
+`refs/remotes/<remote>/HEAD` — a local ref, never the network — and a clone that
+does not record it warns and exits `0` on every push (t-2etd's triage measured
+`0`, then `3` once `git remote set-head origin -a` had run). `internal/cli`
+reads each remote's recorded head through `gitsource.DefaultBranch` only when
+the pre-push hook is byte-identical, so a checkout with no hook — every CI
+runner — pays nothing; a read that fails is `unknown`, like any unread input
+(`TestPrePushHookSaysWhenNoRemoteHeadIsRecorded`, mutation row
+`doctor-pre-push-ignores-an-unrecorded-remote-head`).
+
+**A dangling recorded default-branch name records nothing, so
+`gitsource.DefaultBranch` verifies it.** A recorded name whose ref no longer
+exists records nothing either: a default branch renamed on the remote leaves
+that ref dangling after `git fetch --prune`, git warns once, and `symbolic-ref`
+still answers exit `0` with the old name. Believed, the new default branch read
+as off the default branch, so a violating push landed at exit `0` with no remedy
+named while this check passed (measured at 2f9428a, git 2.54). So
+`gitsource.DefaultBranch` verifies the name first, and the hook and this check
+give what they give an unrecorded remote
+(`TestPrePushReadsADanglingDefaultBranchAsUnrecorded`, mutation row
+`default-branch-believes-a-dangling-ref`).
+
+**A held default-branch commit git cannot read is `unknown` at `4`, not
+unrecorded.** A recorded name whose commit this clone holds and cannot read — an
+empty object file, one git cannot open, a body that does not parse — is the read
+failing, not a name that records nothing: set-head repairs no object store, so
+it is `unknown` at `4` and the fix names what must change first, the object
+`git fsck` names (a re-fetch does not replace it: the ref is up to date, so
+nothing is sent; measured on git 2.54), then the re-run
+(`TestDefaultBranchFailsOnATargetGitCannotRead`, mutation rows
+`gitsource-names-commit-reads-a-held-object-it-cannot-read-as-no-commit`,
+`gitsource-names-commit-reads-a-held-object-git-is-silent-about-as-no-commit`,
+`doctor-pre-push-unread-head-fix-names-no-condition`).
+
+**The unread-commit signal is git's `error:` line paired with `cat-file -e`.**
+The signal is git's `error:` line paired with `cat-file -e`, and §4 states where
+neither sees: under git ≤ 2.39 a fan-out directory git cannot open reads as
+unrecorded here and names set-head. A store whose alternates directory is gone
+writes the line too, and is this failure for a recorded name whose commit it
+does not hold — on 2.56 for a dangling one too, where 2.54.0 and 2.39.5 name
+set-head (`TestDefaultBranchFailsOnADanglingRefOverAGoneAlternatesStore`,
+mutation row
+`gitsource-names-commit-reads-an-unknown-name-over-an-incomplete-store-as-no-commit`)
+— while a name whose commit it holds reads as recorded (measured
+on 2.39.5, 2.54.0 and 2.56.0).
+
+**`git remote set-head <remote> -a` is the remedy only where git can record a
+head at all.** The remedy is `git remote set-head <remote> -a` only where git
+can record a head at all: a name config accepts and refs refuse (`my fork`,
+`mirror..x`) makes set-head exit 129 unquoted and 1 quoted (git 2.54).
+`git remote rename` is no remedy either: with git's usual fetch refspec it dies
+on that refspec (rc=128), and with the url alone the renamed remote has no
+refspec for set-head to read (rc=1, re-measured).
+
+**For a remote name git's ref rules refuse, doctor and the hook offer a
+rename-section remedy.** For a name
+`git check-ref-format refs/remotes/<name>/HEAD` refuses, doctor's fix and the
+hook's own warning both offer "pick a name git accepts for `<new-name>`, then"
+`git config --rename-section`, a rewritten fetch refspec, `git fetch` and
+set-head — rc=0 in both shapes, pasted through `sh` with the placeholder filled
+(`TestSetHeadRemedyRunsPasted`). No sanitised name is computed: that would
+reimplement git's ref rules. Both arms single-quote the old name, since
+`git remote add` accepts names a shell splits (`a;b`, `it's`)
+(`hook.SetHeadRemedy`, `gitsource.RemoteCanRecordHead`).
+
+**Firing pre-push itself, a `PrePushProbe` beside the commit-msg one, stays
+unbuilt.** It would carry a fabricated push into a read-only diagnosis: a
+scratch repository, a bare remote, a pushed base, a recorded remote HEAD and a
+violating commit (without the recorded HEAD the same hook warned and exited 0,
+measured by t-2etd's triage), for a question the commit-msg probe already
+answers on every default install; and a new check id that can turn `ok` false on
+an unchanged machine is a breaking change to the report. The residual states are
+named instead of fired; the probe returns to the table if one is ever met.
 
 ## 8. Where we are
 
