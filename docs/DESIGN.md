@@ -46,8 +46,10 @@ never renumbered. Route by topic.
 Inside a section each decision is one block: a bold lead at column 0 states
 it, the reason follows, then the incident that killed the alternative.
 `grep -n '^\*\*\|^#' docs/DESIGN.md` lists every lead with its line. A
-citation names the block as `DESIGN §N, "<lead>"`, the lead in full without
-its final period; a lead may wrap, so find one by its first words.
+citation names a block as `DESIGN §N, "<lead>"`: the lead without its final
+period, or the opening words that single it out in its section. A lead may
+wrap, so search for its first words; a quoted phrase that opens no lead is
+from inside a block.
 
 ## 1. Problem
 
@@ -2646,8 +2648,9 @@ unknown to the queried repository, a merged pull whose merge point nothing
 resolved, a merge commit or a message no pattern claims that GitHub had not
 indexed, a pull whose commit listing GitHub **truncated** at its 250 cap (under
 `[[packages]]` a listing at the cap is one only where it can leave an unreleased
-commit unread — §4.1, "The walk is one walk"), a **shallow** checkout in which
-git cannot place a listed commit at all, or under `[[packages]]` a commit's file
+commit unread — §4.1, "A capped listing at a released merge point truncates only
+over an unrepresented, unreleased commit"), a **shallow** checkout in which git
+cannot place a listed commit at all, or under `[[packages]]` a commit's file
 listing GitHub capped or would not give (§4.1) — hands down the same empty fold
 as a range that genuinely holds nothing, and glyph acted on both alike: it
 deleted the rolling draft on the very reading it had just told the operator to
@@ -2788,7 +2791,8 @@ parsed after the walk, answered the walk's 4 and the guard's (t-s9ap, measured
 at 2f9428a and 86eab14: `release --current=garbage` over a dead API, and from
 `refs/heads/topic`; `TestCurrentIsJudgedBeforeTheWalk`, mutation row
 `current-parsed-after-the-walk`). Whether the tag exists is the walk's question
-and sits below the guard (§4, "The compare link").
+and sits below the guard (§4, "A typed `--since-tag` naming no commit the
+checkout holds is usage (2)").
 
 **The verdict commands judge their flags before the config is loaded.** The same
 rule holds on `bump`, `notes` and `preview` against the config: the source's
@@ -4289,16 +4293,17 @@ which follows the advice and re-runs, and
 
 **Only the untagged arm is capped, and the tagged arm's missing cap is a
 decision.** (t-n5tw R3) The one other bounded read is the PR side's read-back
-window, which serves no release either and shares the arm's bound (§4, "A
-stacked pull lists what its base landed"). A tagged range is the unreleased work
-a release exists to read, so it is walked whatever its length, and so is the
-read-back behind its base. That holds for the single line's range (measured
-2026-09-29 on a stand-in API: 300 commits past the tag, 300 lookups, exit 0) and
-for the union's, whose length is the **oldest** base's range. So one line whose
-last tag is old prices every bare walk, and every `release`, by everything
-behind that tag: a lookup per merge point, a listing per resolved pull, and
-under packages a file read per squash-arm inner commit placed by its files —
-about two requests per commit where the commits are squash-merged pulls.
+window, which serves no release either and shares the arm's bound (§4, "Past
+`walkCap` commits the PR side reads nothing back and warns once; under it, at
+most 200 lookups and one listing per pull that resolves"). A tagged range is the
+unreleased work a release exists to read, so it is walked whatever its length,
+and so is the read-back behind its base. That holds for the single line's range
+(measured 2026-09-29 on a stand-in API: 300 commits past the tag, 300 lookups,
+exit 0) and for the union's, whose length is the **oldest** base's range. So one
+line whose last tag is old prices every bare walk, and every `release`, by
+everything behind that tag: a lookup per merge point, a listing per resolved
+pull, and under packages a file read per squash-arm inner commit placed by its
+files — about two requests per commit where the commits are squash-merged pulls.
 Measured the same day: on the stand-in API a line tagged 251 commits back took a
 bare `bump --since-tag` to 251 lookups for one commit on any line, and
 google-cloud-go's union over the lines a 2026-09-13 survey declared started at
@@ -6202,10 +6207,11 @@ mutation row `doctor-caller-checks-skip-an-unreadable-file`).
 `[[packages]]` ⇒ fail (`workflow-caller-artifact`).**
 (`TestCallerArtifactOutcomes`; mutation row
 `doctor-caller-artifact-blesses-a-packages-repository`) The reusable refuses the
-same pair (§4.1, "The reusables"), so the run is red on every push until the
-input goes; doctor reads the same two facts — the value the caller's `with:`
-gives the input, through the inputs check's reader, and the loaded `glyph.toml`
-— and names the pair before the push.
+same pair (§4.1, "`release.yml` refuses its artifact inputs when the repository
+declares packages"), so the run is red on every push until the input goes;
+doctor reads the same two facts — the value the caller's `with:` gives the
+input, through the inputs check's reader, and the loaded `glyph.toml` — and
+names the pair before the push.
 
 **The artifact check names an input by its value, not its key.** The value, not
 the key, because the reusable asks `inputs.app != '' || inputs.binary != ''`: an

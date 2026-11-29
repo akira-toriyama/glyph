@@ -394,11 +394,11 @@ func renderPackages(in Input) string {
 // Participating and nothing else of the Input.
 //
 // The sentence carries no count: the count is the footer's alone, and the
-// sentence is about every participating commit (DESIGN §4.1, "Preview's
-// footer under packages counts the rows of the one fold"
-// and "Preview", holds the miscounts a count here would read). With the PR
-// side short it claims no more than the files GitHub listed, and the caveat
-// makes a floor of it.
+// sentence is about every participating commit (DESIGN §4.1, "Preview's footer
+// under packages counts the rows of the one fold" and "With no line touched,
+// preview's "moves nothing" sentence carries no count", holds the miscounts a
+// count here would read). With the PR side short it claims no more than the
+// files GitHub listed, and the caveat makes a floor of it.
 //
 // The caller picks this over Render: an Input with no Packages is the single
 // line's to Render, and nothing in it says a repository declares lines.

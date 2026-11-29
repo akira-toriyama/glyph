@@ -159,7 +159,8 @@ func newPreviewCmd() *cobra.Command {
 	return cmd
 }
 
-// previewRun is preview below its flags (DESIGN §4.1, "Preview"): the pull's
+// previewRun is preview below its flags (DESIGN §4.1, "Preview renders one
+// verdict per package the pull's commits are attributed to"): the pull's
 // commits placed on the lines they touch (attributePull), the whole listing
 // folded once, each touched line's own fold (foldTouched), the pending side
 // from one walk (previewPending), one verdict per touched line

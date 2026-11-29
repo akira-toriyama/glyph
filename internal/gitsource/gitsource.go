@@ -1020,7 +1020,7 @@ func IsShallowBoundary(err error) bool {
 // mergeBase returns the best common ancestor of revs (git merge-base
 // --octopus) — the commit the packages walk starts from when the lines' bases
 // differ, so that one walk's range contains every line's range (DESIGN
-// §4.1, "the walk is one walk"). One rev answers itself. Every rev must be
+// §4.1, "The walk is one walk"). One rev answers itself. Every rev must be
 // an object this checkout holds; an unknown one is a git failure (API), and
 // the caller took them from git's own tag list.
 func mergeBase(ctx context.Context, dir string, revs []string) (string, error) {
