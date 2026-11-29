@@ -468,11 +468,30 @@ func scanUses(file, body string) (refs []pinRef, unread []unreadUse) {
 		notRead(heldAt, len(lines)-1, heldText, "a flow value that never closes")
 	}
 	for i, line := range lines {
-		if text := strings.TrimSpace(withoutComment(line)); !accounted[i] && holdsRef(text) {
+		if text := strings.TrimSpace(beforeCertainComment(line)); !accounted[i] && holdsRef(text) {
 			notRead(i, i, text, "neither a uses: value on its key's own line nor the text of another key that carries no anchor")
 		}
 	}
 	return refs, unread
+}
+
+// beforeCertainComment cuts line only where a comment is certain: at a `#`
+// that starts it or follows whitespace with no quote character before it on
+// the line. It is the last loop's cut, and withoutComment's is not: that one
+// trusts flowSyntax to know where a scalar begins, and a quote behind a tag,
+// an anchor or a colon inside a plain scalar it misjudges, cutting inside a
+// real scalar and hiding the reference behind it. So the loop reports a line
+// whose `#` follows a quote character, comment or not.
+func beforeCertainComment(line string) string {
+	for i := 0; i < len(line); i++ {
+		switch c := line[i]; {
+		case c == '"' || c == '\'':
+			return line
+		case c == '#' && (i == 0 || line[i-1] == ' ' || line[i-1] == '\t'):
+			return line[:i]
+		}
+	}
+	return line
 }
 
 // appendRef appends the pin a uses: value names on line i, when it names

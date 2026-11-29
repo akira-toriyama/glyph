@@ -429,6 +429,8 @@ func TestUnresolvedUsesIsCouldNotRunNeverAbsent(t *testing.T) {
 		{"an anchored block header under env", "on: push\nenv:\n  G: &g >-\n    " + install + "\n" + steps[len("on: push\n"):] + "    steps:\n      - uses: *g\n", 4, false},
 		{"p3 a uses: line in the text under an anchored literal header", "on: push\nenv:\n  G: &g |\n    uses: " + install + "\n" + steps[len("on: push\n"):] + "    steps:\n      - run: true\n", 4, false},
 		{"p4 an anchor, then a tag, before the header", "on: push\nenv:\n  G: &g !!str >-\n    " + install + "\n" + steps[len("on: push\n"):] + "    steps:\n      - run: true\n", 4, false},
+		{"t1 a quote behind a tag, a # inside it, before a flow step's uses", steps + "    steps:\n      - {name: !!str 'x #y', uses: " + install + "}\n", 6, false},
+		{"t4 a quote behind a tag, a # inside it, before a flow job's uses", "on: push\njobs:\n  call: {name: !!str 'x #y', uses: " + lint + "}\n", 3, true},
 		{"p5 a tag, then an anchor, before the header", "on: push\nenv:\n  G: !!str &g >-\n    " + install + "\n" + steps[len("on: push\n"):] + "    steps:\n      - run: true\n", 4, false},
 	}
 	for _, tt := range tests {

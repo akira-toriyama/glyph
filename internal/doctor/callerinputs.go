@@ -269,10 +269,14 @@ func jobWith(lines []string, usesLine int) (map[string]string, string) {
 
 // flowSyntax walks one line s as flow text, starting inside quote (0: in
 // none), and calls at with each flow indicator outside quotes — , : { } [ ] —
-// up to a comment. It returns the quote the line leaves open. A quote opens
-// only where a scalar begins, so the apostrophe in a plain `don't` is text,
-// and a doubled apostrophe inside single quotes is a quote, not the close.
-func flowSyntax(s string, quote byte, at func(i int, c byte)) byte {
+// up to a comment. It returns the quote the line leaves open and where the
+// comment's `#` sits, len(s) for none. A quote opens only where a scalar
+// begins, so the apostrophe in a plain `don't` is text, and a doubled
+// apostrophe inside single quotes is a quote, not the close. It knows no tag,
+// anchor or block indicator: a quote behind one is taken for text, and a ` #`
+// inside that scalar for a comment. Do not teach it them: scanUses' last loop
+// does not trust this walk's cut, which is what makes the misjudgement safe.
+func flowSyntax(s string, quote byte, at func(i int, c byte)) (open byte, comment int) {
 	begins := true
 	for i := 0; i < len(s); i++ {
 		c := s[i]
@@ -291,7 +295,7 @@ func flowSyntax(s string, quote byte, at func(i int, c byte)) byte {
 			}
 			begins = false
 		case c == '#' && (i == 0 || s[i-1] == ' ' || s[i-1] == '\t'):
-			return quote
+			return quote, i
 		case strings.IndexByte(",:{}[]", c) >= 0:
 			at(i, c)
 			begins = c != '}' && c != ']'
@@ -299,7 +303,7 @@ func flowSyntax(s string, quote byte, at func(i int, c byte)) byte {
 			begins = false
 		}
 	}
-	return quote
+	return quote, len(s)
 }
 
 // flowState is what a value's lines so far leave open: the bracket depth and
@@ -313,7 +317,7 @@ func (f flowState) open() bool { return f.depth > 0 || f.quote != 0 }
 
 // flowOpen returns what f leaves open once line s is read after it.
 func flowOpen(s string, f flowState) flowState {
-	f.quote = flowSyntax(s, f.quote, func(_ int, c byte) {
+	f.quote, _ = flowSyntax(s, f.quote, func(_ int, c byte) {
 		switch c {
 		case '[', '{':
 			f.depth++
@@ -334,7 +338,7 @@ func flowEntries(s string) (entries []string, flow bool) {
 	}
 	s = s[1 : len(s)-1]
 	from, nested := 0, false
-	if flowSyntax(s, 0, func(i int, c byte) {
+	if quote, _ := flowSyntax(s, 0, func(i int, c byte) {
 		switch c {
 		case ',':
 			entries = append(entries, s[from:i])
@@ -343,7 +347,7 @@ func flowEntries(s string) (entries []string, flow bool) {
 		default:
 			nested = true
 		}
-	}) != 0 || nested {
+	}); quote != 0 || nested {
 		return nil, false
 	}
 	entries = append(entries, s[from:])
@@ -394,31 +398,18 @@ func withEntry(s string) (key, value string, ok bool) {
 	return key, strings.TrimSpace(rest), true
 }
 
-// withoutComment drops a trailing YAML comment from one line of a value: a
-// `#` at the start or behind whitespace, outside quotes. Inside a
-// double-quoted scalar a backslash escapes the next character, so an escaped
-// quote does not close it: closing early cut a `#` inside the scalar and hid
-// the `uses:` entry after it, zero references over a moving ref. A quote opens
-// at any quote character, even inside a plain scalar, on purpose: that errs
-// toward not cutting, and a misjudged scalar start would cut inside a real one.
+// withoutComment drops a trailing YAML comment from one line of a value: the
+// `#` flowSyntax stops at, so this cut and the flow readers that split on
+// flowSyntax cannot disagree about where a quoted scalar ends. Its own walk
+// opened a quote at any quote character, a plain scalar's apostrophe among
+// them; the next real quote then read as that one's close, a ` #` inside the
+// real scalar cut the line, and `- {name: don't, id: 'x #y', uses: …@main}`
+// read as zero references. Where flowSyntax misjudges a scalar's start, the
+// cut can land inside a real scalar: scanUses' last loop does not read through
+// this cut, so such a reference can go unread, never unreported.
 func withoutComment(v string) string {
-	var quote rune
-	escaped := false
-	for i, r := range v {
-		switch {
-		case escaped:
-			escaped = false
-		case quote == '"' && r == '\\':
-			escaped = true
-		case quote != 0:
-			if r == quote {
-				quote = 0
-			}
-		case r == '"' || r == '\'':
-			quote = r
-		case r == '#' && (i == 0 || v[i-1] == ' ' || v[i-1] == '\t'):
-			return strings.TrimSpace(v[:i])
-		}
+	if _, at := flowSyntax(v, 0, func(int, byte) {}); at < len(v) {
+		return strings.TrimSpace(v[:at])
 	}
 	return v
 }
