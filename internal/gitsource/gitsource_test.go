@@ -1144,7 +1144,7 @@ func TestHeadErrorsAreAPI(t *testing.T) {
 
 // TestHave: the repository's own commits come back, and everything else — a
 // well-formed sha nobody has, a tree that is not a commit, outright garbage —
-// is simply absent rather than an error. The listing have is asked about is
+// is absent rather than an error. The listing have is asked about is
 // GitHub's, so it routinely names commits that exist in no clone.
 func TestHave(t *testing.T) {
 	dir := testutil.NewRepo(t)
@@ -1836,7 +1836,7 @@ func TestFirstParentLogShortNearTheRoot(t *testing.T) {
 
 // TestIsShallow: a full clone says no, a --depth 1 clone says yes. The release
 // walk branches on this because a truncated history cannot tell a commit that
-// never landed from one git simply does not have.
+// never landed from one git does not have.
 func TestIsShallow(t *testing.T) {
 	dir := testutil.NewRepo(t)
 	testutil.Commit(t, dir, "akira-toriyama", ":bug: fix a crash")

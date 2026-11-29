@@ -190,12 +190,12 @@ func jobWith(lines []string, usesLine int) (map[string]string, string) {
 		}
 		start = i
 	}
-	notRead := func(i int, line string) (map[string]string, string) {
+	notRead := func(i int, line string) string {
 		job := "?"
 		if start > 0 {
 			job, _, _ = strings.Cut(strings.TrimSpace(lines[start-1]), ":")
 		}
-		return nil, fmt.Sprintf("job %s, line %d `%s`", job, i+1, withoutComment(strings.TrimSpace(line)))
+		return fmt.Sprintf("job %s, line %d `%s`", job, i+1, withoutComment(strings.TrimSpace(line)))
 	}
 	inWith := false
 	var held flowState // what a job key's value, from line heldAt, left open
@@ -215,7 +215,7 @@ func jobWith(lines []string, usesLine int) (map[string]string, string) {
 		if ind == jobIndent {
 			k, rest, ok := withEntry(trimmed)
 			if !ok && !strings.HasPrefix(trimmed, "-") {
-				return notRead(i, line)
+				return nil, notRead(i, line)
 			}
 			isWith := ok && k == "with"
 			inWith = isWith
@@ -224,12 +224,12 @@ func jobWith(lines []string, usesLine int) (map[string]string, string) {
 				if rest = withoutComment(strings.TrimSpace(rest)); rest != "" {
 					entries, flow := flowEntries(rest)
 					if !flow {
-						return notRead(i, line)
+						return nil, notRead(i, line)
 					}
 					for _, e := range entries {
 						k, v, ok := withEntry(e)
 						if !ok {
-							return notRead(i, line)
+							return nil, notRead(i, line)
 						}
 						with[k] = v
 					}
@@ -256,13 +256,13 @@ func jobWith(lines []string, usesLine int) (map[string]string, string) {
 		}
 		k, v, ok := withEntry(trimmed)
 		if !ok {
-			return notRead(i, line)
+			return nil, notRead(i, line)
 		}
 		last = k
 		with[last] = withoutComment(v)
 	}
 	if held.open() {
-		return notRead(heldAt, lines[heldAt])
+		return nil, notRead(heldAt, lines[heldAt])
 	}
 	return with, ""
 }

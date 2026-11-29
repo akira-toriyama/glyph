@@ -518,7 +518,7 @@ func flatten(err error) error {
 // to an idempotent verb whose goal IS the resource's absence (DELETE); for every
 // other verb the resource was wanted, so its absence stays a failure. Kept
 // unexported and opt-in for that reason: a future endpoint that deletes
-// something whose absence is NOT the goal simply does not ask.
+// something whose absence is NOT the goal does not ask.
 func goneOnRetry(err error) bool {
 	se, ok := errors.AsType[*statusError](err)
 	return ok && se.retried && se.status == http.StatusNotFound

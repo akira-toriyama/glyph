@@ -10,4 +10,4 @@ index dad5bae..91f4c6b 100644
 +				if rest = strings.TrimSpace(rest); rest != "" {
  					entries, flow := flowEntries(rest)
  					if !flow {
- 						return notRead(i, line)
+ 						return nil, notRead(i, line)

@@ -182,7 +182,7 @@ func RemoteURLs(ctx context.Context, dir string) (map[string]string, error) {
 // would fail on every machine that has none, and refuse a push for a reason
 // that has nothing to do with the commits being pushed. The ref is written by
 // clone and refreshed by `git remote set-head <remote> -a`; a clone made before
-// that ref existed simply has no answer, which is why the caller degrades
+// that ref existed has no answer, which is why the caller degrades
 // rather than guesses (`main` is wrong on a `master` or `develop` repository,
 // and guessing it there blocks a legal commit whose only escape is
 // --no-verify).
@@ -735,7 +735,7 @@ func configGet(ctx context.Context, dir, key string, typ ...string) (string, boo
 // clone of the released branch, and answering that for the whole listing in ONE
 // call keeps the expensive per-sha ancestry test off them.
 //
-// A malformed or unknown sha is simply absent from the result, never an error:
+// A malformed or unknown sha is absent from the result, never an error:
 // the listing is GitHub's, and this asks a question about the local repository.
 //
 // A held object git cannot read is not absent where git says it could not

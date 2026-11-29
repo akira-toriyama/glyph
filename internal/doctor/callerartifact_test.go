@@ -11,9 +11,9 @@ import (
 
 // artifactAt runs the caller-artifact check over root's workflows, read as
 // Run reads them, against the loaded cfg.
-func artifactAt(root string, verified bool, cfg *config.Config) Check {
-	workflows, err := readWorkflows(root, verified)
-	return checkCallerArtifact(root, verified, workflows, err, cfg)
+func artifactAt(root string, cfg *config.Config) Check {
+	workflows, err := readWorkflows(root, true)
+	return checkCallerArtifact(root, true, workflows, err, cfg)
 }
 
 // TestCallerArtifactOutcomes walks the verdicts over real files: the measured
@@ -429,7 +429,7 @@ func TestCallerArtifactOutcomes(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			c := artifactAt(checkoutAt(t, tt.files), true, tt.cfg)
+			c := artifactAt(checkoutAt(t, tt.files), tt.cfg)
 			if c.Status != tt.want {
 				t.Fatalf("status = %s, want %s (observed %q, details %v)", c.Status, tt.want, c.Observed, c.Details)
 			}
@@ -472,7 +472,7 @@ func TestCallerArtifactNeverPassesOverAnUnreadableFile(t *testing.T) {
 	packages := loaded(t, packagesConfig("camp"))
 	hidden := callerWith("release.yml", "    with:\n      app: MyApp\n")
 	// Positive control: the hidden caller is a finding when it can be read.
-	if c := artifactAt(checkoutAt(t, map[string]string{".github/workflows/hide.yml": hidden}), true, packages); c.Status != StatusFail {
+	if c := artifactAt(checkoutAt(t, map[string]string{".github/workflows/hide.yml": hidden}), packages); c.Status != StatusFail {
 		t.Fatalf("readable fixture: status = %s, want %s — the unknown below would not be earned by the unread bytes", c.Status, StatusFail)
 	}
 	root := checkoutAt(t, map[string]string{
@@ -480,7 +480,7 @@ func TestCallerArtifactNeverPassesOverAnUnreadableFile(t *testing.T) {
 		".github/workflows/hide.yml": hidden,
 	})
 	lockFile(t, filepath.Join(root, ".github", "workflows", "hide.yml"))
-	c := artifactAt(root, true, packages)
+	c := artifactAt(root, packages)
 	if c.Status != StatusUnknown {
 		t.Fatalf("status = %s over an unreadable workflow file, want %s (observed %q)", c.Status, StatusUnknown, c.Observed)
 	}
@@ -491,7 +491,7 @@ func TestCallerArtifactNeverPassesOverAnUnreadableFile(t *testing.T) {
 		".github/workflows/hide.yml":    "name: x\n",
 	})
 	lockFile(t, filepath.Join(root2, ".github", "workflows", "hide.yml"))
-	c = artifactAt(root2, true, packages)
+	c = artifactAt(root2, packages)
 	if c.Status != StatusFail {
 		t.Fatalf("status = %s with a finding beside an unreadable file, want %s", c.Status, StatusFail)
 	}

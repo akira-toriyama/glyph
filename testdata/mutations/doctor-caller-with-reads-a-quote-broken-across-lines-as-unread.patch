@@ -8,7 +8,7 @@ index 0107119..f95fae3 100644
  		if held.open() {
 -			held = flowOpen(line, held)
 +			if held = flowOpen(line, held); held.quote != 0 {
-+				return notRead(i, line)
++				return nil, notRead(i, line)
 +			}
  			continue
  		}

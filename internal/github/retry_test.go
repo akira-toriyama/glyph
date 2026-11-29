@@ -353,7 +353,7 @@ func TestCreateProbeMatchesOnlyItsOwnRequest(t *testing.T) {
 // round trip per failed POST, no backoff schedule of its own. A probe that
 // walked the client's schedule would multiply an outage's wall clock by the
 // schedule's length while hammering an API that is already answering 503; a
-// probe that cannot look is simply a miss, and the loop falls back to the
+// probe that cannot look is a miss, and the loop falls back to the
 // replay it would have sent anyway (the pre-probe behaviour, duplicates and
 // all, with the upsert's convergence still the backstop).
 func TestCreateProbeSpendsOneAttempt(t *testing.T) {

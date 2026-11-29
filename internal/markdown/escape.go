@@ -83,7 +83,7 @@ func flatten(s string) string {
 //	                                 the list item and out of a <details> block
 //	<script>, <title>, <style>, …    escaped by GFM's tagfilter (8 names only)
 //	<Chip>, <Any>, </details>,       DELETED ENTIRELY — no tag, no text, the
-//	<!-- c -->, <!DOCTYPE …>         author's words simply vanish
+//	<!-- c -->, <!DOCTYPE …>         author's words vanish
 //
 // The fleet's own history has 16 subjects carrying a '<', and 14 of them are the
 // third kind. Measured against GitHub with real shipped subjects:
