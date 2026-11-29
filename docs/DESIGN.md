@@ -4319,349 +4319,429 @@ listing carries messages and no files — and `--range` answers per line from
 local git, every commit unreleased on every line (a `--range` fold names no
 release base) and each line stepping from its own highest tag.
 
-**The fold, the step, the exit.** `bump.Fold` runs once per package over
-the commits that joined that package's line, so §3 is unchanged per line: max-fold,
-`%` promotes that line, the 0.x rule reads that line's current version, and a
-commit no pattern claims still refuses the whole walk (it is refused before
-attribution, so a wrong grammar cannot be hidden by a wrong tree; its row
-joins attribution's in one refusal, over `--range` in range order and over
-the walk ahead of them — rule 3). Its
-refusal names the escape per line, as rule 3's does: such a commit wedges
-every line whose range holds it, so what clears it is a tag on each of those
-lines at or past its governing identity — `a haiku/ tag at or past X / a
-curry/ tag at or past X`, or `--since-tag=<prefix>vX.Y.Z` — where the single
-line's "cut a release tag there" cleared no line: a bare tag is no line's,
-and one line's tag left the other wedged (measured 2026-10-26 on 82aebc5 for
-a direct push and a squash-merged pull's inner commit, and on v5.0.0 for the
-inner commit — v5.0.0 refused the direct push with the fold's authoring
-wording, the escape having reached direct pushes with #274; t-wjbs design-2,
-measured 2026-10-27;
+**The fold, the step, the exit: `bump.Fold` runs once per package.** `bump.Fold`
+runs once per package over the commits that joined that package's line, so §3 is
+unchanged per line: max-fold, `%` promotes that line, the 0.x rule reads that
+line's current version, and a commit no pattern claims still refuses the whole
+walk (it is refused before attribution, so a wrong grammar cannot be hidden by a
+wrong tree; its row joins attribution's in one refusal, over `--range` in range
+order and over the walk ahead of them — rule 3).
+
+**An unclaimed commit's refusal names the escape per line.** The refusal of a
+commit no pattern claims names the escape per line, as rule 3's does: such a
+commit wedges every line whose range holds it, so what clears it is a tag on
+each of those lines at or past its governing identity —
+`a haiku/ tag at or past X / a curry/ tag at or past X`, or
+`--since-tag=<prefix>vX.Y.Z` — where the single line's "cut a release tag there"
+cleared no line: a bare tag is no line's, and one line's tag left the other
+wedged (measured 2026-10-26 on 82aebc5 for a direct push and a squash-merged
+pull's inner commit, and on v5.0.0 for the inner commit — v5.0.0 refused the
+direct push with the fold's authoring wording, the escape having reached direct
+pushes with #274; t-wjbs design-2, measured 2026-10-27;
 `TestSinceTagPackagesUnclaimedNamesTheEscapePerLine` cuts each tag in turn,
-mutation row `packages-walk-refusal-names-one-tag-for-every-line`). The
-published floor is per prefix. Exit `1` (no release) is answered **only when
-every line folds to none**; one line moving is a release. No new integer:
-the exit-code contract is frozen (§5), and every mixed outcome is legible in
-the machine verdict, which gains a per-line `packages` array (each command's
-`--help` states its row) while the scalar `current` / `level` / `next` /
-`action` stay what they are for the single line — every verdict that names
-the next version spells it `next`, release's beside `tag`, the tag its draft
+mutation row `packages-walk-refusal-names-one-tag-for-every-line`).
+
+**The published floor is per prefix.**
+
+**Exit `1` (no release) is answered only when every line folds to none.** One
+line moving is a release. No new integer: the exit-code contract is frozen (§5),
+and every mixed outcome is legible in the machine verdict.
+
+**The machine verdict gains a per-line `packages` array; scalars stay
+single-line.** The machine verdict gains a per-line `packages` array (each
+command's `--help` states its row) while the scalar `current` / `level` / `next`
+/ `action` stay what they are for the single line — every verdict that names the
+next version spells it `next`, release's beside `tag`, the tag its draft
 carries, and a none verdict names none (mutation rows
 `release-bare-line-names-next-only-as-tag.patch` and
-`release-none-verdict-names-a-next-version.patch`); when packages
-are declared `current` / `level` / `action` are **empty** and `next` (and
-release's `tag` / `body` / `url`) is **absent** — a repository with packages has no one line for them
-to describe, and a consumer that reads only the scalars is exactly the
-consumer that must not act (mutation rows
-`packages-scalar-verdict-describes-one-line.patch` and, for release,
-`release-packages-scalar-verdict-describes-one-line.patch`). The top-level `commits`
-then lists every **participating** commit — a shared-only `=` among them, in
-no line but read — and `notes`' verdict mirrors the shape:
-`packages: [{path, sections}]` with the top-level `sections` empty. On
-stdout, `bump` prints the next **tag** of every line that moves, one per
-line in config order (`haiku/v0.2.0` — the prefix is what a tag step needs,
-and the single line's bare `vX.Y.Z` is the root package's spelling of the
-same thing); `notes` prints one line's body bare when the walk covers one line
-and, over several, each body under a `# <path>` heading, the sections nested below it.
+`release-none-verdict-names-a-next-version.patch`).
 
-**Participating** means one set, wherever the word stands (t-rrw0, t-mfny;
-ratified 2026-09-29). A commit *participates* when the fold reads it: not an
+**Declared packages leave `current` / `level` / `action` empty and `next`
+absent.** When packages are declared `current` / `level` / `action`
+are **empty** and `next` (and release's `tag` / `body` / `url`) is **absent** —
+a repository with packages has no one line for them to describe, and a consumer
+that reads only the scalars is exactly the consumer that must not act (mutation
+rows `packages-scalar-verdict-describes-one-line.patch` and, for release,
+`release-packages-scalar-verdict-describes-one-line.patch`).
+
+**Under packages the top-level `commits` lists every participating commit.**
+With packages declared, the top-level `commits` lists every **participating**
+commit — a shared-only `=` among them, in no line but read — and `notes`'
+verdict mirrors the shape: `packages: [{path, sections}]` with the top-level
+`sections` empty.
+
+**On stdout, `bump` prints a tag per moving line and `notes` a body per line.**
+On stdout, `bump` prints the next **tag** of every line that moves, one per line
+in config order (`haiku/v0.2.0` — the prefix is what a tag step needs, and the
+single line's bare `vX.Y.Z` is the root package's spelling of the same thing);
+`notes` prints one line's body bare when the walk covers one line and, over
+several, each body under a `# <path>` heading, the sections nested below it.
+
+**Participating means one set, wherever the word stands.** (t-rrw0, t-mfny;
+ratified 2026-09-29) A commit *participates* when the fold reads it: not an
 `exclude_authors` author, matched, not claimed by a skip pattern — exactly the
-rows `bump.Fold` returns, on the single line and under packages alike. Under
-the presets that leaves out the bots and the merge commits. A `fixup!`,
-`squash!` or `amend!` is not left out but refused (§2: an unlandable claim
-reads as unmatched, and an unmatched message refuses the fold wherever one
-runs), so no count ever holds one. A commit *joins* package p's line when it
-is placed on p and unreleased on p's line (above), and it *participates in*
-p's line when it does both: it participates, and it joins. So a shared-only
-`=` participates, in no line; an `exclude_authors` commit joins the lines its
-files touch — which is how it reaches their notes — and participates in none;
-and `packages[].commits` is the commits participating in that line, the
-top-level `commits` every participating commit, each once.
+rows `bump.Fold` returns, on the single line and under packages alike. Under the
+presets that leaves out the bots and the merge commits. A `fixup!`, `squash!` or
+`amend!` is not left out but refused (§2: an unlandable claim reads as
+unmatched, and an unmatched message refuses the fold wherever one runs), so no
+count ever holds one. A commit *joins* package p's line when it is placed on p
+and unreleased on p's line (above), and it *participates in* p's line when it
+does both: it participates, and it joins. So a shared-only `=` participates, in
+no line; an `exclude_authors` commit joins the lines its files touch — which is
+how it reaches their notes — and participates in none; and `packages[].commits`
+is the commits participating in that line, the top-level `commits` every
+participating commit, each once.
 
 The definition had to be written down because the word had come to name three
 sets. The sentence above said the top-level `commits` list every commit that
 "participates on any line" of a set holding the shared-only `=` rule 3 said
 "participates nowhere", and the counts printed beside the word followed three
-readings. Every sentence that counts participating commits now counts the one
-set, each sha once. `bump`'s and `release`'s no-release reasons and the single
-line's preview footer always did. The preview's footer under packages did
-not, on either body — measured on b42ca92, each listing previewed on a single
+readings.
+
+**Every sentence that counts participating commits counts the one set, each sha
+once.** `bump`'s and `release`'s no-release reasons and the single line's
+preview footer always did.
+
+**Preview's footer under packages counts the rows of the one fold.** Under
+packages both preview bodies, that of a pull touching no line and the per-line
+one, are handed the count now (`preview.Input.Participating`, the rows of the
+one fold of the whole listing; mutation rows
+`preview-packages-counts-the-raw-listing`,
+`preview-footer-counts-the-tables-distinct-subjects`), and say what follows from
+it (Preview, below). The preview's footer under packages did not count the one
+set, on either body — measured on b42ca92, each listing previewed on a single
 line too (`TestPreviewPackagesCountsWhatTheFoldReads`): the body of a pull
 touching no line counted the raw listing, 3 for a pull of a shared `=`, a bot
 and a merge commit where the single line says 1; the per-line footer counted
 each table's distinct sigil-and-subject pairs, 2 for a pull the single line
-counts 4, under a haiku table of three rows — two commits sharing a subject
-were one (a row carries no sha; t-rrw0 (1)), and the shared `=` was in no
-table. Both bodies are handed the count now (`preview.Input.Participating`,
-the rows of the one fold of the whole listing), and say what follows from it
-(Preview, below). Mutation rows `preview-packages-counts-the-raw-listing`,
-`preview-footer-counts-the-tables-distinct-subjects`.
+counts 4, under a haiku table of three rows — two commits sharing a subject were
+one (a row carries no sha; t-rrw0 (1)), and the shared `=` was in no table.
 
-`notes`' no-release reason did not either: "N commit(s) participate" in
-`bump`'s words, over the listing `notes` was handed. Measured on b42ca92
-(`TestNotesNoReleaseCountsParticipatingCommits` and, for the packages case,
-`TestNotesPackagesNoReleaseCountsParticipatingCommits`, which ask `bump` over
-the same input and hold `notes` to its answer): over one single-line range of
-two `=`, a bot and a merge commit, `bump` said 2 and `notes` 4; beside a
+**`notes` counts its no-release reason by asking the fold over the listing.**
+`notes` renders excluded authors, so it has no fold of its own to count. `notes`
+asks the fold over the listing, one computation (`participating`,
+`internal/cli/range.go`), the three conditions never restated: a second copy
+would be free to drift from the rows `bump` publishes (mutation rows
+`notes-reason-counts-the-raw-listing`,
+`notes-packages-reason-counts-the-raw-walk`). The reason is prose:
+`goreleaser.yml` branches on `notes`' exit code and reads no reason.
+
+`notes`' no-release reason did not count the one set either: "N commit(s)
+participate" in `bump`'s words, over the listing `notes` was handed. Measured on
+b42ca92 (`TestNotesNoReleaseCountsParticipatingCommits` and, for the packages
+case, `TestNotesPackagesNoReleaseCountsParticipatingCommits`, which ask `bump`
+over the same input and hold `notes` to its answer): over one single-line range
+of two `=`, a bot and a merge commit, `bump` said 2 and `notes` 4; beside a
 message no pattern claims, `notes` said 2 of a range the fold refuses at 3 —
 that case is now the range's refusal, `notes` refusing it at 3 beside `bump`
-(rule 3), so the test no longer holds it; over a `--since-tag` walk of one
-`=` and a bot, 2 where `bump` says 1; and under packages 4 where `bump`'s
-top-level `commits` lists 1. `notes` renders excluded authors, so it has no
-fold of its own to count. It asks the fold over the listing, one computation
-(`participating`, `internal/cli/range.go`), the three conditions never
-restated: a second copy would be free to drift from the rows `bump`
-publishes. The reason is prose: `goreleaser.yml` branches on
-`notes`' exit code and reads no reason.
-Mutation rows `notes-reason-counts-the-raw-listing`,
-`notes-packages-reason-counts-the-raw-walk`.
+(rule 3), so the test no longer holds it; over a `--since-tag` walk of one `=`
+and a bot, 2 where `bump` says 1; and under packages 4 where `bump`'s top-level
+`commits` lists 1.
 
-The walk's `pulls[].commits` is not such a count and was never meant as one:
-it is how many of a pull's listed commits the walk took in, bots and skipped
-merge commits included (§4; measured 2026-10-05 with `release --dry-run
---json`, a squash-merged pull listing one `~`, a bot and a merge commit
-reports `"commits":3` beside the one row of the verdict's `commits`).
+**The walk's `pulls[].commits` is not a count of participating commits.** The
+walk's `pulls[].commits` was never meant as one: it is how many of a pull's
+listed commits the walk took in, bots and skipped merge commits included (§4;
+measured 2026-10-05 with `release --dry-run --json`, a squash-merged pull
+listing one `~`, a bot and a merge commit reports `"commits":3` beside the one
+row of the verdict's `commits`).
 
-**Drafts, one per line.** Convergence runs `draftplan` once per package over
-the drafts carrying that package's prefix, so the founding invariants hold
-per line: never a second draft on a line, retagged in place, everything glyph
-did not manage untouched. The placeholder `draft_on_none` maintains becomes
-`<path>/Unreleased` — still not house-shaped, still publishable into nothing
-that wedges a floor. Two drafts glyph *did* write are claimed and converged
-away, on the precedent of the placeholder being claimed with the flag off: a
-bare `vX.Y.Z` draft in a repository that declares packages but no root package
-is the single line's residue and is deleted on the first packages run — by a
-run whose tag selects one line too, since the residue is no line's and no
-line's selection protects it (mutation row
-`release-packages-selecting-tag-spares-the-residue.patch`). A hand region it
-carried goes with it, and the migration is the one moment to move that prose,
-so `release --dry-run` is how to learn it in time: its notice names the residue
-and says it would be deleted, and a real run's speaks only once the `DELETE`
-went. The first cut printed one notice at plan time, above the dry-run fork, so
-a dry run that wrote nothing and a run that died at an upsert with the residue
-untouched both said the draft "is deleted" (t-xz1z;
-`TestReleasePackagesBareResidueNoticeWaitsForTheDelete`, mutation row
-`release-packages-residue-notice-speaks-before-the-delete.patch`). With a root
-package declared it is that package's draft and simply converges (mutation row
+**Drafts, one per line: convergence runs `draftplan` once per package.**
+Convergence runs `draftplan` once per package over the drafts carrying that
+package's prefix, so the founding invariants hold per line: never a second draft
+on a line, retagged in place, everything glyph did not manage untouched.
+
+**A line's `draft_on_none` placeholder is `<path>/Unreleased`.** The placeholder
+`draft_on_none` maintains becomes `<path>/Unreleased` — still not house-shaped,
+still publishable into nothing that wedges a floor.
+
+**A bare `vX.Y.Z` draft is residue, deleted, unless a root package claims it.**
+Two drafts glyph *did* write are claimed and converged away, on the precedent of
+the placeholder being claimed with the flag off: a bare `vX.Y.Z` draft in a
+repository that declares packages but no root package is the single line's
+residue and is deleted on the first packages run — by a run whose tag selects
+one line too, since the residue is no line's and no line's selection protects it
+(mutation row `release-packages-selecting-tag-spares-the-residue.patch`). With a
+root package declared the bare draft is that package's draft and simply
+converges (mutation row
 `release-packages-residue-claimed-beside-a-root-package.patch`), and a declared
 root-level `vN` keeps its own major's bare drafts, the residue line being the
 bare free line
-(`release-packages-residue-claims-a-declared-majors-drafts.patch`). The write
-order is §4's write-first, extended: every line's upsert lands before any
-draft is deleted, so a write that fails on the second line leaves the first
-line's notes standing and exits 4 — the next run heals it. The deletes after
-the upserts are of two kinds, and §4's two severities go with them per line. A
-line that folds to none with `draft_on_none` off has one action, deleting its
-residual drafts, so a delete that will not go fails the run (4) exactly as the
-single line's none verdict does, whatever its siblings wrote; the strays
-beside a draft a line wrote are bookkeeping after that write and stay a
+(`release-packages-residue-claims-a-declared-majors-drafts.patch`).
+
+**`release --dry-run` names the residue; a real run's notice waits for the
+`DELETE`.** A hand region the residue carried goes with it, and the migration is
+the one moment to move that prose, so `release --dry-run` is how to learn it in
+time: its notice names the residue and says it would be deleted, and a real
+run's speaks only once the `DELETE` went. The first cut printed one notice at
+plan time, above the dry-run fork, so a dry run that wrote nothing and a run
+that died at an upsert with the residue untouched both said the draft "is
+deleted" (t-xz1z; `TestReleasePackagesBareResidueNoticeWaitsForTheDelete`,
+mutation row `release-packages-residue-notice-speaks-before-the-delete.patch`).
+
+**Every line's upsert lands before any draft is deleted.** The write order is
+§4's write-first, extended: every line's upsert lands before any draft is
+deleted, so a write that fails on the second line leaves the first line's notes
+standing and exits 4 — the next run heals it.
+
+**A none line's failed residual delete fails the run; a stray's warns.** The
+deletes after the upserts are of two kinds, and §4's two severities go with them
+per line. A line that folds to none with `draft_on_none` off has one action,
+deleting its residual drafts, so a delete that will not go fails the run (4)
+exactly as the single line's none verdict does, whatever its siblings wrote; the
+strays beside a draft a line wrote are bookkeeping after that write and stay a
 warning. The bare residue is a stray when any line wrote a draft and the whole
 action when none did (mutation row
 `release-packages-residue-absorbed-when-no-line-drafts.patch`). The first cut
 sent every delete through the lenient pass as soon as one line had written, so
 the same line, verdict and failing `DELETE` exited 4 when every line was none
-and 0 beside a moving sibling, the verdict reporting `delete` over a draft
-still standing (t-xz1z;
-`TestReleasePackagesNoneDeleteFailureStillFailsLoud` fails on that source, and
-mutation row `release-packages-none-lines-absorb-a-failed-delete-too.patch`
-restores it). A residual that will not go is answered only once every other
-delete has been tried — another line's residual, the strays, the bare residue:
-one line's failed action is no reason to leave another line's undone or a
-stray standing unwarned. Returning at the failure was tried and rejected for
-exactly that: beside a moving line it deleted neither that line's stray nor
-the residue, both of which the first cut deleted (measured 2026-10-04 with the
-`DELETE` of curry's residual answered 422 — returning sent `PATCH 53,
-DELETE 51` and exited 4, the first cut `PATCH 53, DELETE 52, DELETE 51,
-DELETE 61` and 0, the run now `PATCH 53, DELETE 51, DELETE 52, DELETE 61` and
-4). The residuals still go before the strays, write-first one step on: they are
-the verdict of the lines that fold to none and the strays are bookkeeping, so
-a run that an interrupt cuts short — an interrupt is never absorbed — has
-spent itself on the verdict first
-(`TestReleasePackagesFailedResidualStrandsNoOtherDelete`; mutation rows
-`release-packages-failed-residual-strands-the-other-deletes.patch` and
-`release-packages-strays-go-before-the-residuals.patch`). The bare line is
-one line of the same loop since U15 (t-radc), so its own second residual is
-tried too: its separate path returned at the first failure (measured
-2026-10-13 on dfc1740 with `DELETE 11` answered 422: `DELETE 11`, exit 4,
-draft 12 left standing; now `DELETE 11, DELETE 12`, exit 4, the second named —
-`TestReleaseNoneTriesEveryResidual`). With it the bare line took the rest of
-the packages rule: a maintained none's `reason` (`draft_on_none`) is the none
-reason that `bump` and every packages line already give, not its oldest `=`
-commit.
-`--footer-file` appends to every draft (one install block per repository is
-what every caller passes today; a per-package footer is a knob nobody has
-asked for and is recorded here so its absence is a decision).
-The compare link (§4) is per line the same way: each line's draft, and each
-line's body under `notes --since-tag`, links `compare/<that line's base
-tag>...<end>` (the draft's target; HEAD under `notes`) — the tag the line's own
-range starts from (`haiku/v0.1.0`), never the union's merge base and never a
-sibling's tag — and a line whose walk has no tag base, or whose placeholder has
-no notes, carries none, as no line does under a `--target` that is no full sha
-(§4). A typed `--since-tag` that names no line is every line's
-walk base, so it is every line's link base exactly when it is a tag. The link is
+and 0 beside a moving sibling, the verdict reporting `delete` over a draft still
+standing (t-xz1z; `TestReleasePackagesNoneDeleteFailureStillFailsLoud` fails on
+that source, and mutation row
+`release-packages-none-lines-absorb-a-failed-delete-too.patch` restores it).
+
+**A failed residual is answered only once every other delete has been tried.** A
+residual that will not go is answered only once every other delete has been
+tried — another line's residual, the strays, the bare residue: one line's failed
+action is no reason to leave another line's undone or a stray standing unwarned
+(`TestReleasePackagesFailedResidualStrandsNoOtherDelete`; mutation row
+`release-packages-failed-residual-strands-the-other-deletes.patch`). Returning
+at the failure was tried and rejected for exactly that: beside a moving line it
+deleted neither that line's stray nor the residue, both of which the first cut
+deleted (measured 2026-10-04 with the `DELETE` of curry's residual answered 422
+— returning sent `PATCH 53, DELETE 51` and exited 4, the first cut
+`PATCH 53, DELETE 52, DELETE 51, DELETE 61` and 0, the run now
+`PATCH 53, DELETE 51, DELETE 52, DELETE 61` and 4).
+
+**Residual drafts go before the strays.** The residuals still go before the
+strays, write-first one step on: they are the verdict of the lines that fold to
+none and the strays are bookkeeping, so a run that an interrupt cuts short — an
+interrupt is never absorbed — has spent itself on the verdict first (mutation
+row `release-packages-strays-go-before-the-residuals.patch`).
+
+**The bare line tries every residual and gives the packages none reason.** The
+bare line is one line of the same loop since U15 (t-radc), so its own second
+residual is tried too: its separate path returned at the first failure (measured
+2026-10-13 on dfc1740 with `DELETE 11` answered 422: `DELETE 11`, exit 4, draft
+12 left standing; now `DELETE 11, DELETE 12`, exit 4, the second named —
+`TestReleaseNoneTriesEveryResidual`). With it the bare line took the rest of the
+packages rule: a maintained none's `reason` (`draft_on_none`) is the none reason
+that `bump` and every packages line already give, not its oldest `=` commit.
+
+**`--footer-file` appends to every draft; no per-package footer.**
+`--footer-file` appends to every draft (one install block per repository is what
+every caller passes today; a per-package footer is a knob nobody has asked for
+and is recorded here so its absence is a decision).
+
+**The compare link is per line, from the line's own base tag.** The compare link
+(§4) is per line the same way: each line's draft, and each line's body under
+`notes --since-tag`, links `compare/<that line's base tag>...<end>` (the draft's
+target; HEAD under `notes`) — the tag the line's own range starts from
+(`haiku/v0.1.0`), never the union's merge base and never a sibling's tag — and a
+line whose walk has no tag base, or whose placeholder has no notes, carries
+none, as no line does under a `--target` that is no full sha (§4;
+`TestReleasePackagesCompareLinkPerLine`, `TestNotesPackagesCompareLinkPerLine`,
+`TestPackagesCompareLinkNeedsATagBase`; mutation row
+`compare-link-cites-another-lines-base`). A typed `--since-tag` that names no
+line is every line's walk base, so it is every line's link base exactly when it
+is a tag.
+
+**A line's compare link is its range, not its attribution.** The compare link is
 the line's range, not its attribution: GitHub's compare filters by no path, so
 `curry/v1.1.0...<target>` lists every commit and file between the two points
-(measured 2026-09-29 on glyph-monorepo-test by the t-v7f7 ruling: 23 commits,
-42 files across the lines), which is exactly what `<base>..HEAD` is before
+(measured 2026-09-29 on glyph-monorepo-test by the t-v7f7 ruling: 23 commits, 42
+files across the lines), which is exactly what `<base>..HEAD` is before
 attribution partitions it, and the shape google-cloud-go publishes for every
 package release (`compare/bigtable/v1.57.0...bigtable/v1.58.0`, 6 of 6 sampled
 the same day). A prefixed ref resolves, a nested line's too:
 `travel/onsen/v2.0.0...<sha>` answered 200 over the API and on the web (the
 ruling's review, 2026-09-29). No link under packages was the alternative, and
 nothing argues for a line's draft being the one glyph body without its range's
-address (`TestReleasePackagesCompareLinkPerLine`,
-`TestNotesPackagesCompareLinkPerLine`, `TestPackagesCompareLinkNeedsATagBase`;
-mutation row `compare-link-cites-another-lines-base`).
-`checkReleaseBody` sizes each draft on its own. Of the scalars that describe a
-draft — `tag`, `target`, `body`, `url` — `target` is the one packages leave
-filled (one checkout, one HEAD, every line's draft points at it), and it keeps
-the single line's rule rather than acquiring one of its own: it is present
-exactly when a draft is upserted (on a dry run, would be), a line's
-`<path>/Unreleased` placeholder included, and absent when no line has a draft
-to write, as the single line's none verdict without the placeholder carries
-none. Absent is also the fail-safe answer the scalars give: a consumer written
-for the single line that reads `.target` alone must not act on a run that
-drafts nothing. The first cut resolved it above that question and reported a
-sha no draft would ever point at, beside a `packages[]` in which no line
-carried a tag (t-xz1z; measured 2026-09-29 on an all-none fixture, the real
-run and the dry run, where `TestReleasePackagesAllNoneExitsOne` fails on that
-source, and on a selected line folding to none,
-`release --dry-run --json --since-tag=curry/v0.1.0` over a haiku-only `^`). No
-workflow or script in the fleet reads `.target` (the 55 local clones, the hub
-and glyph's own reusables grepped the same day), so dropping it moved no
-consumer. The gate is the draft count, never the moving-line count:
-`draft_on_none`'s placeholders are drafts, and they point at the target too
-(mutation rows `release-packages-target-without-a-draft.patch` and
-`release-packages-placeholder-loses-its-target.patch`). GitHub's **Latest**
-badge is one per repository and is assigned when a human *publishes*, by
-creation date unless the publisher says otherwise; glyph writes drafts, which
-cannot be latest, so it never sets `make_latest` and the badge lands on
-whichever line was published last — the shape google-cloud-go's releases page
-has lived with for years. Not a knob.
-**Measured** 2026-09-10 on glyph-monorepo-test: `releases/latest` was 404
-with two drafts standing, `haiku/v0.1.0` after haiku was published,
-`curry/v0.0.1` after curry was — the last publish, whichever line. A tag
-that selects one line converges that line **alone**: the other lines'
-drafts are not that run's to touch (goreleaser's tag-time run must not
-rewrite a sibling's draft from a range it did not ask about). The walk base
-is asked of the **checkout's** tags and the published floor of the releases
-listing, so a release run on a checkout that has not fetched a sibling line's
-freshly published tag refuses at the floor (exit 4, measured) rather than
-re-drafting a version that is already out — the same fail-loud the single
-line has, and the reason `release.yml` checks out with tags.
+address.
 
-**Preview.** `preview --pr` renders one verdict per package the pull's commits
-are attributed to, in config order, each with that line's current version and
-next; a package the pull does not touch is not mentioned, and a pull whose
-commits carry nothing (`=` everywhere, or shared-only `=`) says it moves
-nothing, as today. `pr-verdict.yml` renders what the binary hands it; its one
-packages change is `breaking` (below). The pull's commits exist on its branch only, so their files
-come from `GET /commits/{sha}` — one request per commit placed by its files, the
-squash arm's price paid before the merge — and a commit attribution refuses
-is refused here at exit 3, the same lint-class answer the walk will give
-once it is merged, while the branch can still be fixed — every such commit of
-the pull in one refusal, as the walk and the pull's commit-lint name them,
-and one already found outranks a later failure to read the rest, which the
-warning beside it calls the rest of the pull's listing — the walk's
-`Outranks` rule in preview's own noun, where the walk says the rest of the
-range. The first cut stopped at the first, so an author fixed one commit per push
-(`TestPreviewPackagesRefusesEveryAttributionRefusalAtOnce`; mutation rows
+**`checkReleaseBody` sizes each draft on its own.**
+
+**`target` stays filled under packages, present exactly when a draft is
+upserted.** Of the scalars that describe a draft — `tag`, `target`, `body`,
+`url` — `target` is the one packages leave filled (one checkout, one HEAD, every
+line's draft points at it), and it keeps the single line's rule rather than
+acquiring one of its own: it is present exactly when a draft is upserted (on a
+dry run, would be), a line's `<path>/Unreleased` placeholder included, and
+absent when no line has a draft to write, as the single line's none verdict
+without the placeholder carries none. The gate is the draft count, never the
+moving-line count: `draft_on_none`'s placeholders are drafts, and they point at
+the target too (mutation rows `release-packages-target-without-a-draft.patch`
+and `release-packages-placeholder-loses-its-target.patch`). Absent is also the
+fail-safe answer the scalars give: a consumer written for the single line that
+reads `.target` alone must not act on a run that drafts nothing. The first cut
+resolved `target` above that question and reported a sha no draft would ever
+point at, beside a `packages[]` in which no line carried a tag (t-xz1z; measured
+2026-09-29 on an all-none fixture, the real run and the dry run, where
+`TestReleasePackagesAllNoneExitsOne` fails on that source, and on a selected
+line folding to none, `release --dry-run --json --since-tag=curry/v0.1.0` over a
+haiku-only `^`). No workflow or script in the fleet reads `.target` (the 55
+local clones, the hub and glyph's own reusables grepped the same day), so
+dropping it moved no consumer.
+
+**GitHub's Latest badge lands on whichever line was published last.**
+GitHub's **Latest** badge is one per repository and is assigned when a human
+*publishes*, by creation date unless the publisher says otherwise; glyph writes
+drafts, which cannot be latest, so it never sets `make_latest` and the badge
+lands on whichever line was published last — the shape google-cloud-go's
+releases page has lived with for years. Not a knob. **Measured** 2026-09-10 on
+glyph-monorepo-test: `releases/latest` was 404 with two drafts standing,
+`haiku/v0.1.0` after haiku was published, `curry/v0.0.1` after curry was — the
+last publish, whichever line.
+
+**A tag that selects one line converges that line alone.** The other lines'
+drafts are not that run's to touch (goreleaser's tag-time run must not rewrite a
+sibling's draft from a range it did not ask about).
+
+**The walk base reads the checkout's tags, the floor the releases listing.** The
+walk base is asked of the **checkout's** tags and the published floor of the
+releases listing, so a release run on a checkout that has not fetched a sibling
+line's freshly published tag refuses at the floor (exit 4, measured) rather than
+re-drafting a version that is already out — the same fail-loud the single line
+has, and the reason `release.yml` checks out with tags.
+
+**Preview renders one verdict per package the pull's commits are attributed
+to.** `preview --pr` renders one verdict per package the pull's commits are
+attributed to, in config order, each with that line's current version and next;
+a package the pull does not touch is not mentioned, and a pull whose commits
+carry nothing (`=` everywhere, or shared-only `=`) says it moves nothing, as
+today. `pr-verdict.yml` renders what the binary hands it; its one packages
+change is `breaking` (below).
+
+**Preview reads a pull commit's files from `GET /commits/{sha}`.** The pull's
+commits exist on its branch only, so their files come from `GET /commits/{sha}`
+— one request per commit placed by its files, the squash arm's price paid before
+the merge.
+
+**Preview refuses every commit attribution refuses, in one refusal.** A commit
+attribution refuses is refused in preview at exit 3, the same lint-class answer
+the walk will give once it is merged, while the branch can still be fixed —
+every such commit of the pull in one refusal, as the walk and the pull's
+commit-lint name them, and one already found outranks a later failure to read
+the rest, which the warning beside it calls the rest of the pull's listing — the
+walk's `Outranks` rule in preview's own noun, where the walk says the rest of
+the range. The first cut stopped at the first, so an author fixed one commit per
+push (`TestPreviewPackagesRefusesEveryAttributionRefusalAtOnce`; mutation rows
 `preview-hands-down-the-first-attribution-refusal`,
-`preview-attribution-refusal-hides-behind-a-later-failure`). Each commit is placed
-by the walk's own placement (`walk.PlaceByFiles`): one reader of its listing, one
-withholding rule, and one sentence each for an unread listing and a withheld
-refusal (`TestWalkAndPreviewWarnAnUnreadListingInOneSentence`). Over a listing
-GitHub truncated, or one a 422 cut short (above), the refusal is withheld
-exactly as the walk withholds it, the commit is attributed to no line, and the
-body carries a PR-side INCOMPLETE caveat beside the pending one — a line a
-commit touches in files GitHub did not list may be missing from every figure,
-and this comment is read by someone who never opens the log
-(`preview.Input.PRShort`). The caveat's own sentence names no cause, because
-the shortfall it quotes does: it said "only past the cap" of a 422 until
-t-esm5. When no line is touched, the "moves nothing" sentence claims no
+`preview-attribution-refusal-hides-behind-a-later-failure`).
+
+**Preview places each commit by the walk's own placement.** Each commit is
+placed by the walk's own placement (`walk.PlaceByFiles`): one reader of its
+listing, one withholding rule, and one sentence each for an unread listing and a
+withheld refusal (`TestWalkAndPreviewWarnAnUnreadListingInOneSentence`).
+
+**A short pull listing withholds the refusal and adds a PR-side INCOMPLETE
+caveat.** Over a listing GitHub truncated, or one a 422 cut short (above), the
+refusal is withheld exactly as the walk withholds it, the commit is attributed
+to no line, and the body carries a PR-side INCOMPLETE caveat beside the pending
+one — a line a commit touches in files GitHub did not list may be missing from
+every figure, and this comment is read by someone who never opens the log
+(`preview.Input.PRShort`). The caveat's own sentence names no cause, because the
+shortfall it quotes does: it said "only past the cap" of a 422 until t-esm5.
+
+**With no line touched, the INCOMPLETE caveat makes a floor of "moves
+nothing".** When no line is touched, the "moves nothing" sentence claims no
 declared package only in the files GitHub listed, and the caveat makes a floor
-of that sentence rather than of figures the body does not carry. That
-sentence carries **no count**: "no commit participating in it touches a
-declared package". It read "its N commit(s) touch no declared package" with N
-the raw listing — said, then, of a skipped merge commit whose diff nothing
-reads — and with the participating count in N's place it would read "its 1
-commit(s)" in a pull of three and "its 0 commit(s)" in a pull of two, a count
-that reads as a miscount of the pull. The count is the footer's alone
-(`preview.RenderNoLine`, the body moved beside the others so its prose is
-unit-tested with theirs; `TestRenderNoLine`, mutation row
-`preview-moves-nothing-counts-the-pulls-commits`). Under touched lines the
-PR-side caveat makes the same floor of "moves nothing" when every headline
-moves nothing, on a full checkout or a shallow one, and qualifies what each
-headline says when one names no version: a line with no release tag that
-moves nothing ("there is no version to move"), or one with none within a
-shallow checkout's reach (below). It said "may be missing from the figures
-above" under those headlines (measured 2026-11-09, a pull commit whose
+of that sentence rather than of figures the body does not carry.
+
+**Preview's "moves nothing" sentence carries no count.** The sentence reads "no
+commit participating in it touches a declared package". It read "its N commit(s)
+touch no declared package" with N the raw listing — said, then, of a skipped
+merge commit whose diff nothing reads — and with the participating count in N's
+place it would read "its 1 commit(s)" in a pull of three and "its 0 commit(s)"
+in a pull of two, a count that reads as a miscount of the pull. The count is the
+footer's alone (`preview.RenderNoLine`, the body moved beside the others so its
+prose is unit-tested with theirs; `TestRenderNoLine`, mutation row
+`preview-moves-nothing-counts-the-pulls-commits`).
+
+**Under touched lines the PR-side caveat qualifies what the headlines say.**
+Under touched lines the PR-side caveat makes the same floor of "moves nothing"
+when every headline moves nothing, on a full checkout or a shallow one, and
+qualifies what each headline says when one names no version: a line with no
+release tag that moves nothing ("there is no version to move"), or one with none
+within a shallow checkout's reach (below). It said "may be missing from the
+figures above" under those headlines (measured 2026-11-09, a pull commit whose
 listing GitHub answered 422 for;
 `TestRenderPackagesPRShortNamesNoFigureNoHeadlineCarries`,
 `TestPreviewPRCaveatOnAFullCheckoutNamesNoFigure`; mutation rows
 `preview-pr-caveat-points-at-figures-no-line-moves`,
-`preview-pr-caveat-points-at-a-version-an-untagged-line-lacks`). The pending
-side is the one walk, run when any touched line has a release tag (the
-release-floor guard per line), and its RANGE is resolved over the TOUCHED
-lines alone —
-attribution still runs over every declared line, because a nested package
-must keep taking its files out of its parent, but a line the pull does not
-touch never decides how far back the walk reaches. Resolved over every
-declared line instead, one line with no tag took the union to the whole
-history: past the cap that refused the whole command for a pull touching only
-released lines, and under it one API round-trip per commit of the history for
-a line nobody asked about (t-60dc, measured 2026-09-15 — exit 4 for a
-haiku-only pull in a 211-commit fixture, and 9 round-trips where the touched
-line's own range held 1). A touched line with no tag reports its PR verdict
-alone **only when its pending side was not walked**; when a tagged sibling in
-the same pull takes the walk to the whole history, that line's pending IS
-computed, and the body then reports it exactly as the machine verdict does.
-The earlier rule here said the untagged line always reports its PR verdict
-alone, and that was wrong in the one case it mattered: the same run answered
-`curry/v0.0.1` in prose and `v0.1.0` in `packages[]`, and `bump` on the same
-checkout answers `curry/v0.1.0` — preview predicts the walk, so the prose is
-the half that has to move. "No tag" and "pending uncomputed" are therefore two
-states, not one flag — and the headline reads the first, the footer the
-second. A line with no tag names every version as its **first release**
-(`the first release here would be **travel/v0.1.0**`), walked or not, with
-the tagged arms' level clauses (`… (a **minor** bump is already pending)`);
-its null floor is never spelled as a tag. Routed through the tagged arms
-because its pending side was walked, such a line drew "the next release
-becomes **travel/v0.0.0 → travel/v0.1.0**", a tag nobody cut (t-1n1s,
-measured 2026-11-04 on glyph-monorepo-test-2 `preview --pr 2`, camp tagged
-and travel not; `preview.untaggedHeadline`,
-`TestHeadlineUntaggedLineNamesItsFirstRelease`, mutation row
-`preview-untagged-line-spells-its-null-floor-as-a-tag`). The footer's
-untagged sentence agrees in number — `haiku and curry have no release tag …
-for them` — where one sentence joined with " and " read "haiku and curry has
-… for it" (t-c2a9, same measurement; mutation row
-`preview-footer-disagrees-in-number`). And the floor guard reads whether the
-checkout is **shallow** before it concludes no tag exists: a `--depth 1`
-clone holds the tags its depth reached and no other, so on a shallow
-checkout with no tag within reach the walk is still skipped — the verdict
-stays the PR side's, the exit code 0 — but stderr says the walk's own
-shallow sentence (`walk.ShallowWarning`, one home) and the body carries the
-walk's shallow clause where a walked shallow checkout puts it, its headline
-and footer saying the clone's reach rather than the base branch. Before that
-read the guard said "The base branch holds no v* release tag yet" of a
-repository that has v0.1.0 (t-txed, measured 2026-11-04 at 2f9428a;
+`preview-pr-caveat-points-at-a-version-an-untagged-line-lacks`).
+
+**Preview's pending side is one walk over the touched lines' range alone.** The
+pending side is the one walk, run when any touched line has a release tag (the
+release-floor guard per line), and its RANGE is resolved over the TOUCHED lines
+alone — attribution still runs over every declared line, because a nested
+package must keep taking its files out of its parent, but a line the pull does
+not touch never decides how far back the walk reaches. Resolved over every
+declared line instead, one line with no tag took the union to the whole history:
+past the cap that refused the whole command for a pull touching only released
+lines, and under it one API round-trip per commit of the history for a line
+nobody asked about (t-60dc, measured 2026-09-15 — exit 4 for a haiku-only pull
+in a 211-commit fixture, and 9 round-trips where the touched line's own range
+held 1).
+
+**An untagged touched line reports its PR verdict alone only when unwalked.** A
+touched line with no tag reports its PR verdict alone **only when its pending
+side was not walked**; when a tagged sibling in the same pull takes the walk to
+the whole history, that line's pending IS computed, and the body then reports it
+exactly as the machine verdict does. The earlier rule here said the untagged
+line always reports its PR verdict alone, and that was wrong in the one case it
+mattered: the same run answered `curry/v0.0.1` in prose and `v0.1.0` in
+`packages[]`, and `bump` on the same checkout answers `curry/v0.1.0` — preview
+predicts the walk, so the prose is the half that has to move. "No tag" and
+"pending uncomputed" are therefore two states, not one flag — and the headline
+reads the first, the footer the second.
+
+**A line with no tag names every version as its first release.** A line with no
+tag names every version as its **first release**
+(`the first release here would be **travel/v0.1.0**`), walked or not, with the
+tagged arms' level clauses (`… (a **minor** bump is already pending)`); its null
+floor is never spelled as a tag. Routed through the tagged arms because its
+pending side was walked, such a line drew "the next release
+becomes **travel/v0.0.0 → travel/v0.1.0**", a tag nobody cut (t-1n1s, measured
+2026-11-04 on glyph-monorepo-test-2 `preview --pr 2`, camp tagged and travel
+not; `preview.untaggedHeadline`, `TestHeadlineUntaggedLineNamesItsFirstRelease`,
+mutation row `preview-untagged-line-spells-its-null-floor-as-a-tag`).
+
+**The preview footer's untagged sentence agrees in number.** The footer's
+untagged sentence agrees in number —
+`haiku and curry have no release tag … for them` — where one sentence joined
+with " and " read "haiku and curry has … for it" (t-c2a9, the same measurement
+as the first-release headline's; mutation row
+`preview-footer-disagrees-in-number`).
+
+**Preview's floor guard asks if the checkout is shallow before concluding no
+tag.** The floor guard reads whether the checkout is **shallow** before it
+concludes no tag exists: a `--depth 1` clone holds the tags its depth reached
+and no other, so on a shallow checkout with no tag within reach the walk is
+still skipped — the verdict stays the PR side's, the exit code 0 — but stderr
+says the walk's own shallow sentence (`walk.ShallowWarning`, one home) and the
+body carries the walk's shallow clause where a walked shallow checkout puts it,
+its headline and footer saying the clone's reach rather than the base branch.
+Before that read the guard said "The base branch holds no v* release tag yet" of
+a repository that has v0.1.0 (t-txed, measured 2026-11-04 at 2f9428a;
 `TestPreviewOnAShallowCheckoutDoesNotAssertNoTag`, mutation row
-`preview-floor-guard-asserts-no-tag-on-a-shallow-checkout`). On a shallow
-checkout an untagged headline names **no version**, walk skipped or run: a
-line with no release tag within the reach may have one past it, and every
-version an untagged headline could name steps from the null floor that tag
-refutes — "the first release here would be **curry/v0.0.1**" where
-`curry/v0.1.0` lay past a `--depth 3` clone's reach that held haiku's tag,
-so the walk ran (measured 2026-11-08; the first cut named the figure "if no
-release tag lies past this shallow checkout's reach", a condition the clone
-cannot check). The sentence keeps the levels — "raises **patch**", "(a
-**minor** bump is already pending)" — and says why the release it lands in
-cannot be named (`preview.shallowHeadline`); the caveat under it qualifies
-"what the headline says" rather than a figure it does not carry, which it
-pointed at under "moves nothing", and so does the PR side's caveat when a
-pull commit's file listing came back short, which said "the figures above"
-there (measured 2026-11-09); and the footer says the clone's reach of a
-walked untagged line too (`TestPreviewOnAShallowCheckoutSpeaksPerLine`,
+`preview-floor-guard-asserts-no-tag-on-a-shallow-checkout`).
+
+**On a shallow checkout an untagged headline names no version, its caveat no
+figure.** On a shallow checkout an untagged headline names **no version**, walk
+skipped or run: a line with no release tag within the reach may have one past
+it, and every version an untagged headline could name steps from the null floor
+that tag refutes — "the first release here would be **curry/v0.0.1**" where
+`curry/v0.1.0` lay past a `--depth 3` clone's reach that held haiku's tag, so
+the walk ran (measured 2026-11-08; the first cut named the figure "if no release
+tag lies past this shallow checkout's reach", a condition the clone cannot
+check). The sentence keeps the levels — "raises **patch**", "(a **minor** bump
+is already pending)" — and says why the release it lands in cannot be named
+(`preview.shallowHeadline`); the caveat under it qualifies "what the headline
+says" rather than a figure it does not carry, which it pointed at under "moves
+nothing", and so does the PR side's caveat when a pull commit's file listing
+came back short, which said "the figures above" there (measured 2026-11-09); and
+the footer says the clone's reach of a walked untagged line too
+(`TestPreviewOnAShallowCheckoutSpeaksPerLine`,
 `TestPreviewOnAShallowCheckoutNamesNoFigure`,
 `TestPreviewOnAShallowCheckoutPRCaveatNamesNoFigure`,
 `TestRenderShallowFloorGuard`, `TestRenderShallowWalkedLine`,
@@ -4669,171 +4749,205 @@ walked untagged line too (`TestPreviewOnAShallowCheckoutSpeaksPerLine`,
 `preview-shallow-line-names-a-first-release`,
 `preview-walked-shallow-line-is-called-untagged`,
 `preview-shallow-caveat-qualifies-a-figure-nobody-named`,
-`preview-pr-caveat-qualifies-a-figure-nobody-named`). The machine
-verdict is unchanged there: `untagged` reports what the checkout holds, and
-`next` what the PR side stepped from the null floor — the prose claims less
-than it, never something else. A packages line's absence is said of the
-**line**: "this line has no release tag yet", never "the base branch holds
-no release tag yet", which the same comment's footer refuted two paragraphs
-below by naming a sibling's tag on that branch (measured 2026-11-08;
-`TestPreviewPackagesUntaggedLineSpeaksOfTheLine`, mutation row
-`preview-untagged-line-denies-the-base-branch-a-tag`); the bare line keeps
-the base-branch sentence, which is the fact there. The body is the single
-line's sentences per line: the
-marker, one headline per touched line led by the line's name with versions
-spelled as tags (`haiku/v0.1.0 → haiku/v0.2.0`, so two lines can never be
-confused), one commit table per line (a commit moving two lines sits in
-both), the notes preview under the notes' own
-`# <path>` headings, and the incomplete-walk warning once — one walk read
-every line. The footer counts every participating commit once ("The fold,
-the step, the exit", above) and, in a sentence of its own, says how many of
-them sit on no line — `1 of them sits on no line.` — because a shared-only
-`=`, or a commit whose refusal was withheld, is in no table, and a reader who
-counts the rows would otherwise find fewer than the footer claims. The
-sentence follows the one that names the bases: spliced in ahead of
-"squash-safe, a squash-merge cannot erase them", that clause would read as
-said of the commits on no line alone (`TestRenderPackagesSaysHowManySitOnNoLine`,
-`TestRenderPackagesCountsTwoCommitsWithOneSubjectAsTwo`; mutation row
-`preview-footer-hides-the-commits-on-no-line`). The machine verdict gains `packages: [{path, current, untagged,
-level, next, pr, pending}]` with **every single-line scalar at its zero value**
-— the strings empty, `untagged` false, whatever the pull touches; `body` is
-the comment as ever — so
-`pr-verdict.yml`'s `level` output is `""` — not computed — exactly as its
-callers already read it, and `breaking`, `level`'s readable alias, follows it
-into `""`. Both halves were first cut wrong in the same direction (t-xbk0,
-measured 2026-09-26 with the reusable's own step and a real binary on
-glyph-monorepo-test #30, where haiku folds major): the envelope's `pr` and
-`pending` read `none` — a claim that the pull moves nothing, beside a
-`packages[]` whose haiku line moves major; #219's class, a scalar answering
-where it should say not computed — and the reusable derived `breaking` as
-`[ "$level" = "major" ]` over the empty level and published `false`, the
-definite "no" §3 names as the failure that rejected a fifth `Level` word. An
-any-line-major `breaking` was rejected with it: it is a scalar describing
-lines, and a consumer written for the single line reads it as the one line's
-answer, which is the reading every scalar here exists to refuse (mutation
-rows `preview-packages-scalar-claims-the-pull-moves-nothing`,
-`pr-verdict-breaking-reads-not-computed-as-false`).
+`preview-pr-caveat-qualifies-a-figure-nobody-named`).
 
-**Lint.** Attribution needs files, so it belongs to the inputs that have them:
-`lint --range` (local git) applies rules 2–3 and the contradiction check when
-packages are declared, and `hook pre-push` inherits it, which is where a
-shared-only `^` is caught before it is pushed. `--message`, `--stdin` and
-`--pr` judge a message alone, as today: the commit-msg hook cannot see a diff
-that is not yet a commit, and a pull's title is not attributed to anything.
-Here the commit-msg hook's verdict is weaker than CI's by construction —
-beside the gaps §2.1 names, an `unlandable` pattern it argues and the
-per-commit overrides it does not claim fixed — and it is stated here rather
-than left to be discovered: the pre-push hook closes it on the same machine,
-one step later. Every `--range` read — `lint`'s, `bump`'s and `notes`',
-through one function, `logRange` — asks once whether the checkout is
-**shallow** and warns when it is: git lists only the commits a shallow clone
-holds, so a range reaching past its boundary is read in part. Measured on
-`--depth 2` clones: lint judged 2 of 6 commits and exited 0 with nothing said
-where the full clone exits 3 (t-h7w2's refutation run, 2026-09-27), and bump
-printed a version and notes rendered 2 of 5 commits, both at 0 in silence,
-where the full clone's bump refuses at 3 — under `[[packages]]` only the
-boundary commit was named, never the range (2026-10-04;
-`TestLintRangeOnAShallowCheckoutSaysSo`,
+**On a shallow checkout the machine verdict is unchanged; the prose claims
+less.** `untagged` reports what the checkout holds, and `next` what the PR side
+stepped from the null floor — the prose claims less than it, never something
+else.
+
+**An untagged packages line's absence is said of the line.** A packages line's
+absence is said of the **line**: "this line has no release tag yet", never "the
+base branch holds no release tag yet", which the same comment's footer refuted
+two paragraphs below by naming a sibling's tag on that branch (measured
+2026-11-08; `TestPreviewPackagesUntaggedLineSpeaksOfTheLine`, mutation row
+`preview-untagged-line-denies-the-base-branch-a-tag`); the bare line keeps the
+base-branch sentence, which is the fact there.
+
+**Preview's packages body is the single line's sentences, per line.** The body
+is the single line's sentences per line: the marker, one headline per touched
+line led by the line's name with versions spelled as tags
+(`haiku/v0.1.0 → haiku/v0.2.0`, so two lines can never be confused), one commit
+table per line (a commit moving two lines sits in both), the notes preview under
+the notes' own `# <path>` headings, and the incomplete-walk warning once — one
+walk read every line.
+
+**Preview's footer counts each participating commit once, and those on no
+line.** The footer counts every participating commit once ("The fold, the step,
+the exit", above) and, in a sentence of its own, says how many of them sit on no
+line — `1 of them sits on no line.` — because a shared-only `=`, or a commit
+whose refusal was withheld, is in no table, and a reader who counts the rows
+would otherwise find fewer than the footer claims. The sentence follows the one
+that names the bases: spliced in ahead of "squash-safe, a squash-merge cannot
+erase them", that clause would read as said of the commits on no line alone
+(`TestRenderPackagesSaysHowManySitOnNoLine`,
+`TestRenderPackagesCountsTwoCommitsWithOneSubjectAsTwo`; mutation row
+`preview-footer-hides-the-commits-on-no-line`).
+
+**Preview's packages verdict zeroes every single-line scalar; `breaking`
+follows.** Preview's machine verdict gains
+`packages: [{path, current, untagged, level, next, pr, pending}]` with **every
+single-line scalar at its zero value** — the strings empty, `untagged` false,
+whatever the pull touches; `body` is the comment as ever — so `pr-verdict.yml`'s
+`level` output is `""` — not computed — exactly as its callers already read it,
+and `breaking`, `level`'s readable alias, follows it into `""` (mutation rows
+`preview-packages-scalar-claims-the-pull-moves-nothing`,
+`pr-verdict-breaking-reads-not-computed-as-false`). Both halves were first cut
+wrong in the same direction (t-xbk0, measured 2026-09-26 with the reusable's own
+step and a real binary on glyph-monorepo-test #30, where haiku folds major): the
+envelope's `pr` and `pending` read `none` — a claim that the pull moves nothing,
+beside a `packages[]` whose haiku line moves major; #219's class, a scalar
+answering where it should say not computed — and the reusable derived `breaking`
+as `[ "$level" = "major" ]` over the empty level and published `false`, the
+definite "no" §3 names as the failure that rejected a fifth `Level` word. An
+any-line-major `breaking` was rejected with it: it is a scalar describing lines,
+and a consumer written for the single line reads it as the one line's answer,
+which is the reading every scalar here exists to refuse.
+
+**Lint attributes only where files exist; the commit-msg hook is weaker by
+construction.** Attribution needs files, so it belongs to the inputs that have
+them: `lint --range` (local git) applies rules 2–3 and the contradiction check
+when packages are declared, and `hook pre-push` inherits it, which is where a
+shared-only `^` is caught before it is pushed. `--message`, `--stdin` and `--pr`
+judge a message alone, as today: the commit-msg hook cannot see a diff that is
+not yet a commit, and a pull's title is not attributed to anything. Here the
+commit-msg hook's verdict is weaker than CI's by construction — beside the gaps
+§2.1 names, an `unlandable` pattern it argues and the per-commit overrides it
+does not claim fixed — and it is stated here rather than left to be discovered:
+the pre-push hook closes it on the same machine, one step later.
+
+**Every `--range` read warns on a shallow checkout and keeps its verdict.**
+Every `--range` read — `lint`'s, `bump`'s and `notes`', through one function,
+`logRange` — asks once whether the checkout is **shallow** and warns when it is:
+git lists only the commits a shallow clone holds, so a range reaching past its
+boundary is read in part. Each `--range` reader warns and keeps its verdict
+about what it read instead of refusing: a refusal would be a new lint semantics,
+and the walk already gives a shallow checkout to the reporting commands as a
+warning and to `release` alone as exit 4 (§4, §7). Measured on `--depth 2`
+clones: lint judged 2 of 6 commits and exited 0 with nothing said where the full
+clone exits 3 (t-h7w2's refutation run, 2026-09-27), and bump printed a version
+and notes rendered 2 of 5 commits, both at 0 in silence, where the full clone's
+bump refuses at 3 — under `[[packages]]` only the boundary commit was named,
+never the range (2026-10-04; `TestLintRangeOnAShallowCheckoutSaysSo`,
 `TestBumpRangeOnAShallowCheckoutSaysSo` and its notes and packages siblings,
 mutation rows `lint-range-is-silent-on-a-shallow-checkout.patch`,
 `lint-range-refuses-a-shallow-checkout.patch`, and one per reader:
 `bump-range-is-silent-on-a-shallow-checkout.patch`,
 `notes-range-is-silent-on-a-shallow-checkout.patch`,
-`packages-range-is-silent-on-a-shallow-checkout.patch`). Each warns and keeps its
-verdict about what it read instead of refusing: a refusal would be a new
-lint semantics, and the walk already gives a shallow checkout to the
-reporting commands as a warning and to `release` alone as exit 4 (§4, §7).
+`packages-range-is-silent-on-a-shallow-checkout.patch`).
 
-**Doctor** gains two checks, and leaves three questions to the loader: every
-declared `path` is a directory HEAD
-records (`package-paths-exist`, shipped — a path with no subtree claims no
-file, so a typo silently moves the verdict: fail; unknown while the file
-itself has not loaded, since its packages were never read, and unknown when
-git cannot list HEAD's trees). It asks git, byte for byte, and never the
-filesystem, because attribution matches git's path strings: on APFS a
-case-different `Haiku` and a symlink `currylink` (a `120000` blob to git)
-both opened as directories and passed, while `lint --range` under the same
-config refused a commit under `haiku/` at `3` (t-fdd8, measured 2026-09-11
-on glyph-monorepo-test; re-measured 2026-10-05 — the stat-based check passed
-both in `TestPackagePathsAskGitNotTheFilesystem`, and
+**Doctor gains two checks, and leaves three questions to the loader.** The first
+check: every declared `path` is a directory HEAD records (`package-paths-exist`,
+shipped — a path with no subtree claims no file, so a typo silently moves the
+verdict: fail; unknown while the file itself has not loaded, since its packages
+were never read, and unknown when git cannot list HEAD's trees).
+
+**`package-paths-exist` asks git, byte for byte, never the filesystem.**
+`package-paths-exist` asks git, byte for byte, and never the filesystem, because
+attribution matches git's path strings: on APFS a case-different `Haiku` and a
+symlink `currylink` (a `120000` blob to git) both opened as directories and
+passed, while `lint --range` under the same config refused a commit under
+`haiku/` at `3` (t-fdd8, measured 2026-09-11 on glyph-monorepo-test; re-measured
+2026-10-05 — the stat-based check passed both in
+`TestPackagePathsAskGitNotTheFilesystem`, and
 `TestDoctorPackagePathsAgreeWithAttribution` holds the two answers together;
-mutation row `doctor-package-paths-ask-the-filesystem`). A submodule's gitlink
-counts as such a directory, on purpose: attribution's `owner` matches a file
-equal to a package path as well as one under it, so a path naming a submodule
-claims that submodule's bumps (`TestHeadTreesListsWhatHEADRecordsAsADirectory`).
-`internal/cli` lists the trees
-(`gitsource.HeadTrees`) beside the hooks directory, as every doctor
-subprocess is; `name`s are
-unique and each is a word the file's scope grammar can spell, and every
-`path` can prefix a tag git can create (load errors all three, so
-`glyph-toml-loads` already carries each with the loader's own remedy — no
-second check repeats them; before the path rule `package-paths-exist` passed
-`path = "a b"` green, a line no tag could ever be cut on); and a bare `v*`
-tag exists while no root package is declared (`root-line-tags`, shipped) —
-advice, not a defect: those tags baseline nothing now, and the note says
-which package declaration would adopt them.
+mutation row `doctor-package-paths-ask-the-filesystem`).
 
-**The reusables.** `release.yml` gains a `packages` output (the JSON array
-above, as a string) and keeps its four scalars with the empty-in-packages-mode
-rule, so a caller written for the single line fails safe on `""` exactly as
-its contract already tells it to. The array goes through minus each line's
-`body` and `url`: the body already lives in the draft and N of them could
-meet the 1 MB output cap, and the url is withheld per line for the reason the
-single line's url is withheld (the handle makes auto-publish a two-line
-caller step; publishing stays human). Its artifact inputs (`app` / `binary`)
-describe one artifact for one draft, and are refused when the repository
-declares packages: a monorepo attaches per line in its own job, reading
-`packages`. The refusal is asked of glyph itself, right after the install and
-before the verdict: `bump --range HEAD..HEAD --json` over the checkout —
-local git, no request — answers one `packages` entry per declared line, and a
-non-empty array beside either input fails the run before any draft is
-touched. It was first asked of the verdict envelope, after the upsert and
-before the build, and the drafts had by then been rewritten with the
-misconfigured caller's footer when the run went red (glyph-monorepo-test-2 run
-41805408808, `binary: probe`, 2026-11-04). It is not asked of the
-input-validation step because the declaration lives in the caller's
-`glyph.toml`, which that step has not checked out and which glyph alone reads
-(a grep for `[[packages]]` in the workflow would fork the grammar, the defect
-class the outputs exist to avoid); the misconfigured run stays red until the
-input is dropped, and `glyph doctor` names the pair before the push
-(`workflow-caller-artifact`, §7). Executed by
+**A submodule's gitlink counts as a directory HEAD records, on purpose.**
+Attribution's `owner` matches a file equal to a package path as well as one
+under it, so a path naming a submodule claims that submodule's bumps
+(`TestHeadTreesListsWhatHEADRecordsAsADirectory`). `internal/cli` lists the
+trees (`gitsource.HeadTrees`) beside the hooks directory, as every doctor
+subprocess is.
+
+**Three package questions are load errors that doctor does not repeat.** The
+three questions doctor leaves to the loader: `name`s are unique and each is a
+word the file's scope grammar can spell, and every `path` can prefix a tag git
+can create (load errors all three, so `glyph-toml-loads` already carries each
+with the loader's own remedy — no second check repeats them; before the path
+rule `package-paths-exist` passed `path = "a b"` green, a line no tag could ever
+be cut on).
+
+**`root-line-tags` advises when a bare `v*` tag exists and no root package
+does.** Doctor's second check: a bare `v*` tag exists while no root package is
+declared (`root-line-tags`, shipped) — advice, not a defect: those tags baseline
+nothing now, and the note says which package declaration would adopt them.
+
+**The reusables: `release.yml` gains a `packages` output beside its four
+scalars.** `release.yml` gains a `packages` output (the JSON array above, as a
+string) and keeps its four scalars with the empty-in-packages-mode rule, so a
+caller written for the single line fails safe on `""` exactly as its contract
+already tells it to.
+
+**`release.yml`'s `packages` output omits each line's `body` and `url`.** The
+array goes through minus each line's `body` and `url`: the body already lives in
+the draft and N of them could meet the 1 MB output cap, and the url is withheld
+per line for the reason the single line's url is withheld (the handle makes
+auto-publish a two-line caller step; publishing stays human).
+
+**`release.yml` refuses its artifact inputs when the repository declares
+packages.** `release.yml`'s artifact inputs (`app` / `binary`) describe one
+artifact for one draft, and are refused when the repository declares packages: a
+monorepo attaches per line in its own job, reading `packages`.
+
+**The artifact-input refusal is asked of glyph, right after the install.** The
+refusal is asked of glyph itself, right after the install and before the
+verdict: `bump --range HEAD..HEAD --json` over the checkout — local git, no
+request — answers one `packages` entry per declared line, and a non-empty array
+beside either input fails the run before any draft is touched. Executed by
 `TestReleaseRefusesArtifactInputsOnAPackagesRepository`, which also reads the
-step's own `if:` and the absence of `continue-on-error` off the step (the
-Xcode and cache steps under it carry the same condition, and a search of the
-text between the refusal and the verdict was satisfied by theirs); mutation
-rows `release-packages-probe-never-refuses`,
+step's own `if:` and the absence of `continue-on-error` off the step (the Xcode
+and cache steps under it carry the same condition, and a search of the text
+between the refusal and the verdict was satisfied by theirs); mutation rows
+`release-packages-probe-never-refuses`,
 `release-packages-refusal-waits-for-the-verdict`,
 `release-packages-refusal-ignores-the-binary-input` and
-`release-packages-refusal-continues-on-error`. `lint.yml` is unchanged, and
-`pr-verdict.yml`'s one change is `breaking` following `level` into `""`
-(Preview, above). The rollout is the runbook's: the binary change is additive, so
-`fleet-preflight` must report zero verdict moves and zero body re-renders on
-every repository without `[[packages]]`, and the live fire is
-`glyph-monorepo-test` (created 2026-09-10 with two Go modules, `haiku/` and
-`curry/`; its README lists the declared lines, `travel/onsen` nested in
-`travel`), whose defining probe is a pull that touches both modules with a
-`^` in one and a `~` in the other and must move the two lines differently.
+`release-packages-refusal-continues-on-error`. The refusal is not asked of the
+input-validation step because the declaration lives in the caller's
+`glyph.toml`, which that step has not checked out and which glyph alone reads (a
+grep for `[[packages]]` in the workflow would fork the grammar, the defect class
+the outputs exist to avoid); the misconfigured run stays red until the input is
+dropped, and `glyph doctor` names the pair before the push
+(`workflow-caller-artifact`, §7). The refusal was first asked of the verdict
+envelope, after the upsert and before the build, and the drafts had by then been
+rewritten with the misconfigured caller's footer when the run went red
+(glyph-monorepo-test-2 run 41805408808, `binary: probe`, 2026-11-04).
 
-**Architecture.** The attribution rule is pure — files, scope, config in;
-package set or refusal out — and has a package of its own,
-`internal/attribution`, beside `draftplan` and `preview`
-(`TestDesignTreeNamesEveryInternalPackage` holds §5's tree to the filesystem). The
-fold's input, `bump.Commit`, gains nothing: attribution consumes files the
-walk fetches beside the listing, and the fold reads the commit as today.
+**`lint.yml` is unchanged; `pr-verdict.yml` changes only `breaking`.**
+`lint.yml` is unchanged, and `pr-verdict.yml`'s one change is `breaking`
+following `level` into `""` (Preview, above).
 
-**Rejected, in one place**, so the next reader does not re-argue them:
-intent files (changesets — the signal leaves the commits, README says why);
-pull-level attribution (above); a `tag_prefix` knob (above); an `all` scope or
-a shared-moves-all arm (above); per-package `glyph.toml` (above); N walks
-(above); a `--path` flag selecting a package on the command line instead of
-the file (a verdict must be readable from `glyph.toml` alone, §2); cross-package
-dependency cascades (multi-semantic-release bumps a dependent when its
-dependency moves — glyph reads no manifest and would have to start, and a
-consumer that wants the cascade expresses it by touching the dependent, which
-is a commit the rules already carry); the root package carrying a commit with
-no files (above); an undeclared-module state between a declared package's
-files and nobody's (above); containment for the contradiction check, and
-refusing a `=` whose scope names another package (above).
+**The packages rollout is the runbook's; the binary change is additive.** The
+rollout is the runbook's: the binary change is additive, so `fleet-preflight`
+must report zero verdict moves and zero body re-renders on every repository
+without `[[packages]]`, and the live fire is `glyph-monorepo-test` (created
+2026-09-10 with two Go modules, `haiku/` and `curry/`; its README lists the
+declared lines, `travel/onsen` nested in `travel`), whose defining probe is a
+pull that touches both modules with a `^` in one and a `~` in the other and must
+move the two lines differently.
+
+**Attribution is a pure package of its own; `bump.Commit` gains nothing.** The
+attribution rule is pure — files, scope, config in; package set or refusal out —
+and has a package of its own, `internal/attribution`, beside `draftplan` and
+`preview` (`TestDesignTreeNamesEveryInternalPackage` holds §5's tree to the
+filesystem). The fold's input, `bump.Commit`, gains nothing: attribution
+consumes files the walk fetches beside the listing, and the fold reads the
+commit as today.
+
+**The rejected packages alternatives are listed in one place.** Rejected, in one
+place, so the next reader does not re-argue them: intent files (changesets — the
+signal leaves the commits, README says why); pull-level attribution (above); a
+`tag_prefix` knob (above); an `all` scope or a shared-moves-all arm (above);
+per-package `glyph.toml` (above); N walks (above); a `--path` flag selecting a
+package on the command line instead of the file (a verdict must be readable from
+`glyph.toml` alone, §2); cross-package dependency cascades
+(multi-semantic-release bumps a dependent when its dependency moves — glyph
+reads no manifest and would have to start, and a consumer that wants the cascade
+expresses it by touching the dependent, which is a commit the rules already
+carry); the root package carrying a commit with no files (above); an
+undeclared-module state between a declared package's files and nobody's (above);
+containment for the contradiction check, and refusing a `=` whose scope names
+another package (above).
 
 ## 5. Architecture (Go, house pattern)
 
