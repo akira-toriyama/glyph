@@ -4980,10 +4980,10 @@ is the one place that holds both the tag and the tree. Rejected: a `doctor`
 check (t-nag8, 2026-09-15 — glyph reads no manifest, §4.1, and no workflow in
 the fleet runs `doctor`).
 
-**The subcommands are what `glyph --help` prints, not retyped here.**
-Subcommands: everything `glyph --help` prints except cobra's own `completion`
-and `help` — not retyped here, because the retyped list rotted once (t-0cqs,
-§8).
+**The subcommands are what `glyph --help` prints, less cobra's `completion` and
+`help`; not retyped here.** Subcommands: everything `glyph --help` prints except
+cobra's own `completion` and `help` — not retyped here, because the retyped list
+rotted once (t-0cqs, §8).
 
 **glyph keeps cobra's `completion` and `help`, but guards them.** `completion`
 is guarded with its own `noArgs`, and `help` by handing the words after its
@@ -5016,10 +5016,10 @@ internal/testutil        the fixtures two or more packages' tests share — the 
 internal/workflows       no runtime code — tests pinning CI-YAML invariants
 ```
 
-**Six package boundaries are argued here only for why each is a package at
-all.** Why these six boundaries exist: the tree says what each package holds,
-and each package's doc comment argues its own internals; what belongs here is
-only why it is a package at all, and what depends on it.
+**Six package boundaries are argued here only for why each is a package and what
+depends on it.** Why these six boundaries exist: the tree says what each package
+holds, and each package's doc comment argues its own internals; what belongs
+here is only why it is a package at all, and what depends on it.
 
 **`internal/markdown` owns the escaping order once, for both renderers.**
 `internal/markdown` is one owner for the escaping ORDER (flatten per field, then
@@ -5065,17 +5065,18 @@ the embedded bytes only for its diff summary of a stale hook (#81).
 a type (`.github/`), hence no runtime code, no importers, and nothing in it that
 ships.
 
-**`internal/testutil` holds a test fixture exactly when two packages' tests
-share it.** `internal/testutil` is one home for the hermetic git fixture,
-because its environment pin is an incident-bearing block and verbatim copies
-quietly lose incidents (a partial copy in the hook tests had already lost the
-maintenance pin). The rule: test-only, importable by any package's tests,
-importing nothing above `internal/config`, and holding a fixture exactly when
-two packages' tests share it — the git fixture, since t-gr7f the loaded gemoji
-config (`Config`) that `internal/cli`'s and `internal/walk`'s tests both start
-from, and the shapes other than a regular file (`NotAFileShapes`) that
-`internal/cli`'s and `internal/doctor`'s tests both stage at a glyph.toml path.
-Nothing shipping depends on it.
+**`internal/testutil` is test-only, imports nothing above `internal/config`, and
+holds a fixture exactly when two packages' tests share it.** `internal/testutil`
+is one home for the hermetic git fixture, because its environment pin is an
+incident-bearing block and verbatim copies quietly lose incidents (a partial
+copy in the hook tests had already lost the maintenance pin). The rule:
+test-only, importable by any package's tests, importing nothing above
+`internal/config`, and holding a fixture exactly when two packages' tests share
+it — the git fixture, since t-gr7f the loaded gemoji config (`Config`) that
+`internal/cli`'s and `internal/walk`'s tests both start from, and the shapes
+other than a regular file (`NotAFileShapes`) that `internal/cli`'s and
+`internal/doctor`'s tests both stage at a glyph.toml path. Nothing shipping
+depends on it.
 
 **Exit-code contract** (`internal/core`): `0` ok · `1` no release · `2` usage ·
 `3` convention violation · `4` no trustworthy answer — a failure to reach git,
@@ -5235,13 +5236,13 @@ there.
 the bare line being the one line), and nowhere else.
 
 **Every out-of-Go consumer is inventoried; the hooks glyph writes interpolate
-`core.CodeLint`.** Outside Go the integers are branched on in several places —
-`TestOutOfGoConsumersBranchOnTheContractIntegers` inventories every such
-consumer, the release-notes action's `3` (§4, the escape tag's own release)
-among them — but the generated commit-msg and pre-push hooks are the two such
-consumers glyph WRITES, so their gate code is interpolated from `core.CodeLint`
-rather than typed as a shell literal; each forwards `3` and only `3` and exits
-`0` on every other failure (`internal/hook`, above).
+`core.CodeLint` and forward only `3`.** Outside Go the integers are branched on
+in several places — `TestOutOfGoConsumersBranchOnTheContractIntegers`
+inventories every such consumer, the release-notes action's `3` (§4, the escape
+tag's own release) among them — but the generated commit-msg and pre-push hooks
+are the two such consumers glyph WRITES, so their gate code is interpolated from
+`core.CodeLint` rather than typed as a shell literal; each forwards `3` and only
+`3` and exits `0` on every other failure (`internal/hook`, above).
 
 **Stream contract:** stdout carries the payload, stderr the diagnostics — and
 stderr has a *shape*, because two machine-readable things share it. Every line
@@ -5338,12 +5339,12 @@ envelope (measured). A subject, a `warn` string and an `unlandable` reason each
 spelled `{"error":{"code":0,…}}` (the last two across embedded newlines) still
 leave one `{`-opening line, the envelope's (measured).
 
-**The reusables sieve the envelope out before `jq`.** The reusables' half is
+**The reusables sieve the envelope out before `jq`.** The reusables' half (the
+binary's is "The envelope sieve has no failing input", above) is
 `internal/workflows`' `TestReusablesSieveTheEnvelopeBeforeJQ`, and mutation row
 `lint-summary-jq-reads-the-unsieved-stream` re-breaks it the way t-sws7 shipped
-it: `jq` over the annotated stream exits 5 behind the step's
-`>/dev/null 2>&1`, and every convention failure the range step reports loses
-its summary heading.
+it: `jq` over the annotated stream exits 5 behind the step's `>/dev/null 2>&1`,
+and every convention failure the range step reports loses its summary heading.
 
 **The preflight's two sieves sit outside the reusables' guard.** The two sieves
 take the stream through a positional parameter and a captured variable, which
