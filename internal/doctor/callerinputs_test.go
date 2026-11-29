@@ -521,3 +521,80 @@ func lockDir(t *testing.T, dir string) {
 		t.Skip("this filesystem (or a root-equivalent uid) ignores mode 000, so an unlistable directory cannot be staged")
 	}
 }
+
+// TestWithoutCommentCutsOnlyOutsideAScalar holds the cutter that scanUses and
+// the caller checks share. Inside a double-quoted scalar a backslash escapes
+// the next character: read `\"` as the closing quote and the ` #` after it cut
+// the line, so `- {name: "say \" #hi", uses: …@main}` read as zero references,
+// exit 0. A quote opens only where a scalar begins, by flowSyntax's walk:
+// when the cutter opened one at a plain scalar's apostrophe, the next real
+// quote read as its close and `- {name: don't, id: 'x #y', uses: …@main}` was
+// cut at the ` #` inside 'x #y', zero references, exit 0 (z20).
+func TestWithoutCommentCutsOnlyOutsideAScalar(t *testing.T) {
+	const ins = "akira-toriyama/glyph/.github/actions/install@main"
+	tests := []struct {
+		name, line, want string
+	}{
+		{"an escaped double quote does not close the scalar", `- {name: "say \" #hi", uses: ` + ins + `}`, `- {name: "say \" #hi", uses: ` + ins + `}`},
+		{"an apostrophe inside double quotes", `- {name: "it's # x", uses: ` + ins + `}`, `- {name: "it's # x", uses: ` + ins + `}`},
+		{"a double quote inside single quotes", `- {name: 'say "hi # x', uses: ` + ins + `}`, `- {name: 'say "hi # x', uses: ` + ins + `}`},
+		{"the single-quoted escape", `- {name: 'it''s # x', uses: ` + ins + `}`, `- {name: 'it''s # x', uses: ` + ins + `}`},
+		{"an escaped backslash does not escape the closing quote", `- {name: "a \\", uses: ` + ins + `} # trailing`, `- {name: "a \\", uses: ` + ins + `}`},
+		{"a backslash escapes nothing inside single quotes", `binary: 'a \' # b`, `binary: 'a \'`},
+		{"a comment behind a value", "binary: probe # the tool", "binary: probe"},
+		{"a # inside quotes, then a comment", `binary: "a # b"  # c`, `binary: "a # b"`},
+		{"a # with no space before it", "binary: a#b", "binary: a#b"},
+		{"a whole-line comment", "# uses: " + ins, ""},
+		{"an apostrophe in a plain scalar is text", "- don't # see " + ins, "- don't"},
+		{"z20 an apostrophe in a plain scalar does not close the next quote", `- {name: don't, id: 'x #y', uses: ` + ins + `}`, `- {name: don't, id: 'x #y', uses: ` + ins + `}`},
+		{"z21 a double quote in a plain scalar does not close the next quote", `- {name: say "hi, id: "x #y", uses: ` + ins + `}`, `- {name: say "hi, id: "x #y", uses: ` + ins + `}`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := withoutComment(tt.line); got != tt.want {
+				t.Errorf("withoutComment(%q) = %q, want %q", tt.line, got, tt.want)
+			}
+		})
+	}
+}
+
+// TestCallerChecksReadACallBehindAnEscapedQuote holds both caller checks to
+// the call a flow-mapped job makes behind `\"`: before the cutter honoured the
+// escape, `call: {name: "a \" #b", uses: …/lint.yml@main}` passed both checks
+// over a call nobody read. Each check grades it as it grades the same call
+// named plain ok.
+func TestCallerChecksReadACallBehindAnEscapedQuote(t *testing.T) {
+	callerChecksGradeLikeTheControl(t, "call: {name: \"a \\\" #b\", ", "call: {name: ok, ")
+}
+
+// TestCallerChecksReadACallBehindAPlainApostrophe is z22: while the cutter
+// opened a quote at a plain scalar's apostrophe, `call: {name: don't, if:
+// 'x #y', uses: …/lint.yml@main}` was cut at the ` #` inside 'x #y' and both
+// caller checks passed over a call nobody read.
+func TestCallerChecksReadACallBehindAPlainApostrophe(t *testing.T) {
+	callerChecksGradeLikeTheControl(t, "call: {name: don't, if: 'x #y', ", "call: {name: ok, if: ok, ")
+}
+
+// callerChecksGradeLikeTheControl holds both caller checks to grading the
+// flow-mapped job call that opens with head as they grade it opened with
+// control, which neither check passes.
+func callerChecksGradeLikeTheControl(t *testing.T, head, control string) {
+	t.Helper()
+	const call = "uses: akira-toriyama/glyph/.github/workflows/lint.yml@main}\n"
+	file := func(h string) map[string]string {
+		return map[string]string{".github/workflows/w.yml": "on: push\njobs:\n  " + h + call}
+	}
+	checks := map[string]func(string) Check{
+		"workflow-caller-permissions": func(r string) Check { return permsAt(r, true, "dev") },
+		"workflow-caller-inputs":      func(r string) Check { return inputsAt(r, true, "dev") },
+	}
+	for id, at := range checks {
+		want := at(checkoutAt(t, file(control)))
+		if want.Status == StatusPass {
+			t.Fatalf("%s: the control passes (%q), so this row cannot tell a read call from a skipped one", id, want.Observed)
+		}
+		if got := at(checkoutAt(t, file(head))); got.Status != want.Status || got.Observed != want.Observed {
+			t.Errorf("%s: %s %q behind %q, want %s %q as the control reads it", id, got.Status, got.Observed, head, want.Status, want.Observed)
+		}
+	}
+}

@@ -1,0 +1,13 @@
+diff --git a/internal/doctor/workflows.go b/internal/doctor/workflows.go
+index 20a66c1..4393eb0 100644
+--- a/internal/doctor/workflows.go
++++ b/internal/doctor/workflows.go
+@@ -498,7 +498,7 @@ func scanUses(file, body string) (refs []pinRef, unread []unreadUse) {
+ 	if held.open() && namesGlyphUses(heldText) {
+ 		notRead(heldAt, len(lines)-1, heldText, "a flow value that never closes")
+ 	}
+-	for i, line := range lines {
++	for i, line := range lines[:0] {
+ 		if text := strings.TrimSpace(beforeCertainComment(line)); !accounted[i] && holdsRef(text) {
+ 			why := "neither a uses: value on its key's own line nor the text of another key that carries no anchor"
+ 			if keyed[i] {

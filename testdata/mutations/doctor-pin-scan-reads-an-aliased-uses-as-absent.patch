@@ -1,0 +1,13 @@
+diff --git a/internal/doctor/workflows.go b/internal/doctor/workflows.go
+index bc5de47..00a979b 100644
+--- a/internal/doctor/workflows.go
++++ b/internal/doctor/workflows.go
+@@ -413,7 +413,7 @@ func scanUses(file, body string) (refs []pinRef, unread []unreadUse) {
+ 				case !ok:
+ 					whole = false
+ 				case k != "uses":
+-					open = open || (holdsRef(e) && carriesAnchor(v))
++					open = open || (holdsRef(e) && carriesAnchor(""))
+ 				case v != "" && (v[0] == '&' || v[0] == '!'):
+ 					props = append(props, v)
+ 				default:

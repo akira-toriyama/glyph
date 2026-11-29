@@ -1,0 +1,13 @@
+diff --git a/internal/doctor/workflows.go b/internal/doctor/workflows.go
+index bc5de47..47ff459 100644
+--- a/internal/doctor/workflows.go
++++ b/internal/doctor/workflows.go
+@@ -362,7 +362,7 @@ func scanUses(file, body string) (refs []pinRef, unread []unreadUse) {
+ 			}
+ 			continue
+ 		}
+-		if value, at, explicit := explicitKey(lines, i); explicit {
++		if value, at, explicit := explicitKey(lines, i); explicit && value == "" {
+ 			if strings.Contains(strings.ToLower(value), glyphRepo) {
+ 				notRead(i, at, value, "the value of an explicit `? uses` key, which doctor does not read")
+ 			}

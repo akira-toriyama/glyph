@@ -1,0 +1,30 @@
+diff --git a/internal/doctor/callerinputs.go b/internal/doctor/callerinputs.go
+index 8d680a1..fa8688b 100644
+--- a/internal/doctor/callerinputs.go
++++ b/internal/doctor/callerinputs.go
+@@ -413,8 +413,23 @@ func withEntry(s string) (key, value string, ok bool) {
+ // key, so the rows measured behind such a cut are reported unread (DESIGN §7,
+ // limit iii); no other line is claimed.
+ func withoutComment(v string) string {
+-	if _, at := flowSyntax(v, 0, func(int, byte) {}); at < len(v) {
+-		return strings.TrimSpace(v[:at])
++	var quote rune
++	escaped := false
++	for i, r := range v {
++		switch {
++		case escaped:
++			escaped = false
++		case quote == '"' && r == '\\':
++			escaped = true
++		case quote != 0:
++			if r == quote {
++				quote = 0
++			}
++		case r == '"' || r == '\'':
++			quote = r
++		case r == '#' && (i == 0 || v[i-1] == ' ' || v[i-1] == '\t'):
++			return strings.TrimSpace(v[:i])
++		}
+ 	}
+ 	return v
+ }

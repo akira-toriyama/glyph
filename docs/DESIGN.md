@@ -5151,7 +5151,102 @@ The severities are the argued part:
   step *writes* stubs from a `run: |` heredoc, so the
   scan must skip block scalars whole or it fails a repository over text it emits
   rather than runs. Whole-line comments are dropped, block scalars are skipped by
-  indentation, `uses:` is only recognised as the line's own YAML key, and the
+  indentation, `uses:` is only recognised as a YAML key — the line's own, or an
+  entry of a one-line flow mapping — and its value is read as a plain scalar, a
+  one-line block scalar or a flat flow-mapping entry, under the key plain or
+  quoted (each a spelling GitHub Actions runs, at step and at job level:
+  glyph-test-2 PR #32, 2026-11-24). The reader works on lines and is not a
+  YAML parser. It reads the spellings measured on GitHub (glyph-test-2 PRs #32
+  to #35) and answers could-not-run for the unread ones in those measurements
+  and in its tests' rows; for any other spelling its aim is could-not-run over
+  zero references, and it claims that only for the rows measured. It applies
+  one rule and no list of spellings. A reference is a token of a reference's shape — the
+  repository as the scan compares it, followed by `@…` or `/…@…` — outside a
+  comment. It is accounted for when it is (a) the value of a `uses:` read as
+  above, or one the scan reports unread at that `uses:` itself: an anchor
+  (`&a`) or a tag (`!!str`) on the value, an explicit `? uses` key with its
+  value on the `:` line, a block or flow value read any other way, a value on
+  the line(s) below an empty `uses:` (valid YAML; whether Actions runs it is
+  unmeasured); (b) text inside a block scalar under a key other than `uses`
+  whose header line carries no anchor; or (c) on a `key: value` line whose key
+  is not `uses` and whose value carries no anchor, when that line, cut only at
+  a certain comment, does not spell a `uses` key (the word `uses`, bare or in
+  one pair of quotes, then optional spaces and a colon) and holds no reference
+  before its first key colon (a colon followed by whitespace or ending the
+  line), or holds no reference and no such colon. A one-line flat flow mapping
+  is held to (c) as one line: one on which a glyph `uses:` was read is
+  accounted for whole although it spells a `uses` key
+  (`- {uses: …@v4.0.0, name: '…@main'}`, row m7a: one reference; r3s-ii, and
+  r3j-ii at job level), unless an entry holds a reference behind an anchor
+  (`name: &a '…@main'`, rows r3s-i and r3j-i: could-not-run); one on which
+  none was read and that spells a `uses` key is not (row m7b). A line (c)
+  refuses for spelling a `uses` key is reported with that reason and both ways
+  out: a reference a step or a job runs is written as a one-line `uses:`
+  value, and text clears as the text of a block scalar under its key or, in a
+  comment, as a whole-line comment. An anchor is `&name` where a node starts
+  (after the key's colon, a list dash, `[`, `{` or `,`, with at most a tag
+  before the value); `&name` inside a plain scalar's text is not one. Any other
+  token is a reference doctor does not read: could-not-run, never zero
+  references, quoting its line. `workflow-glyph-pins` always answers so; each
+  caller check, which never passes over a call it did not read, answers so when
+  that line names `.github/workflows/` or does not hold the reference whole (a
+  step's action reference calls no reusable and is the pin check's alone).
+  Aliases are neither resolved nor inspected: a reference an alias (`*a`) hands
+  to a `uses:` has its text at the anchor, an anchored node is never accounted
+  for, and that line is the one reported — so an alias of another action's
+  anchor reports nothing. What Actions was measured running are examples of the
+  rule, not its definition: a value carrying an anchor or a tag and an alias of
+  an anchor set on an earlier `uses:` value or under the top-level `env:`, each
+  at step and at job level, and at step level an explicit `? uses` key and an
+  anchor inside a flow-mapped step (glyph-test-2 PR #33, 2026-11-24); a
+  reference on the line after its `uses` key's line — after an anchor, a tag, a
+  tagged or anchored block header, or an explicit key's `:` (PR #34); and an
+  alias of a whole job or step, which needs no rule, since the anchored job or
+  step is ordinary block YAML the scan reads where it is written (PR #35, where
+  Actions also refused the merge key `<<` at job and at step level, in block
+  and in flow form). Three limits. (i) The scan works on lines, so glyph-shaped text
+  on a line (a)–(c) cannot place is reported as a reference doctor does not
+  read although Actions runs nothing there: a continuation line of a scalar
+  that spans lines, quoted or plain; a line of a flow collection that spans
+  lines and holds no `uses`; a keyless list item; and a trailing comment
+  behind a quote character, on a line the reader does not otherwise account
+  for (`- "x" # …@main`, row h5) — the reader cannot vouch for a `#` that
+  follows a quote character, so on such a line it takes a comment only from a
+  `#` that starts the line or follows whitespace with no quote character
+  before it — each clears on a `key: value` line of its own (c) that spells no
+  `uses` key, or inside a block scalar under a key (b); a reference that is a
+  mapping key (`env:` over `  …@v6.1.0: pinned`), which stands before its
+  line's first key colon and clears as the value of a key (`with:` over a
+  `pin:` line holding the reference, row N4; the mapping key is row z1); and
+  a `uses` key spelled where no step or job
+  reads one: inside a one-line value of another key
+  (`- run: 'echo "uses: …@main"'`, row g1q; `- run: '? uses : …@v6.1.0'`, row
+  f06; an action's `description: 'add uses: …@v6.1.0 to your workflow'`, row
+  g2), which clears only as the text inside a block scalar under its key (b);
+  in a comment behind a quote character on a `key: value` line
+  (`- name: "x" # uses: …@main`, row p4a3), which clears as a whole-line
+  comment (row p4a2) or with no quote character before its `#` (row p4a); and
+  in a flat flow mapping on which no glyph `uses:` was read
+  (`- {uses: actions/checkout@v4, name: '…@main'}`, row m7b), which clears
+  with the reference on a `key: value` line of its own (row m7c). (ii) A
+  reference a double-quoted scalar assembles with escapes has no token in the
+  text, so doctor does not see it (row lii-a). A `uses:` value a line
+  continuation assembles (`- uses: "…/actions/\` over `install@main"`, row
+  lii-b) is read up to the backslash and failed as naming no ref at all: the
+  verdict is a failure, and the detail's "no ref" is not what the file says.
+  (iii) The scanner that finds where a flow value or a comment ends takes a
+  quote behind a tag or an anchor for text and opens one after any colon, so
+  it can misplace either end and hide a `uses` entry from (a); (c) vouching
+  for no line that spells a `uses` key or holds a reference before its first
+  key colon, and the last loop searching a line cut only at a certain
+  comment, turn the measured cases (rows w01–w04, w06–w12, t1–t4, L3, L4 and
+  L7) into could-not-run. Two measured rows still answer zero references: a
+  multi-line flow mapping whose quoted scalar runs onto a line where a `#`
+  follows with no quote character before it, so the certain-comment cut
+  removes the `uses` entry behind it (`- {name: !!str 'a}` over
+  `    b # c', uses: …@main}`, row L1, and its job twin, row L2). For a
+  misjudged quote the reader claims nothing beyond those rows.
+  The
   owner/repo match is case-insensitive because GitHub's resolution is —
   `Akira-Toriyama/glyph/…@main` executes, and a case-sensitive scan called that
   repository clean.
@@ -5310,8 +5405,10 @@ The severities are the argued part:
   knows its own release — not above that release. Everything else is
   could-not-run: at or below the bound the binary knows the declarations
   differ but not what they were; above its own release it cannot know; a
-  branch moves, and a sha names a commit doctor cannot map to a release
-  offline (`workflow-glyph-pins` already fails both); and a call into a
+  branch moves, a sha names a commit doctor cannot map to a release offline,
+  and a release candidate is a tag glyph cuts ahead of the release it
+  precedes, not that release (`workflow-glyph-pins` already fails all three,
+  and a candidate's line is that check's own sentence); and a call into a
   reusable this binary has no row for — one added after it was built — is
   unjudged too, never skipped (skipped, a `notes.yml@v5.0.0` caller passed as
   "no workflow calls a glyph reusable … observed — not assumed", measured by

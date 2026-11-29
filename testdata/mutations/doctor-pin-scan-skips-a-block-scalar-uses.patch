@@ -1,0 +1,13 @@
+diff --git a/internal/doctor/workflows.go b/internal/doctor/workflows.go
+index bc5de47..75e9abc 100644
+--- a/internal/doctor/workflows.go
++++ b/internal/doctor/workflows.go
+@@ -455,7 +455,7 @@ func scanUses(file, body string) (refs []pinRef, unread []unreadUse) {
+ 			content, last := blockContent(lines, i, indent), blockLast(lines, i, indent)
+ 			switch {
+ 			case len(content) == 1 && !strings.ContainsAny(content[0], " \t") && slices.Contains([]string{"|", "|-", ">", ">-"}, value):
+-				read(i, last, content[0])
++				// the block value is never read
+ 			case strings.Contains(strings.ToLower(strings.Join(content, " ")), glyphRepo):
+ 				notRead(i, last, value+" "+strings.Join(content, " "),
+ 					"a block value is read only as one line, without whitespace, under a |, |-, > or >- header")

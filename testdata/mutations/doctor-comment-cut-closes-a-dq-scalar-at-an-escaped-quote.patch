@@ -1,0 +1,13 @@
+diff --git a/internal/doctor/callerinputs.go b/internal/doctor/callerinputs.go
+index 8d680a1..4387e4c 100644
+--- a/internal/doctor/callerinputs.go
++++ b/internal/doctor/callerinputs.go
+@@ -282,7 +282,7 @@ func flowSyntax(s string, quote byte, at func(i int, c byte)) (open byte, commen
+ 		c := s[i]
+ 		switch {
+ 		case quote == '"' && c == '\\':
+-			i++
++			i += 0
+ 		case quote == '\'' && c == '\'' && i+1 < len(s) && s[i+1] == '\'':
+ 			i++
+ 		case quote != 0:
