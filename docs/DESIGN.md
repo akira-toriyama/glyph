@@ -2862,291 +2862,359 @@ a `glyph.toml`, 2026-10-04, which glyph's REST listing matches at that size).
 
 **`--dry-run` computes everything, action included, and writes nothing.**
 
-**The hand region** (t-qgps): the rolling draft is the only place release
-prose can be written ("the exit codes changed, fix your gates"), and the
-upsert used to rewrite the whole body on every push — the one channel for
-hand-written notes was also the one place work was silently destroyed. Every
-draft body glyph writes now opens with the hand marker (an HTML comment, so a
-published release renders no trace of it): everything ABOVE it survives every
-upsert byte-for-byte (CRLF from a web edit included), everything below is
-glyph's and is rewritten every time. The contract is printed where the human
-is typing, instead of being an unwritten rule learned by losing work. A body
-with no marker contributes no hand region — glyph cannot tell such a body's
-hand-written lines from its own stale output, and guessing would resurrect
-old machine text as if a human had written it. The marker counts only on a
-line of its own, with nothing but white space around it — a CR before the
-newline, or the spaces and tabs a hand edit left, keep it the boundary
-(t-cjck): the notes render a commit subject that quotes it inside a bullet,
-and a substring match read that machine line as the boundary once a human
-deleted the real one; a line holding anything else, `- ` and the marker
-included, is no boundary.
-`checkReleaseBody` sizes the
-FINAL body, hand region included. Rejected: a `RELEASE-NOTE:` commit footer
-(v2 removed footer parsing, and prose does not belong in commit messages
-addressed to the version fold); diffing the body against a re-render to
-detect edits (the base moves between pushes, so staleness and hand edits are
-indistinguishable). (Mutation rows `draft-hand-region-discarded.patch`,
-`draft-hand-marker-matched-inside-a-line.patch`.)
+**The hand region above the hand marker survives every upsert.** (t-qgps;
+mutation row `draft-hand-region-discarded.patch`) Every draft body glyph writes
+opens with the hand marker (an HTML comment, so a published release renders no
+trace of it): everything ABOVE it survives every upsert byte-for-byte (CRLF from
+a web edit included), everything below is glyph's and is rewritten every time.
+The rolling draft is the only place release prose can be written ("the exit
+codes changed, fix your gates"). The contract is printed where the human is
+typing, instead of being an unwritten rule learned by losing work. Rejected: a
+`RELEASE-NOTE:` commit footer (v2 removed footer parsing, and prose does not
+belong in commit messages addressed to the version fold); diffing the body
+against a re-render to detect edits (the base moves between pushes, so staleness
+and hand edits are indistinguishable). The upsert used to rewrite the whole body
+on every push — the one channel for hand-written notes was also the one place
+work was silently destroyed.
 
-**The compare link** (t-v7f7): per-commit shas and `#N` citations give every
-line an address, and nothing gave the range one — glyph's own v4.2.0 page ended
-at its last bullet with no URL in it (t-v7f7's measurement). A body glyph
-renders from a walk that resolved a tag base therefore closes a non-empty notes
-body with `**Full Changelog**: https://<host>/<owner>/<repo>/compare/<base>...<end>`,
+**A draft body with no hand marker contributes no hand region.** glyph cannot
+tell such a body's hand-written lines from its own stale output, and guessing
+would resurrect old machine text as if a human had written it.
+
+**The hand marker counts only on a line of its own.** (t-cjck; mutation row
+`draft-hand-marker-matched-inside-a-line.patch`) The marker counts only on a
+line of its own, with nothing but white space around it — a CR before the
+newline, or the spaces and tabs a hand edit left, keep it the boundary; a line
+holding anything else, `- ` and the marker included, is no boundary. The notes
+render a commit subject that quotes the marker inside a bullet, and a substring
+match read that machine line as the boundary once a human deleted the real one.
+
+**`checkReleaseBody` sizes the FINAL body, hand region included.**
+
+**The compare link closes a non-empty notes body whose walk resolved a tag
+base.** (t-v7f7; `TestReleaseBodyCapCountsTheCompareLink`, mutation row
+`release-body-sized-before-the-compare-link`) A body glyph renders from a walk
+that resolved a tag base closes a non-empty notes body with
+`**Full Changelog**: https://<host>/<owner>/<repo>/compare/<base>...<end>`,
 GitHub's own generate-notes spelling of the line; an empty one gets none, as
 `notes` prints none, so a `draft_on_none` placeholder over an empty fold carries
-the marker alone. `<host>` is the API base's (`apiHost`), ports dropped — which
-links GHE.com data residency, whose API host is `api.<sub>.ghe.com`, under that
-API host: a hole named rather than closed, since no fleet repository sits in it.
-`<base>` is the tag the walk resolved, in its own spelling (never re-spelled from
-the parsed version), and only when the base is a tag. Re-spelled, a bare `1.0.0`
-tag becomes `v1.0.0`, a ref the repository does not have, and GitHub answers
-such a ref 404 (t-v7f7 measured cli/cli's `compare/2.0.0...<sha>` 404 beside
-`v2.0.0`'s 200; on glyph 2026-10-05, `4.3.0...<sha>` 404 beside `v4.3.0`'s 200).
-A typed `--since-tag` that is no tag — a branch, a remote-tracking name, a sha —
-is resolved by GitHub against its own refs, not the checkout's (`main...<sha>`
-200 and identical, `origin/main...<sha>` 404, measured on glyph the same day), so
-the explicit arm takes the value only when `refs/tags/<value>` exists
-(`gitsource.isTag`). Before that, the value must name a commit the checkout
-holds at all (`gitsource.resolveCommit`, through `walk.explicitBase` — the one
-read of a typed value, shared by the single line and the packages arm): one
-that does not is the caller's input, usage (2) naming the value and where to
-look (`git tag`; `fetch-depth: 0` for a checkout that fetched no tags), where
-the walk from it died in `git log` at 4 — "bad revision", the code that tells
-a CI wrapper a retry can help, for a flag no retry fixes (t-tat8, measured at
-2f9428a and v6.1.0: `bump --since-tag=v0.0.0` with no such tag;
-`TestSinceTagNamingNoCommitIsUsage`, mutation rows
+the marker alone (`TestCompareLinkNeedsNotes`, mutation row
+`compare-link-without-notes`). Per-commit shas and `#N` citations give every
+line an address, and nothing gave the range one — glyph's own v4.2.0 page ended
+at its last bullet with no URL in it (t-v7f7's measurement).
+
+**The compare link's host is the API base's, ports dropped.** `<host>` is the
+API base's (`apiHost`), ports dropped — which links GHE.com data residency,
+whose API host is `api.<sub>.ghe.com`, under that API host: a hole named rather
+than closed, since no fleet repository sits in it.
+
+**The compare link's base is a tag the walk resolved, in its own spelling.**
+`<base>` is the tag the walk resolved, in its own spelling (never re-spelled
+from the parsed version), and only when the base is a tag. Re-spelled, a bare
+`1.0.0` tag becomes `v1.0.0`, a ref the repository does not have, and GitHub
+answers such a ref 404 (t-v7f7 measured cli/cli's `compare/2.0.0...<sha>` 404
+beside `v2.0.0`'s 200; on glyph 2026-10-05, `4.3.0...<sha>` 404 beside
+`v4.3.0`'s 200; `TestCompareLinkKeepsTheBaseTagsSpelling`, mutation row
+`compare-link-base-respelled-from-the-version`). A typed `--since-tag` that is
+no tag — a branch, a remote-tracking name, a sha — is resolved by GitHub against
+its own refs, not the checkout's (`main...<sha>` 200 and identical,
+`origin/main...<sha>` 404, measured on glyph the same day), so the explicit arm
+takes the value only when `refs/tags/<value>` exists (`gitsource.isTag`;
+mutation row `compare-link-from-a-ref-that-is-not-a-tag`).
+
+**A typed `--since-tag` naming no commit the checkout holds is usage (2).**
+(t-tat8; `TestSinceTagNamingNoCommitIsUsage`, mutation rows
 `since-tag-naming-no-commit-is-gits-failure` and
-`packages-since-tag-naming-no-commit-is-gits-failure`). The value is resolved
-as git resolves it (`rev-parse --verify`) and THEN the resolved object is
-asked about: the one-step `<value>^{commit}` spelling refused `:/fix`, whose
-search swallows the suffix, as naming no commit, while `git log` had always
-started from it (measured 2026-11-08, git 2.54;
+`packages-since-tag-naming-no-commit-is-gits-failure`) Before the tag question,
+the value must name a commit the checkout holds at all
+(`gitsource.resolveCommit`, through `walk.explicitBase` — the one read of a
+typed value, shared by the single line and the packages arm): one that does not
+is the caller's input, usage (2) naming the value and where to look (`git tag`;
+`fetch-depth: 0` for a checkout that fetched no tags). The walk from such a
+value died in `git log` at 4 — "bad revision", the code that tells a CI wrapper
+a retry can help, for a flag no retry fixes (measured at 2f9428a and v6.1.0:
+`bump --since-tag=v0.0.0` with no such tag).
+
+**A typed `--since-tag` is resolved before its object is asked about.** The
+typed value is resolved as git resolves it (`rev-parse --verify`) and THEN the
+resolved object is asked about: the one-step `<value>^{commit}` spelling refused
+`:/fix`, whose search swallows the suffix, as naming no commit, while `git log`
+had always started from it (measured 2026-11-08, git 2.54;
 `TestResolveCommitResolvesThenPeels`, mutation row
-`since-tag-resolved-with-the-peel-attached`). Whether the resolved object is
-a commit is `gitsource.namesCommit`'s question, the reading "Both git
-questions can also fail to answer" above describes, so a commit the checkout
-holds and git cannot read is git's failure at 4 with git's line, under the
-limits stated there: `rev-parse --verify --quiet <sha>^{commit}` exits 1, the
-NO's status, for an empty object file on git 2.54 and for a commit whose body
-does not parse on 2.39.5, 2.54 and 2.56, and read as a NO each sent the
-caller to `git tag` for a tag `git tag` lists (measured 2026-11-15;
+`since-tag-resolved-with-the-peel-attached`).
+
+**A typed revision's exit 1 with an `error:` line is git's failure at 4.**
+Whether the resolved object is a commit is `gitsource.namesCommit`'s question,
+the reading "Both git questions can also fail to answer" above describes, so a
+commit the checkout holds and git cannot read is git's failure at 4 with git's
+line, under the limits stated there: `rev-parse --verify --quiet <sha>^{commit}`
+exits 1, the NO's status, for an empty object file on git 2.54 and for a commit
+whose body does not parse on 2.39.5, 2.54 and 2.56, and read as a NO each sent
+the caller to `git tag` for a tag `git tag` lists (measured 2026-11-15;
 `TestResolveCommitFailsOnAHeldObjectGitCannotRead`,
 `TestTypedRevisionGitCannotReadIsNotUsage`, mutation row
 `typed-revision-git-cannot-read-names-no-commit`). The resolution is read the
-same way, as `merge-base`'s no is above: an exit 1 that carries an `error:`
-line is git failing, quoted, and only an exit 1 without one is "names no
-commit". `v0.1.0^0` and `v0.1.0~0` over a tagged commit that is empty or
-cannot be opened, `HEAD~2` past a parent whose body does not parse and an
-abbreviated sha under a fan-out directory git cannot open exit 1 with the
-line on git 2.54 and 2.56, and over a store whose alternates directory is
-gone so does `HEAD~99` on 2.39.5, 2.54 and 2.56 and any name git does not
-know on 2.56 (measured 2026-11-15; the same two tests, mutation row
-`revision-resolved-through-an-unreadable-object-names-no-commit`). Three
-consequences follow, one of them guarded. Under git 2.39 and earlier a typed
-revision whose resolution crosses a fan-out directory git cannot open (mode
-000) is 2, naming no commit, wherever that git exits 1 without a line, the
-limit above: `v0.1.0^0` over the tagged commit's directory, and `HEAD^^`
-over the one behind `HEAD~1`, where `HEAD~2` over the same store writes
-`error: Could not read <sha>` and is 4 (measured 2026-11-23, git 2.39.5;
-stated, not guarded). And the line is read as severity, never as message, so
-the two `error:` lines `rev-parse --verify --quiet` writes at exit 1 over a
-store it reads in full are 4 as well. One is a peel typed onto an object of
-another type (`<tag-on-a-tree>^{commit}`, `^0`, `<tag-on-a-blob>^{commit}`),
-where git's line names both types and the bare tag answers 2 with its type,
-the spelling refused by what it names (guarded:
-`TestResolveCommitResolvesThenPeels` asserts all three at 4). The other is an
-abbreviated object name two objects share with a suffix after it: `<prefix>^`,
-`<prefix>~1` and `<prefix>^0` make git write `error: short object ID <prefix>
-is ambiguous` and are 4 with that line, while the bare `<prefix>` and
-`<prefix>^{commit}` exit 1 with no line and are 2, "names no commit this
-checkout holds", for two commits and for two blobs alike (measured
-2026-11-23, git 2.39.5 and 2.54; stated, not guarded: no test builds two
-objects that share a prefix). A tag on a tree or a blob
-resolves to no commit, and is refused by what it names — `git tag` lists
-it, so "`git tag` lists the tags here" would be a sentence `git tag` refutes
-— and a negated revision (`^v0.1.0`), which `rev-parse --verify` accepts and
-`git log` dies on, is refused with the range shape at the entrance
-(`walk.CheckTag`; mutation row `since-tag-exclusion-reaches-git`). `--range`
-holds the same line at its one read (`internal/cli: logRange`, through
-`walk.Walker.CheckRange`): each endpoint — both sides of its `..` or `...`,
-an omitted side being HEAD, or the one revision, git's `^`, `^!`, `^@` and
-`^-` set operators aside — must name a commit, where `nosuch..HEAD` died at 4
-the same way on `lint`, `bump` and `notes`; the value is trimmed once there,
-as `--since-tag`'s and `--current`'s are, so `' -x'` is the option shape
-`-x` is and `' v0.1.0..HEAD'` the range (`TestRangeEndpointNamingNoCommitIsUsage`,
-`TestCurrentIsJudgedTrimmed`; mutation rows
+same way, as `merge-base`'s no is above: an exit 1 that carries an `error:` line
+is git failing, quoted, and only an exit 1 without one is "names no commit".
+`v0.1.0^0` and `v0.1.0~0` over a tagged commit that is empty or cannot be
+opened, `HEAD~2` past a parent whose body does not parse and an abbreviated sha
+under a fan-out directory git cannot open exit 1 with the line on git 2.54
+and 2.56, and over a store whose alternates directory is gone so does `HEAD~99`
+on 2.39.5, 2.54 and 2.56 and any name git does not know on 2.56 (measured
+2026-11-15; the same two tests, mutation row
+`revision-resolved-through-an-unreadable-object-names-no-commit`).
+
+**Reading the `error:` line has three consequences, one of them guarded.** Under
+git 2.39 and earlier a typed revision whose resolution crosses a fan-out
+directory git cannot open (mode 000) is 2, naming no commit, wherever that git
+exits 1 without a line, the limit above: `v0.1.0^0` over the tagged commit's
+directory, and `HEAD^^` over the one behind `HEAD~1`, where `HEAD~2` over the
+same store writes `error: Could not read <sha>` and is 4 (measured 2026-11-23,
+git 2.39.5; stated, not guarded). And the line is read as severity, never as
+message, so the two `error:` lines `rev-parse --verify --quiet` writes at exit 1
+over a store it reads in full are 4 as well. One is a peel typed onto an object
+of another type (`<tag-on-a-tree>^{commit}`, `^0`, `<tag-on-a-blob>^{commit}`),
+where git's line names both types and the bare tag answers 2 with its type, the
+spelling refused by what it names (guarded: `TestResolveCommitResolvesThenPeels`
+asserts all three at 4). The other is an abbreviated object name two objects
+share with a suffix after it: `<prefix>^`, `<prefix>~1` and `<prefix>^0` make
+git write `error: short object ID <prefix> is ambiguous` and are 4 with that
+line, while the bare `<prefix>` and `<prefix>^{commit}` exit 1 with no line and
+are 2, "names no commit this checkout holds", for two commits and for two blobs
+alike (measured 2026-11-23, git 2.39.5 and 2.54; stated, not guarded: no test
+builds two objects that share a prefix).
+
+**A tag on a tree or a blob is refused by what it names.** Such a tag resolves
+to no commit, and `git tag` lists it, so "`git tag` lists the tags here" would
+be a sentence `git tag` refutes.
+
+**A negated `--since-tag` revision is refused with the range shape at the
+entrance.** A negated revision (`^v0.1.0`), which `rev-parse --verify` accepts
+and `git log` dies on, is refused with the range shape at the entrance
+(`walk.CheckTag`; mutation row `since-tag-exclusion-reaches-git`).
+
+**Each `--range` endpoint must name a commit.** `--range` holds the same line at
+its one read (`internal/cli: logRange`, through `walk.Walker.CheckRange`): each
+endpoint — both sides of its `..` or `...`, an omitted side being HEAD, or the
+one revision, git's `^`, `^!`, `^@` and `^-` set operators aside — must name a
+commit, where `nosuch..HEAD` died at 4 the same way on `lint`, `bump` and
+`notes` (`TestRangeEndpointNamingNoCommitIsUsage`; mutation rows
 `range-endpoint-naming-no-commit-is-gits-failure`,
-`range-omitted-side-names-nothing`,
-`check-range-judges-the-untrimmed-value`, `current-judged-untrimmed`). git
-reads the set operators on a single revision only, so on a side of `..` or
-`...` one is refused with the range's shape at the entrance
+`range-omitted-side-names-nothing`).
+
+**A `--range` value is trimmed once at its read, as `--since-tag`'s and
+`--current`'s are.** `' -x'` is therefore the option shape `-x` is and
+`' v0.1.0..HEAD'` the range (`TestCurrentIsJudgedTrimmed`; mutation rows
+`check-range-judges-the-untrimmed-value`, `current-judged-untrimmed`).
+
+**A set operator on a side of a range is refused with the range's shape.** git
+reads the set operators on a single revision only, so on a side of `..` or `...`
+one is refused with the range's shape at the entrance
 (`walk.CheckRangeOperators`, before `glyph.toml` is loaded), as `CheckTag`
-refuses the leading `^`: `^v0.1.0..HEAD` and `v0.1.0..HEAD^!` died in `git
-log` at 4 (every combination over both sides measured on git 2.39.5, 2.54 and
-2.56, 2026-11-15; mutation row `range-side-operator-reaches-git`). On a
-packages walk the line question comes first: a version-shaped tag on a line
-no `[[packages]]` entry declares is refused as that line whether or not the
-tag exists. Each
-`/`-separated segment is path-escaped: git accepts
-`#`, `%` and `)` in a tag name, where pasted verbatim `#` starts a fragment and
-`%41` decodes to another ref, and GitHub decodes an escaped segment once, back to
-the tag (measured 2026-10-05 on glyph-test, the REST endpoint and the page alike,
-with a throwaway tag `rel(1)%41#x` on `v2.0.1`'s commit:
+refuses the leading `^`: `^v0.1.0..HEAD` and `v0.1.0..HEAD^!` died in `git log`
+at 4 (every combination over both sides measured on git 2.39.5, 2.54 and 2.56,
+2026-11-15; mutation row `range-side-operator-reaches-git`).
+
+**A packages walk refuses a version-shaped tag on an undeclared line, existing
+or not.** On a packages walk the line question comes first: a version-shaped tag
+on a line no `[[packages]]` entry declares is refused as that line whether or
+not the tag exists.
+
+**Each `/`-separated segment of the compare link's base is path-escaped.** git
+accepts `#`, `%` and `)` in a tag name, where pasted verbatim `#` starts a
+fragment and `%41` decodes to another ref, and GitHub decodes an escaped segment
+once, back to the tag (measured 2026-10-05 on glyph-test, the REST endpoint and
+the page alike, with a throwaway tag `rel(1)%41#x` on `v2.0.1`'s commit:
 `compare/rel%281%29%2541%23x...<sha>` 200 with `v2.0.1`'s four commits; `%41`
-left bare, 404 as `rel(1)A#x`; pasted verbatim, 404 as `main...rel(1)A`).
-`<end>` is a sha — the draft's target, or HEAD for `notes` — because a draft's
-tag does not exist until a human publishes, and `compare/<base>...<tag>` 404s for
-the draft's whole life (measured 2026-09-29 on glyph-monorepo-test by the t-v7f7
-ruling: `curry/v1.1.0...<target sha>` 200, `curry/v1.1.0...curry/v1.2.0` 404; on
-glyph 2026-10-05, `v4.3.0...v4.4.0` 404). And a **full** sha, or no link:
+left bare, 404 as `rel(1)A#x`; pasted verbatim, 404 as `main...rel(1)A`;
+`TestCompareLinkEscapesTheBase`, mutation row
+`compare-link-base-pasted-unescaped`).
+
+**The compare link's end is a full sha, or there is no link.** `<end>` is a sha
+— the draft's target, or HEAD for `notes` — because a draft's tag does not exist
+until a human publishes, and `compare/<base>...<tag>` 404s for the draft's whole
+life (measured 2026-09-29 on glyph-monorepo-test by the t-v7f7 ruling:
+`curry/v1.1.0...<target sha>` 200, `curry/v1.1.0...curry/v1.2.0` 404; on glyph
+2026-10-05, `v4.3.0...v4.4.0` 404; mutation row
+`compare-link-ends-at-the-draft-tag`). And a **full** sha, or no link:
 `--target` reaches the API verbatim as `target_commitish`, which takes a branch
 too (a draft posted to glyph-test with `main` read back `main`, the same day),
 and GitHub resolves whatever stands on the right when the page is opened
 (`v2.0.1...main` 200 at the branch's head, likewise), so a published body
 linking `...main` would list every later push — commits the release never
-shipped. An abbreviation is held to the same rule (resolved down to
-four digits that day, which lasts only while no second object shares them), and
-the target is not resolved through the checkout instead, because `--target` has
-never had to name a commit the checkout holds. The draft's target itself is
-untouched; only the link is withheld (`fullSha`). A walk with no tag base renders none:
-the whole-history arm has no left side, and both stand-ins are wrong — `v0.0.0`
-404s, and `HEAD` answers 200 with an empty diff, a link that lies
-(`compare/HEAD...<sha>` "identical", 0 commits; on glyph 2026-10-05). The link is
-rendered by **both** commands that render a body from the walk, `release` and
-`notes --since-tag`, through one helper (`compareLink`), and it closes the notes
-before `--footer-file`'s block, so a draft's machine region is still exactly
-`notes`' output for the same walk (at the default target) followed by the
-caller's footer. `notes --since-tag` is not an incidental caller: it is the body
-glyph's own `goreleaser.yml` publishes through `--release-notes`, which
-GoReleaser loads byte for byte and wraps in nothing (`.goreleaser.yaml` sets no
-header or footer), and the body six Go CLIs publish the same way (the ruling's
-census of the fleet clones, 2026-09-29) — a link composed by `release` alone
-would have skipped glyph's own page, the page it was measured missing from.
-`--range` and `--pr` render none, by the rule that has each source render only
-the citation it can attest (`walk.PendingLines`): a local range names no repository and
-a pull no release base. `notes --json` is unchanged — sections only, no link
-key; the link lives in composed bodies, `notes`' stdout and `release`'s `body`.
-Rejected: a GoReleaser `release.footer` over `{{ .PreviousTag }}`. GoReleaser's
-previous tag is `git describe --tags --abbrev=0 <tag>^`, a second predecessor
-resolver beside `below:` — the class t-s5n4 retired from this same workflow —
-and on this repository it disagrees with the walk exactly where release
-candidates sit: `v3.3.0-rc.2` for v3.3.0 (1 commit) where `below:v3.3.0` walks
-from `v3.2.0` (13), and `v3.0.0-rc.3` for v3.0.0 (9 against 22; `git describe`
-and `git rev-list --count`, 2026-10-05), so the link would cite a different
-range than the notes above it; it is markdown composed by the caller, which Q11
-keeps inside glyph; and it would put GoReleaser's template on glyph's page and
-call it dogfooding. (`TestNotesSinceTagEndsWithTheCompareLink`,
-`TestReleaseBodyClosesTheNotesWithTheCompareLink`,
-`TestCompareLinkKeepsTheBaseTagsSpelling`, `TestCompareLinkNeedsATagBase`,
-`TestCompareLinkNeedsNotes`, `TestCompareLinkEscapesTheBase`,
-`TestCompareLinkNeedsAFullShaEnd`, `TestReleaseBodyCapCountsTheCompareLink`;
-mutation rows
-`tag-time-body-loses-the-compare-link`, `compare-link-after-the-footer`,
-`compare-link-base-respelled-from-the-version`,
-`compare-link-on-a-walk-with-no-base`, `compare-link-from-a-ref-that-is-not-a-tag`,
-`compare-link-base-pasted-unescaped`, `compare-link-without-notes`,
-`compare-link-ends-at-the-draft-tag`, `compare-link-ends-at-a-moving-ref`,
-`release-body-sized-before-the-compare-link`.)
+shipped. An abbreviation is held to the same rule (resolved down to four digits
+that day, which lasts only while no second object shares them), and the target
+is not resolved through the checkout instead, because `--target` has never had
+to name a commit the checkout holds. The draft's target itself is untouched;
+only the link is withheld (`fullSha`; `TestCompareLinkNeedsAFullShaEnd`,
+mutation row `compare-link-ends-at-a-moving-ref`).
 
-`release --json` also carries the walk's expansion
-provenance (`pulls`: each resolved pull and how many of its listed commits the
-walk took in — a bot's and a skipped merge commit among them, so it is no
-count of *participating* commits, §4.1), so
-how a verdict was assembled can be read back afterwards — by a human reviewing a
-draft, or by a CI step — without re-deriving the walk's exclusion rules in
-shell. It reports what the walk DID and never why a count is what it is: 0 has
-only innocent causes (a stacked pull whose commits rode in with its base, a
-merge-merged pull the fallback already folded, a pull whose every commit
-landed under an earlier tag), so it never means "this pull changed nothing".
+**A walk with no tag base renders no compare link.** The whole-history arm has
+no left side, and both stand-ins are wrong — `v0.0.0` 404s, and `HEAD` answers
+200 with an empty diff, a link that lies (`compare/HEAD...<sha>` "identical", 0
+commits; on glyph 2026-10-05; `TestCompareLinkNeedsATagBase`, mutation row
+`compare-link-on-a-walk-with-no-base`).
 
-Rejected alternatives: a semver **label** on the PR (note generation must re-read
-the inner commits anyway, so the label adds a weaker, mutable, git-invisible
-source of truth); enforcing the squash **subject** as an aggregate (lossy — one
-line can't carry N grouped entries); owning the squash **body** via
+**Both `release` and `notes --since-tag` render the compare link, through one
+helper.** The link is rendered by **both** commands that render a body from the
+walk, `release` and `notes --since-tag`, through one helper (`compareLink`).
+`notes --since-tag` is not an incidental caller: it is the body glyph's own
+`goreleaser.yml` publishes through `--release-notes`, which GoReleaser loads
+byte for byte and wraps in nothing (`.goreleaser.yaml` sets no header or
+footer), and the body six Go CLIs publish the same way (the ruling's census of
+the fleet clones, 2026-09-29) — a link composed by `release` alone would have
+skipped glyph's own page, the page it was measured missing from
+(`TestNotesSinceTagEndsWithTheCompareLink`, mutation row
+`tag-time-body-loses-the-compare-link`).
+
+**The compare link closes the notes before `--footer-file`'s block.** A draft's
+machine region is therefore still exactly `notes`' output for the same walk (at
+the default target) followed by the caller's footer
+(`TestReleaseBodyClosesTheNotesWithTheCompareLink`, mutation row
+`compare-link-after-the-footer`).
+
+**`--range` and `--pr` render no compare link.** `--range` and `--pr` render
+none, by the rule that has each source render only the citation it can attest
+(`walk.PendingLines`): a local range names no repository and a pull no release
+base.
+
+**The compare link lives in composed bodies, not in `notes --json`.**
+`notes --json` is unchanged — sections only, no link key; the link lives in
+composed bodies, `notes`' stdout and `release`'s `body`.
+
+**The compare link is not a GoReleaser `release.footer`.** Rejected: a
+GoReleaser `release.footer` over `{{ .PreviousTag }}`. GoReleaser's previous tag
+is `git describe --tags --abbrev=0 <tag>^`, a second predecessor resolver beside
+`below:` — the class t-s5n4 retired from this same workflow — and on this
+repository it disagrees with the walk exactly where release candidates sit:
+`v3.3.0-rc.2` for v3.3.0 (1 commit) where `below:v3.3.0` walks from `v3.2.0`
+(13), and `v3.0.0-rc.3` for v3.0.0 (9 against 22; `git describe` and
+`git rev-list --count`, 2026-10-05), so the link would cite a different range
+than the notes above it; it is markdown composed by the caller, which Q11 keeps
+inside glyph; and it would put GoReleaser's template on glyph's page and call it
+dogfooding.
+
+**`release --json` carries the walk's expansion provenance: what it did, never
+why.** `release --json` also carries the walk's expansion provenance (`pulls`:
+each resolved pull and how many of its listed commits the walk took in — a bot's
+and a skipped merge commit among them, so it is no count of *participating*
+commits, §4.1), so how a verdict was assembled can be read back afterwards — by
+a human reviewing a draft, or by a CI step — without re-deriving the walk's
+exclusion rules in shell. It reports what the walk DID and never why a count is
+what it is: 0 has only innocent causes (a stacked pull whose commits rode in
+with its base, a merge-merged pull the fallback already folded, a pull whose
+every commit landed under an earlier tag), so it never means "this pull changed
+nothing".
+
+**A PR semver label, an aggregate squash subject and an owned squash body are
+rejected.** Rejected alternatives: a semver **label** on the PR (note generation
+must re-read the inner commits anyway, so the label adds a weaker, mutable,
+git-invisible source of truth); enforcing the squash **subject** as an aggregate
+(lossy — one line can't carry N grouped entries); owning the squash **body** via
 `COMMIT_MESSAGES` (kept only as an optional drift alarm, never the primary).
 
-A commit the API resolves to no merged pull is read from its own message under
-the pattern file, a claimed one with a `::warning::` saying so (a skip-pattern
-merge in silence). Which fallback it is decides
-what an unclaimed message does. A commit GitHub has **not indexed yet** (API
-lag) is the one soft arm: its true content is a pull the walk cannot see, so
-the commit is dropped from the fold with a `::warning::`, counts **none**, and
-is carried as a shortfall (`release` refuses to act on it; `bump` and `notes`
-report it) — never a silent patch, and never exit 3 for the minutes GitHub
-lags. A **direct push** GitHub knows and resolves to nothing is on the released
-branch for good, so an unclaimed message there is refused at 3 by the walk's
-own refusal, the same producer as a pull's inner commit, with the escape at the
-commit itself (`internal/walk/refusal.go: unclaimed, wedge, walkRefusal`;
-under `[[packages]]` a tag on each line whose range holds it, and no refusal
-of a commit every line has released — §4.1). The
-refusal is the walk's, so every consumer of the walk answers it — `bump`,
-`release`, `preview` and `notes` alike (`notes` has no fold: before the walk
-judged its own commits it left such a commit out of every section, or rendered
-its raw subject under a `[[note.sections]]` entry that claimed its author) —
-and it goes out once the
-whole range is walked, every refused commit in `details` and every wedge's
-escape in the sentence, and a refusal already found outranks a later failure to
-read the rest (the walk that stopped at the first refusal never read past it
-either). It precedes the incomplete-walk refusal (§4, exit 4): a range the walk
-refuses to version is not a range it hands a verdict on. The fold's authoring remedy (fix
-the message, add a pattern) is kept for `--range` and `--pr`, where the commit
-may still be rewritten. The downgrade on the lag arm is owned by the walk
-assembly, keeping `internal/bump` pure. The v1
-exception here (Q10: an unknown `:code:` carrying `!` or a `BREAKING CHANGE:`
-footer normalized to a major) is **superseded with the grammar that defined
-it**: v2 normalizes nothing, and no text reaches the version except through a
-pattern the file carries. The fallback matches the commit's whole message like
-any other, so a breaking marker survives the dark path exactly when a pattern
-yields a major sigil (`!` or `%`) for it — the marker's home under §2, not a
-special case of the walk. Under the presets that is the subject's sigil
-alone: their one pattern that reads past the first line, the `amend!` claim,
-yields no sigil, and a `BREAKING CHANGE:` footer moves nothing (t-h9y7, §2).
-The body is not unread — the notes parse its trailer block for `$coauthors`
-and `[[note.trailers]]` (§3) — but that renders prose, never a level.
+**A commit resolving to no merged pull is read from its own message.** A commit
+the API resolves to no merged pull is read from its own message under the
+pattern file, a claimed one with a `::warning::` saying so (a skip-pattern merge
+in silence). Which fallback it is decides what an unclaimed message does.
 
-Only a **422** — GitHub answering for a sha it does not know yet
-(`github.IsCommitUnknown`) — reaches this fallback. A 403 rate limit, a 5xx
-that outlived the retry schedule (t-bjrv) and a dead socket leave the walk as
-an error and exit 4: the outage window is an exit-code question, not a
-classification one. A 404 is not lag either — it is how a bad credential
-answers for *every* commit of a private repository.
+**A commit GitHub has not indexed yet is carried as a shortfall.** A commit
+GitHub has **not indexed yet** (API lag) is the one soft arm: its true content
+is a pull the walk cannot see, so the commit is dropped from the fold with a
+`::warning::`, counts **none**, and is carried as a shortfall (`release` refuses
+to act on it; `bump` and `notes` report it) — never a silent patch, and never
+exit 3 for the minutes GitHub lags.
 
-The leniency is for the lag arm only. A lint failure **inside a resolved
-merged PR** — or in a commit pushed straight to the released branch — stays a
-hard exit 3 even on the release walk (Q1 — "never a silent patch" at full
-strength; only a commit that bypassed the lint gate can produce one). Published
-history is immutable, so that commit wedges every release until the walk starts
-past it: cut a release tag there by hand, or name such a tag with an explicit
-`--since-tag=TAG`. The error names where the commit sits (the PR and its merge
-point, or the released branch), the base that clears it and why that base is
-the one.
+**An unclaimed direct push is refused at 3 by the walk's own refusal.**
+A **direct push** GitHub knows and resolves to nothing is on the released branch
+for good, so an unclaimed message there is refused at 3 by the walk's own
+refusal, the same producer as a pull's inner commit, with the escape at the
+commit itself (`internal/walk/refusal.go: unclaimed, wedge, walkRefusal`; under
+`[[packages]]` a tag on each line whose range holds it, and no refusal of a
+commit every line has released — §4.1).
+
+**Every consumer of the walk answers the walk's refusal.** The refusal is the
+walk's, so every consumer of the walk answers it — `bump`, `release`, `preview`
+and `notes` alike (`notes` has no fold: before the walk judged its own commits
+it left such a commit out of every section, or rendered its raw subject under a
+`[[note.sections]]` entry that claimed its author).
+
+**The walk's refusal outranks a later read failure and the incomplete-walk
+refusal.** The refusal goes out once the whole range is walked, every refused
+commit in `details` and every wedge's escape in the sentence, and a refusal
+already found outranks a later failure to read the rest (the walk that stopped
+at the first refusal never read past it either). It precedes the incomplete-walk
+refusal (§4, exit 4): a range the walk refuses to version is not a range it
+hands a verdict on.
+
+**The fold's authoring remedy is kept for `--range` and `--pr`.** The fold's
+authoring remedy (fix the message, add a pattern) is kept for `--range` and
+`--pr`, where the commit may still be rewritten.
+
+**The downgrade on the lag arm is owned by the walk assembly, keeping
+`internal/bump` pure.**
+
+**A breaking marker survives the dark path exactly when a pattern yields a major
+sigil.** The fallback matches the commit's whole message like any other, so a
+breaking marker survives the dark path exactly when a pattern yields a major
+sigil (`!` or `%`) for it — the marker's home under §2, not a special case of
+the walk. Under the presets that is the subject's sigil alone: their one pattern
+that reads past the first line, the `amend!` claim, yields no sigil, and a
+`BREAKING CHANGE:` footer moves nothing (t-h9y7, §2). The body is not unread —
+the notes parse its trailer block for `$coauthors` and `[[note.trailers]]` (§3)
+— but that renders prose, never a level. The v1 exception here (Q10: an unknown
+`:code:` carrying `!` or a `BREAKING CHANGE:` footer normalized to a major)
+is **superseded with the grammar that defined it**: v2 normalizes nothing, and
+no text reaches the version except through a pattern the file carries.
+
+**Only a 422 reaches the fallback; a rate limit or an outage exits 4.** Only
+a **422** — GitHub answering for a sha it does not know yet
+(`github.IsCommitUnknown`) — reaches this fallback. A 403 rate limit, a 5xx that
+outlived the retry schedule (t-bjrv) and a dead socket leave the walk as an
+error and exit 4: the outage window is an exit-code question, not a
+classification one. A 404 is not lag either — it is how a bad credential answers
+for *every* commit of a private repository.
+
+**Only the lag arm is lenient: lint failures in merged PRs and direct pushes
+stay 3.** The leniency is for the lag arm only. A lint failure **inside a
+resolved merged PR** — or in a commit pushed straight to the released branch —
+stays a hard exit 3 even on the release walk (Q1 — "never a silent patch" at
+full strength; only a commit that bypassed the lint gate can produce one).
+
+**A published commit failing lint wedges every release until the walk starts
+past it.** Published history is immutable, so that commit wedges every release
+until the walk starts past it: cut a release tag there by hand, or name such a
+tag with an explicit `--since-tag=TAG`. The error names where the commit sits
+(the PR and its merge point, or the released branch), the base that clears it
+and why that base is the one.
 
 **Which base clears it depends on whether the offending commit is somewhere a
-tag can be cut**, and the two answers are the two halves of the footprint rule
+tag can be cut.** The two answers are the two halves of the footprint rule
 above. A merge- or rebase-merged PR put its commits on the released branch, so
 the walk can drop the ones that landed outside the range, and a base **at or
 past the offending commit** clears the wedge — the intuitive escape, and the
 nearest one, which matters because every commit between it and the merge point
-is a commit a farther base would silently drop from the release. A
-**squash-merged** PR has no such commit: its individual commits exist only over
-the API, its one commit on `main` *is* its merge point, and nothing short of a
-base at or past that merge point stops the walk re-fetching the listing. A pull
-stacked on it re-lists the commit and clears with the same base when its listing
-forks at a held commit below that merge point, and the refusal names that base
-alone; a listing no checkout can read back from adds its own merge point (above).
+is a commit a farther base would silently drop from the release.
+A **squash-merged** PR has no such commit: its individual commits exist only
+over the API, its one commit on `main` *is* its merge point, and nothing short
+of a base at or past that merge point stops the walk re-fetching the listing. A
+pull stacked on it re-lists the commit and clears with the same base when its
+listing forks at a held commit below that merge point, and the refusal names
+that base alone; a listing no checkout can read back from adds its own merge
+point (above).
 
-Since a merge commit resolves (t-7zt7), that hard gate reaches **merge-merged
-PRs for the first time**: a non-conforming commit inside one now wedges the
-release where the pre-fix walk released quietly. That is the contract
-squash-merged PRs have always had, and the quiet release was the silent-drop
-bug wearing a friendly face — but it was a real change for the fleet
+**A non-conforming commit inside a merge-merged PR wedges the release.** Since a
+merge commit resolves (t-7zt7), the release walk's hard gate
+reaches **merge-merged PRs for the first time**: a non-conforming commit inside
+one now wedges the release where the pre-fix walk released quietly. That is the
+contract squash-merged PRs have always had, and the quiet release was the
+silent-drop bug wearing a friendly face — but it was a real change for the fleet
 repositories that allow the button (31 of 34 on 2026-07-21, §7), and it reached
-them with t-7zt7's rollout. Between t-7zt7 and t-8xsb
-the escape had to be stated against the merge point for *every* shape,
-because expanding re-fetched the pull's whole listing whenever its merge point
-was in range (verified then: a tag at the offending commit and a tag strictly
-past it both exited 3). Both now exit 0.
+them with t-7zt7's rollout. Between t-7zt7 and t-8xsb the escape had to be
+stated against the merge point for *every* shape, because expanding re-fetched
+the pull's whole listing whenever its merge point was in range (verified then: a
+tag at the offending commit and a tag strictly past it both exited 3). Both now
+exit 0.
 
 **The escape tag's own release ships a placeholder body.** The escape clears
 every walk that starts at or past the tag, and the tag's own tag-time notes are
@@ -3162,15 +3230,14 @@ runs (t-s5n4's shape). So the action ships `3` as it ships the soft no-release
 tag reaches a commit glyph refuses, the tag was cut where the refusal sends it
 (at or past that commit, or a squash-merged pull's merge point) to clear the
 wedge, and the job's log carries glyph's error, which names the commit and that
-point. At tag time both exits
-are permanent — history is immutable, so a re-run walks the same range and
-answers the same, and a failed job leaves a tag with no release assets. Every
-other non-zero exit still fails the job: `4` clears on a re-run, `2` is a
-broken invocation (t-bcdz; `TestNotesStepShipsEveryVerdictOnTheRange` runs the
-step over each exit, mutation row
-`notes-wedge-exit-kills-the-escape-tag-release`). Rejected: a `below:` walk
-that warns instead of refusing — a second refusal rule keyed on a bound kind
-`release` and `bump` take too (glyph-test's `e2e-v2.yml` runs
+point. At tag time both exits are permanent — history is immutable, so a re-run
+walks the same range and answers the same, and a failed job leaves a tag with no
+release assets. Every other non-zero exit still fails the job: `4` clears on a
+re-run, `2` is a broken invocation (t-bcdz;
+`TestNotesStepShipsEveryVerdictOnTheRange` runs the step over each exit,
+mutation row `notes-wedge-exit-kills-the-escape-tag-release`). Rejected: a
+`below:` walk that warns instead of refusing — a second refusal rule keyed on a
+bound kind `release` and `bump` take too (glyph-test's `e2e-v2.yml` runs
 `release --dry-run --since-tag=below:…`), and one that drops the refused commit
 from the release body with nothing on the page saying so; tag-time leniency
 inside glyph falls to the same objection.
