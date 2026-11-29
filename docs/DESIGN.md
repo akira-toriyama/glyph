@@ -2890,11 +2890,12 @@ render a commit subject that quotes the marker inside a bullet, and a substring
 match read that machine line as the boundary once a human deleted the real one.
 
 **`checkReleaseBody` sizes the FINAL body, hand region included.**
+(`TestReleaseBodyCapCountsTheCompareLink`, mutation row
+`release-body-sized-before-the-compare-link`)
 
 **The compare link closes a non-empty notes body whose walk resolved a tag
-base.** (t-v7f7; `TestReleaseBodyCapCountsTheCompareLink`, mutation row
-`release-body-sized-before-the-compare-link`) A body glyph renders from a walk
-that resolved a tag base closes a non-empty notes body with
+base.** (t-v7f7) A body glyph renders from a walk that resolved a tag base
+closes a non-empty notes body with
 `**Full Changelog**: https://<host>/<owner>/<repo>/compare/<base>...<end>`,
 GitHub's own generate-notes spelling of the line; an empty one gets none, as
 `notes` prints none, so a `draft_on_none` placeholder over an empty fold carries
@@ -2964,25 +2965,26 @@ on 2.39.5, 2.54 and 2.56 and any name git does not know on 2.56 (measured
 2026-11-15; the same two tests, mutation row
 `revision-resolved-through-an-unreadable-object-names-no-commit`).
 
-**Reading the `error:` line has three consequences, one of them guarded.** Under
-git 2.39 and earlier a typed revision whose resolution crosses a fan-out
-directory git cannot open (mode 000) is 2, naming no commit, wherever that git
-exits 1 without a line, the limit above: `v0.1.0^0` over the tagged commit's
-directory, and `HEAD^^` over the one behind `HEAD~1`, where `HEAD~2` over the
-same store writes `error: Could not read <sha>` and is 4 (measured 2026-11-23,
-git 2.39.5; stated, not guarded). And the line is read as severity, never as
-message, so the two `error:` lines `rev-parse --verify --quiet` writes at exit 1
-over a store it reads in full are 4 as well. One is a peel typed onto an object
-of another type (`<tag-on-a-tree>^{commit}`, `^0`, `<tag-on-a-blob>^{commit}`),
-where git's line names both types and the bare tag answers 2 with its type, the
-spelling refused by what it names (guarded: `TestResolveCommitResolvesThenPeels`
-asserts all three at 4). The other is an abbreviated object name two objects
-share with a suffix after it: `<prefix>^`, `<prefix>~1` and `<prefix>^0` make
-git write `error: short object ID <prefix> is ambiguous` and are 4 with that
-line, while the bare `<prefix>` and `<prefix>^{commit}` exit 1 with no line and
-are 2, "names no commit this checkout holds", for two commits and for two blobs
-alike (measured 2026-11-23, git 2.39.5 and 2.54; stated, not guarded: no test
-builds two objects that share a prefix).
+**The `error:` line of a typed revision's exit 1 is read as severity, never as
+message.** Three consequences follow, one of them guarded. Under git 2.39 and
+earlier a typed revision whose resolution crosses a fan-out directory git cannot
+open (mode 000) is 2, naming no commit, wherever that git exits 1 without a
+line, the limit above: `v0.1.0^0` over the tagged commit's directory, and
+`HEAD^^` over the one behind `HEAD~1`, where `HEAD~2` over the same store writes
+`error: Could not read <sha>` and is 4 (measured 2026-11-23, git 2.39.5; stated,
+not guarded). And the line is read as severity, never as message, so the two
+`error:` lines `rev-parse --verify --quiet` writes at exit 1 over a store it
+reads in full are 4 as well. One is a peel typed onto an object of another type
+(`<tag-on-a-tree>^{commit}`, `^0`, `<tag-on-a-blob>^{commit}`), where git's line
+names both types and the bare tag answers 2 with its type, the spelling refused
+by what it names (guarded: `TestResolveCommitResolvesThenPeels` asserts all
+three at 4). The other is an abbreviated object name two objects share with a
+suffix after it: `<prefix>^`, `<prefix>~1` and `<prefix>^0` make git write
+`error: short object ID <prefix> is ambiguous` and are 4 with that line, while
+the bare `<prefix>` and `<prefix>^{commit}` exit 1 with no line and are 2,
+"names no commit this checkout holds", for two commits and for two blobs alike
+(measured 2026-11-23, git 2.39.5 and 2.54; stated, not guarded: no test builds
+two objects that share a prefix).
 
 **A tag on a tree or a blob is refused by what it names.** Such a tag resolves
 to no commit, and `git tag` lists it, so "`git tag` lists the tags here" would
@@ -3139,13 +3141,13 @@ and `notes` alike (`notes` has no fold: before the walk judged its own commits
 it left such a commit out of every section, or rendered its raw subject under a
 `[[note.sections]]` entry that claimed its author).
 
-**The walk's refusal outranks a later read failure and the incomplete-walk
-refusal.** The refusal goes out once the whole range is walked, every refused
-commit in `details` and every wedge's escape in the sentence, and a refusal
-already found outranks a later failure to read the rest (the walk that stopped
-at the first refusal never read past it either). It precedes the incomplete-walk
-refusal (§4, exit 4): a range the walk refuses to version is not a range it
-hands a verdict on.
+**The walk's refusal goes out once the whole range is walked, outranking a read
+failure and the incomplete-walk refusal.** The refusal goes out once the whole
+range is walked, every refused commit in `details` and every wedge's escape in
+the sentence, and a refusal already found outranks a later failure to read the
+rest (the walk that stopped at the first refusal never read past it either). It
+precedes the incomplete-walk refusal (§4, exit 4): a range the walk refuses to
+version is not a range it hands a verdict on.
 
 **The fold's authoring remedy is kept for `--range` and `--pr`.** The fold's
 authoring remedy (fix the message, add a pattern) is kept for `--range` and
@@ -3167,7 +3169,7 @@ the notes parse its trailer block for `$coauthors` and `[[note.trailers]]` (§3)
 is **superseded with the grammar that defined it**: v2 normalizes nothing, and
 no text reaches the version except through a pattern the file carries.
 
-**Only a 422 reaches the fallback; a rate limit or an outage exits 4.** Only
+**Only a 422 reaches the lag fallback; a rate limit or an outage exits 4.** Only
 a **422** — GitHub answering for a sha it does not know yet
 (`github.IsCommitUnknown`) — reaches this fallback. A 403 rate limit, a 5xx that
 outlived the retry schedule (t-bjrv) and a dead socket leave the walk as an
