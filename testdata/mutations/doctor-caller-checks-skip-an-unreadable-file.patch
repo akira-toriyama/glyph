@@ -1,12 +1,12 @@
 diff --git a/internal/doctor/callerpin.go b/internal/doctor/callerpin.go
-index a31290b..5266ecf 100644
+index abbc20e..c412aac 100644
 --- a/internal/doctor/callerpin.go
 +++ b/internal/doctor/callerpin.go
-@@ -82,7 +82,6 @@ func judgeCallers[R callerRow](root string, rootVerified bool, workflows []workf
+@@ -83,7 +83,6 @@ func judgeCallers[R callerRow](root string, rootVerified bool, workflows []workf
  			// concrete, not whether a caller starts, and skipping the file here
  			// would turn chmod 000 on a failing caller into this check's
  			// "nothing to judge" pass (t-fdd8 (3)).
 -			unreadable = append(unreadable, f.unreadableLine())
  			continue
  		}
- 		calls, unread := reusablesCalled(f.Name, f.Body)
+ 		calls, unread, k := reusablesCalled(f.Name, f.Body)

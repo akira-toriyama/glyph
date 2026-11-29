@@ -98,14 +98,16 @@ func checkCallerArtifact(root string, rootVerified bool, workflows []workflowFil
 
 	callers := 0
 	var findings, unevaluated, unreadUses, flowCalls, unreadWith, unreadable []string
+	var keyed bool
 	for _, f := range workflows {
 		if f.Err != nil {
 			unreadable = append(unreadable, f.unreadableLine())
 			continue
 		}
 		lines := strings.Split(f.Body, "\n")
-		calls, unread := reusablesCalled(f.Name, f.Body)
+		calls, unread, k := reusablesCalled(f.Name, f.Body)
 		unreadUses = append(unreadUses, unread...)
+		keyed = keyed || k
 		for _, call := range calls {
 			if !strings.EqualFold(call.Reusable, "release.yml") {
 				continue
@@ -163,7 +165,7 @@ func checkCallerArtifact(root string, rootVerified bool, workflows []workflowFil
 		if len(unreadUses) > 0 {
 			gaps = append(gaps, fmt.Sprintf("%d %s reference(s) whose uses: doctor does not read", len(unreadUses), glyphRepo))
 			why = append(why, usesUnreadWhy)
-			fixes = append(fixes, callerUnreadFix)
+			fixes = append(fixes, callerUnreadFixFor(keyed))
 		}
 		if len(flowCalls) > 0 {
 			gaps = append(gaps, fmt.Sprintf("%d glyph reusable call(s) in a job written as a flow mapping", len(flowCalls)))
@@ -186,7 +188,7 @@ func checkCallerArtifact(root string, rootVerified bool, workflows []workflowFil
 		c.Details = slices.Concat(unevaluated, unreadUses, flowCalls, unreadWith, unreadable)
 		return c
 	}
-	if unverifiedCallers(&c, nil, nil, unreadUses, flowCalls, unreadWith, unreadable, death, "no judged caller names an artifact input") {
+	if unverifiedCallers(&c, nil, nil, unreadUses, keyed, flowCalls, unreadWith, unreadable, death, "no judged caller names an artifact input") {
 		return c
 	}
 	c.Status = StatusPass

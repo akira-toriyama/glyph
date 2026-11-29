@@ -148,13 +148,15 @@ type reusableCall struct {
 // reusable: every caller check is could-not-run over it (usesUnreadWhy), never
 // a pass over a call that was not read — unless its text holds every glyph
 // reference whole and none names .github/workflows/: a step's action
-// reference, which calls no reusable and is the pin check's alone.
+// reference, which calls no reusable and is the pin check's alone. keyed:
+// one of them is Keyed, so the fix is callerKeyUnreadFix (callerUnreadFixFor).
 // file is the name in .github/workflows.
-func reusablesCalled(file, body string) (calls []reusableCall, unread []string) {
+func reusablesCalled(file, body string) (calls []reusableCall, unread []string, keyed bool) {
 	refs, unreadUses := scanUses(".github/workflows/"+file, body)
 	for _, u := range unreadUses {
 		if mayCallReusable(u.Text) {
 			unread = append(unread, u.Detail)
+			keyed = keyed || u.Keyed
 		}
 	}
 	for _, ref := range refs {
@@ -164,7 +166,7 @@ func reusablesCalled(file, body string) (calls []reusableCall, unread []string) 
 		}
 		calls = append(calls, reusableCall{Reusable: spec[strings.LastIndex(spec, "/")+1:], Ref: ref.Ref, Line: ref.Line, Flow: ref.Flow})
 	}
-	return calls, unread
+	return calls, unread, keyed
 }
 
 // mayCallReusable reports whether the text of a glyph reference scanUses does
@@ -187,6 +189,16 @@ func mayCallReusable(text string) bool {
 // What every caller check says of a glyph reference scanUses does not read
 // (reusablesCalled's unread): could-not-run, as for a with: it does not read.
 const usesUnreadWhy = "a glyph reference doctor does not read could call any glyph reusable"
+
+// callerUnreadFixFor is the caller checks' fix for the unread references they
+// name: callerKeyUnreadFix when one is Keyed (row z5), which holds of the
+// others as well; callerUnreadFix otherwise.
+func callerUnreadFixFor(keyed bool) string {
+	if keyed {
+		return callerKeyUnreadFix
+	}
+	return callerUnreadFix
+}
 
 // What every caller check says of a call written as a flow mapping
 // (reusableCall.Flow): could-not-run, whatever the mapping holds.

@@ -259,6 +259,33 @@ func TestCallerChecksNeverPassOverAnUnreadGlyphCall(t *testing.T) {
 	}
 }
 
+// TestCallerChecksNameTheUsesKeyWayOut holds the caller checks' fix to the
+// lines they name: a Keyed one, text a step runs that spells a uses: key (z5),
+// gets callerKeyUnreadFix, which holds of an unkeyed line beside it too (z5m);
+// an unkeyed line alone keeps callerUnreadFix. Neither offers a flow mapping.
+func TestCallerChecksNameTheUsesKeyWayOut(t *testing.T) {
+	const z5 = "on: push\njobs:\n  call:\n    runs-on: ubuntu-latest\n    steps:\n" +
+		"      - run: 'echo \"uses: akira-toriyama/glyph/.github/workflows/lint.yml@main\"'\n"
+	const anchored = "      - uses: &a akira-toriyama/glyph/.github/workflows/lint.yml@main\n"
+	checks := map[string]func(string) Check{
+		idCallerPerms:    func(r string) Check { return permsAt(r, true, "dev") },
+		idCallerInputs:   func(r string) Check { return inputsAt(r, true, "dev") },
+		idCallerArtifact: func(r string) Check { return artifactAt(r, true, loaded(t, packagesConfig("camp"))) },
+	}
+	for _, tt := range []struct{ name, body, fix string }{
+		{"z5", z5, callerKeyUnreadFix},
+		{"z5m", z5 + anchored, callerKeyUnreadFix},
+		{"unkeyed", "on: push\njobs:\n  call:\n    runs-on: ubuntu-latest\n    steps:\n" + anchored, callerUnreadFix},
+	} {
+		for id, check := range checks {
+			c := check(checkoutAt(t, map[string]string{".github/workflows/w.yml": tt.body}))
+			if c.Status != StatusUnknown || c.Fix != tt.fix || strings.Contains(c.Fix, "{") {
+				t.Errorf("%s %s: status %s, fix %q; want unknown, fix %q", tt.name, id, c.Status, c.Fix, tt.fix)
+			}
+		}
+	}
+}
+
 // TestCallerChecksNeverJudgeAFlowMappedJob holds the caller checks to the
 // shapes their readers read: callerGrants and jobWith find a job's keys in
 // block form only, so a call scanUses read out of a flow mapping is

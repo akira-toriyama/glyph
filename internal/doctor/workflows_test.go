@@ -285,9 +285,28 @@ func TestScanUsesNamesTheUsesKeyItRefused(t *testing.T) {
 
 // TestScanUsesFlatFlowAccountsWholeOnlyWhenAUsesWasRead defends arm (c)'s
 // flat-flow condition: a glyph uses: read on the line accounts for its other
-// entries (m7a); with none read, a line that spells a uses key is unread
-// (m7b).
+// entries (m7a; r3s-ii, and r3j-ii at job level) unless one holds a reference
+// behind an anchor (r3s-i, r3j-i); with none read, a line that spells a uses
+// key is unread (m7b).
 func TestScanUsesFlatFlowAccountsWholeOnlyWhenAUsesWasRead(t *testing.T) {
+	const wf = "akira-toriyama/glyph/.github/workflows/lint.yml"
+	step := func(entry string) string {
+		return "jobs:\n  a:\n    steps:\n      - {uses: akira-toriyama/glyph/.github/actions/install@v4.0.0, " + entry + "}\n"
+	}
+	job := func(entry string) string { return "jobs:\n  call: {uses: " + wf + "@v4.0.0, " + entry + "}\n" }
+	for _, tt := range []struct {
+		name, body string
+		unread     int
+	}{
+		{"r3s-i", step("name: &a '" + wf + "@main'"), 1},
+		{"r3s-ii", step("name: '" + wf + "@main'"), 0},
+		{"r3j-i", job("name: &a '" + wf + "@main'"), 1},
+		{"r3j-ii", job("name: '" + wf + "@main'"), 0},
+	} {
+		if refs, unread := scanUses("w.yml", tt.body); len(refs) != 1 || refs[0].Ref != "v4.0.0" || len(unread) != tt.unread {
+			t.Errorf("%s: refs %+v, unread %+v; want the v4.0.0 reference and %d unread", tt.name, refs, unread, tt.unread)
+		}
+	}
 	const main = "akira-toriyama/glyph/.github/actions/install@main"
 	m7a := "jobs:\n  a:\n    steps:\n      - {uses: akira-toriyama/glyph/.github/actions/install@v4.0.0, name: '" + main + "'}\n"
 	m7b := "jobs:\n  a:\n    steps:\n      - {uses: actions/checkout@v4, name: '" + main + "'}\n"

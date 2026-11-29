@@ -288,12 +288,15 @@ func checkWorkflowPins(root string, rootVerified bool, workflows []workflowFile,
 // caller checks' offers no flow mapping: a job written as one is could-not-run
 // in them (reusableCall.Flow), so there it would be no fix. A Keyed line may
 // be text no step runs (row g1q), so when one is named the pin check's fix is
-// usesKeyUnreadFix, which turns no text into a uses: value.
+// usesKeyUnreadFix, which turns no text into a uses: value, and the caller
+// checks' is callerKeyUnreadFix (row z5), the same two ways out with no flow
+// mapping.
 const (
-	usesUnreadFix    = "write each named reference, with no anchor, alias, tag or `?` key, as a one-line uses: value, a block value of one line, or a flat { … } mapping"
-	usesKeyUnreadFix = "write each named reference a step or a job runs, with no anchor, alias, tag or `?` key, as a one-line uses: value, a block value of one line, or a flat { … } mapping; one in the text of a line that spells a uses: key clears as the text of a block scalar under its key or, in a comment, as a whole-line comment"
-	callerUnreadFix  = "write each named reference, with no anchor, alias, tag or `?` key, as a one-line uses: value or a block value of one line"
-	usesKeyWhy       = "its line spells a uses: key doctor did not read as a step's or a job's; if a step or a job runs the reference, write it as a one-line uses: value, and if it is text, it clears as the text of a block scalar under its key or, in a comment, as a whole-line comment"
+	usesUnreadFix      = "write each named reference, with no anchor, alias, tag or `?` key, as a one-line uses: value, a block value of one line, or a flat { … } mapping"
+	usesKeyUnreadFix   = "write each named reference a step or a job runs, with no anchor, alias, tag or `?` key, as a one-line uses: value, a block value of one line, or a flat { … } mapping; one in the text of a line that spells a uses: key clears as the text of a block scalar under its key or, in a comment, as a whole-line comment"
+	callerUnreadFix    = "write each named reference, with no anchor, alias, tag or `?` key, as a one-line uses: value or a block value of one line"
+	callerKeyUnreadFix = "write each named reference a step or a job runs, with no anchor, alias, tag or `?` key, as a one-line uses: value or a block value of one line; one in the text of a line that spells a uses: key clears as the text of a block scalar under its key or, in a comment, as a whole-line comment"
+	usesKeyWhy         = "its line spells a uses: key doctor did not read as a step's or a job's; if a step or a job runs the reference, write it as a one-line uses: value, and if it is text, it clears as the text of a block scalar under its key or, in a comment, as a whole-line comment"
 )
 
 // scanUses extracts every akira-toriyama/glyph `uses:` reference from one
@@ -340,9 +343,9 @@ const (
 // whose value carries no anchor (carriesAnchor), when the line spells no uses
 // key (spellsUsesKey) and holds no reference before its first key colon
 // (refBeforeKey). A one-line flat flow mapping is held to (c) as one line: one
-// on which a glyph uses: was read is accounted for whole, unless an entry
-// holds a reference behind an anchor or in a uses: value it did not read
-// (row m7a), and one on which none was read and that spells a uses key is not
+// on which a glyph uses: was read is accounted for whole (rows m7a, r3s-ii,
+// r3j-ii), unless an entry holds a reference behind an anchor (rows r3s-i,
+// r3j-i), and one on which none was read and that spells a uses key is not
 // (row m7b). Any other is unread, quoting its line: the last loop, which names
 // no spelling, and gives usesKeyWhy for a line (c) refused for its uses key.
 // An alias (`*a`) is neither resolved nor inspected — a reference it hands to
