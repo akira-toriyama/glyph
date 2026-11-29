@@ -134,7 +134,9 @@ func noticef(format string, a ...any) {
 	fmt.Fprintln(errOut, "::notice::glyph: "+oneLine(fmt.Sprintf(format, a...)))
 }
 
-// oneLine folds an annotation's text onto a single physical line.
+// oneLine folds an annotation's text onto a single physical line. A carriage
+// return breaks the line as a newline does (a terminal overprints the start
+// with the text after it), so both fold.
 //
 // A workflow command IS one line: the runner parses `::warning::` up to the
 // first newline and drops the rest, so a multi-line interpolation loses exactly
@@ -155,7 +157,7 @@ func noticef(format string, a ...any) {
 // (TestDoctorHumanReportIsOneLinePerCheck).
 func oneLine(s string) string {
 	var parts []string
-	for line := range strings.SplitSeq(s, "\n") {
+	for line := range strings.SplitSeq(strings.ReplaceAll(s, "\r", "\n"), "\n") {
 		if t := strings.TrimSpace(line); t != "" {
 			parts = append(parts, t)
 		}

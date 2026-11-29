@@ -123,7 +123,11 @@ func initPath(ctx context.Context) (string, error) {
 	top, err := checkoutTop(ctx)
 	switch {
 	case errors.Is(err, gitsource.ErrNoRepository):
-		return configPathAt("."), nil
+		wd, werr := os.Getwd()
+		if werr != nil {
+			return "", core.APIf("%v — glyph init could not name the current directory, so it wrote nothing", werr)
+		}
+		return configPathAt(wd), nil
 	case errors.Is(err, errInsideGitDir):
 		return "", core.Usagef("this directory is inside a git directory, which has no work tree — run glyph init from the checkout's work tree, where every command reads glyph.toml")
 	case err != nil:
