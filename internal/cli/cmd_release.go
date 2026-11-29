@@ -398,7 +398,8 @@ func planLine(ctx context.Context, cfg *config.Config, currentFlag string, lw wa
 // or one block per upserted draft (its tag line, a blank line, its body) — and
 // the exit. It writes nothing to GitHub. The residue's notice says it would be
 // deleted, where a real run speaks only once its DELETE went (DESIGN §4.1,
-// "Drafts, one per line").
+// "`release --dry-run` names the residue; a real run's notice waits for the
+// `DELETE`").
 func renderDryRun(run, upserts []draftplan.Write, target string, result releaseResult, moving int, asJSON bool) error {
 	for _, u := range upserts {
 		noticef("dry run: the upsert would %s the rolling draft %s at %s", u.Action, u.Tag, target)
@@ -445,15 +446,18 @@ func renderDryRun(run, upserts []draftplan.Write, target string, result releaseR
 // returns the URL of every draft it wrote, in write order, each also set on
 // the verdict of the line its write names (verdicts[wr.Line]). What a
 // failure means is the write's kind, and the policy for each is here (DESIGN
-// §4, "the order is the general fix"; §4.1, "Drafts, one per line"). An
-// upsert's failure returns, the lines already written standing. A
-// residual's is answered only after every other delete was tried — one
-// line's failed action is no reason to leave another's undone or a stale
-// draft standing unwarned — and an interrupt is never absorbed. A stale
-// draft's is convergeStray's warning.
+// §4, "the order is the general fix"; §4.1, "Every line's upsert lands before
+// any draft is deleted", "A none line's failed residual delete fails the run;
+// a stray's warns" and "A failed residual is answered only once every other
+// delete has been tried"). An upsert's failure returns, the lines already
+// written standing. A residual's is answered only after every other delete
+// was tried — one line's failed action is no reason to leave another's undone
+// or a stale draft standing unwarned — and an interrupt is never absorbed. A
+// stale draft's is convergeStray's warning.
 func carryOut(ctx context.Context, gh *github.Client, owner, repoName string, run []draftplan.Write, target string, verdicts []packageRelease) ([]string, error) {
 	// Spoken once the residue's DELETE went, never at plan time (DESIGN §4.1,
-	// "Drafts, one per line"; t-xz1z).
+	// "`release --dry-run` names the residue; a real run's notice waits for
+	// the `DELETE`"; t-xz1z).
 	residueGone := func(wr draftplan.Write) {
 		if wr.IsResidue() {
 			noticef("the bare draft %s (release id %d) is the single line's residue — this repository declares packages and no root package, so no line would converge it again; a hand region it carried is gone with it", wr.Draft.TagName, wr.Draft.ID)

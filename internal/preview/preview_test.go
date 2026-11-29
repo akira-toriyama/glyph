@@ -429,11 +429,12 @@ func TestRenderNeutralizesMarkupInTheCell(t *testing.T) {
 	}
 }
 
-// TestRenderPackages pins the per-line body (DESIGN §4.1, "Preview"): the
-// marker, one headline per line led by the line's name with versions
-// spelled as tags, one table per line, and a footer stating the caller's
-// participating count and naming every line's base — the single line's
-// sentences, per line.
+// TestRenderPackages pins the per-line body (DESIGN §4.1, "Preview's packages
+// body is the single line's sentences, per line" and "Preview's footer under
+// packages counts the rows of the one fold"): the marker, one headline per
+// line led by the line's name with versions spelled as tags, one table per
+// line, and a footer stating the caller's participating count and naming
+// every line's base — the single line's sentences, per line.
 func TestRenderPackages(t *testing.T) {
 	got := Render(Input{Participating: 2, Packages: []Package{
 		{Path: "haiku", Current: "haiku/v0.1.0",
@@ -544,9 +545,10 @@ func TestRenderPackagesSaysHowManySitOnNoLine(t *testing.T) {
 }
 
 // TestRenderNoLine pins the body of a pull, in a repository with lines, whose
-// commits sit on none (DESIGN §4.1, "Preview"): the marker, one sentence with
-// no count in it, and the footer's participating count — never "N of them
-// sit on no line" here, where the sentence above has said it of every one.
+// commits sit on none (DESIGN §4.1, "With no line touched, preview's "moves
+// nothing" sentence carries no count"): the marker, one sentence with no count
+// in it, and the footer's participating count — never "N of them sit on no
+// line" here, where the sentence above has said it of every one.
 // With the PR side short the sentence claims no more than the files GitHub
 // listed and the caveat makes a floor of "moves nothing", pointing at no
 // figures. Mutation row preview-moves-nothing-counts-the-pulls-commits.

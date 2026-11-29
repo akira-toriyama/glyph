@@ -6,12 +6,13 @@ import (
 	"strings"
 )
 
-// This file is the scope-word rule (DESIGN §4.1, "name is the scope's word
-// for the package"): a package name must be a word some commit's scope can
-// be, or no commit can ever name its line — rule 3's refusal then offers the
-// name as its escape, and the scope that writes it matches no pattern
-// (t-mfny (B), t-f2cb (2)). The check reads the patterns the file compiled;
-// it never widens a group, suggests a word, or rewrites a name.
+// This file is the scope-word rule (DESIGN §4.1, "A package name no scope can
+// spell does not load" and "The refusal of a name no scope can spell suggests
+// no word"): a package name must be a word some commit's scope can be, or no
+// commit can ever name its line — rule 3's refusal then offers the name as
+// its escape, and the scope that writes it matches no pattern (t-mfny (B),
+// t-f2cb (2)). The check reads the patterns the file compiled; it never
+// widens a group, suggests a word, or rewrites a name.
 
 // scopeSpeller is the scope group one pattern's matches bind: the group's own
 // sub-expression anchored whole, which is every value that pattern can hand

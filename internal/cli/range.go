@@ -43,7 +43,8 @@ func participating(cfg *config.Config, all []bump.Commit) (int, error) {
 // reaches past the shallow boundary is read in part, and a verdict over it
 // reads exactly like a whole one. It WARNS and never refuses: a refusal
 // would be a new semantics for lint, and a shallow walk is a warning to every
-// reporting command and exit 4 to release alone (DESIGN §4.1, "Lint").
+// reporting command and exit 4 to release alone (DESIGN §4.1, "Every
+// `--range` read warns on a shallow checkout and keeps its verdict").
 func logRange(ctx context.Context, revRange string) ([]gitsource.RawCommit, error) {
 	// Trimmed once, here, where every --range reaches git: checkRangeFlag
 	// judged the trimmed value, and ` v0.1.0..HEAD` is the range the caller

@@ -100,8 +100,8 @@ type Result struct {
 // its parent — so the scope decides the RANGE only.
 //
 // preview is its one user: its pending side is asked per touched line
-// (DESIGN §4.1, "Preview", holds why an untouched line must not set the
-// range).
+// (DESIGN §4.1, "Preview's pending side is one walk over the touched lines'
+// range alone", holds why an untouched line must not set the range).
 type Scope struct {
 	Only   []config.Package // nil: every declared line
 	Escape Escape           // nil: the --since-tag sentence

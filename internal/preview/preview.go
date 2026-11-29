@@ -133,7 +133,8 @@ type Package struct {
 	// of its own still gets walked whenever another line in the same pull
 	// takes the walk to the whole history, and then "no tag yet" must not be
 	// rendered as "nothing merged earlier is folded in" (DESIGN §4.1,
-	// "Preview").
+	// "An untagged touched line reports its PR verdict alone only when
+	// unwalked").
 	PendingWalked bool
 	PR            Verdict
 	Pending       Verdict
