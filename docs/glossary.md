@@ -288,7 +288,8 @@ not absent*, and any of them could carry the deciding sigil.
 Under `[[packages]]` a listing at the cap whose merge point every line has
 released is one only when a commit that stood aside for the pull is left
 uncounted on a line that has not released it: every other commit past the cap
-is released on every line (DESIGN §4.1, "The walk is one walk").
+is released on every line or counted under its own sha (DESIGN §4.1, "The
+walk is one walk").
 `internal/github/github.go: PullCommitsCap`, `Facts.truncated`
 
 **incomplete walk** — a walk that came back knowing it had **not** read the whole

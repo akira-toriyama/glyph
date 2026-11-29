@@ -3579,8 +3579,9 @@ The capped-listing arm asks the same question of a pull GitHub listed at its
 cap, and each is unreleased only where its governing identity is: one the
 released branch holds under no sha of its own is governed by the pull's merge
 point, so it is unreleased on the lines whose range holds the merge point;
-one the branch holds under its own sha is in the walk's log, where it stood
-aside for the pull, and is unreleased on the lines whose range holds it. When
+one the branch holds under its own sha is in the walk's log — counted there
+under that sha, or standing aside for the pull — and is unreleased on the
+lines whose range holds it. When
 some line's range holds the merge point — always on the single line — the
 truncation is recorded at the expansion, unchanged. When none does, the
 answer waits for the walk's close (`walk.closeCapped`), because whether
@@ -3609,8 +3610,9 @@ unread; and dropping the truncation at a released merge point
 unconditionally — a commit of the range that stood aside for the pull and
 that the capped listing did not return is counted by nothing, the pull having
 expanded, so the release goes out short in silence (measured 2026-11-29 on
-12405d2 with the arm switched off there: exit 0 and `haiku/v0.1.1`, an
-unreleased `^` commit on no line).
+12405d2 over a stand-in API, with the arm switched off there: exit 0 and
+`haiku/v0.1.1`, an unreleased `^` commit on no line; the shape has not been
+observed on GitHub).
 `TestSinceTagPackagesCappedListingAtAReleasedMergePointIsNotAShortfall` and
 `TestSinceTagPackagesCappedListingAtAReleasedMergePointIsTruncatedOverACommitThatStoodAside`
 build the rows; mutation rows

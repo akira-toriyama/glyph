@@ -381,7 +381,8 @@ func (w *walk) expand(ctx context.Context, m *merged, canonical string) error {
 	// own is governed by the merge point, so it is unreleased on the lines
 	// whose range holds the merge point, and the truncation is recorded for
 	// them. When no line's range does — every line has released it, which
-	// only [[packages]] can reach — the one commit past the cap that can
+	// only [[packages]] can reach — the one commit past the cap that nothing
+	// else counts and that can
 	// still be unreleased is one the branch holds under its own sha, which
 	// stood aside for this pull; whether anything represented it is known
 	// only at the close (closeCapped).
