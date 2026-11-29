@@ -92,7 +92,8 @@ func warnf(format string, a ...any) {
 
 // errorf: glyph writes its ::error:: annotations itself rather than leaving a
 // caller to rebuild them out of the JSON envelope: a finding glyph computed is
-// a finding glyph renders (DESIGN §5, "Stream contract").
+// a finding glyph renders (DESIGN §5, "The binary that computed a finding
+// renders it; a consumer replays the stream").
 //
 // Ordering is safe by construction: renderError writes the envelope from the
 // exit funnel after the command has returned, so every annotation precedes it

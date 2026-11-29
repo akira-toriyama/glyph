@@ -17,12 +17,13 @@ import (
 
 // The walk's git calls run through gitsource.Checkout, so the same pin
 // internal/cli's and internal/gitsource's TestMain carry holds here: a
-// personal git config must not move an answer (DESIGN §5, "Anything that
-// models an external system"). Every test then runs from a directory that
-// is no repository: the package directory sits inside glyph's own clone,
-// where a git call made past the Git port would still be answered, and
-// from here it fails — measured by swapping one w.Git call for the
-// gitsource function at "." (the walk tests go red).
+// personal git config must not move an answer (DESIGN §5, "The real-git
+// oracles run with git's global and system config pinned to `/dev/null`").
+// Every test then runs from a directory that is no repository: the
+// package directory sits inside glyph's own clone, where a git call made
+// past the Git port would still be answered, and from here it fails —
+// measured by swapping one w.Git call for the gitsource function at "."
+// (the walk tests go red).
 func TestMain(m *testing.M) {
 	for _, k := range []string{"GIT_CONFIG_GLOBAL", "GIT_CONFIG_SYSTEM"} {
 		os.Setenv(k, os.DevNull)

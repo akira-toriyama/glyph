@@ -41,7 +41,9 @@ const (
 //
 // The environment sits above origin, only the remote named origin is read,
 // and its URL must point at the host the API client will query — github.com,
-// or GITHUB_API_URL's host (DESIGN §5, "Repository resolution").
+// or GITHUB_API_URL's host (DESIGN §5, "Repository resolution", "Only the
+// remote named `origin` is read" and "An `origin` off the API's host, or with
+// no owner/name, is a usage error").
 //
 // Interior whitespace is caller input too: `a b/c` would reach the wire and
 // come back a 404, an API answer to an input no retry fixes — so the entrance

@@ -595,15 +595,17 @@ func discardedOrGone(alreadyGone bool) string {
 
 // readFooter reads the --footer-file when one is named, before any request
 // goes out, and classifies a failure as loadConfig classifies glyph.toml's
-// (DESIGN §5, "The 2/4 line is drawn on what was observed"), through
-// config.StatReadable — the path is one the caller typed to be read, so a
-// pipe (`<(…)`, a piped /dev/stdin) or a character device is read as a file
-// is. What was observed at the path — nothing there, a path through a file
-// or too long to exist, a directory — is the caller's input (2); a stat or
-// a read the filesystem refused (permission denied, an I/O fault) observed
-// nothing, so it is the no-answer code (4), as the same event is for
-// glyph.toml, a hook and init's write. Every *fs.PathError goes out as it
-// is: it names the operation and the path once.
+// (DESIGN §5, "The `2`/`4` line is drawn on what was observed" and
+// "`config.StatReadable` classifies `--footer-file`: read, caller's input
+// at 2, or refused at 4"), through config.StatReadable — the path is one
+// the caller typed to be read, so a pipe (`<(…)`, a piped /dev/stdin) or a
+// character device is read as a file is. What was observed at the path —
+// nothing there, a path through a file or too long to exist, a directory —
+// is the caller's input (2); a stat or a read the filesystem refused
+// (permission denied, an I/O fault) observed nothing, so it is the
+// no-answer code (4), as the same event is for glyph.toml, a hook and
+// init's write. Every *fs.PathError goes out as it is: it names the
+// operation and the path once.
 func readFooter(path string) (string, error) {
 	if path == "" {
 		return "", nil
