@@ -1096,66 +1096,73 @@ repository, and the dictionary is a property of the binary.
 ## 3. Sigils → semver
 
 Lattice: `none(0) < patch(1) < minor(2) < major(3)`, owned by `internal/bump`
-(`Level`, `reduce`). The sigil IS the classification: `=` none, `~` patch,
-`^` minor, `!` major, `%` major — fixed in the binary beside the alphabet
-(`bump.LevelOf`), not configurable, because a repository that could remap
-`!` to patch would make every pinned verdict unreadable from the file alone.
+(`Level`, `reduce`).
 
-**Combination across a range:** `reduce` folds with max — order-independent
-and idempotent (fuzz-pinned), so squash order can never change the version.
+**A sigil's level is fixed in the binary, not configurable.** The sigil IS the
+classification: `=` none, `~` patch, `^` minor, `!` major, `%` major — fixed in
+the binary beside the alphabet (`bump.LevelOf`), not configurable, because a
+repository that could remap `!` to patch would make every pinned verdict
+unreadable from the file alone.
+
+**A range's level is the max of its commits'; all-none releases nothing.**
+Combination across a range: `reduce` folds with max — order-independent and
+idempotent (fuzz-pinned), so squash order can never change the version.
 All-none ⇒ no release (exit 1).
 
 **Classification is version-blind; only the arithmetic is not.** This is the
 one split the 0.x rule rests on, and it is why the rule lives in
-`bump.Version.next` and nowhere else:
+`bump.Version.next` and nowhere else.
 
-- While the current major is **0**, a major decision steps the **minor**
-  (`v0.5.3` + `!` ⇒ `v0.6.0`; mutation row
-  `semver-0x-major-still-jumps-to-1.0.0.patch`). Plain semver would answer
-  `v1.0.0` — the behaviour through v2 — which let a repository still finding
-  its shape claim a stable major by writing one `!`, and charged it a whole
-  major for every break after that. There is no config opt-out: a flag here
-  would make the same commit range mean two versions depending on a file that
-  nothing in the verdict shows.
-- **`%` promotes**: from any 0.x it lands exactly on `v1.0.0`, and from 1.x up
-  it is a plain major step (mutation row
-  `semver-promote-steps-instead-of-landing.patch`). It is the only door out of
-  0.x, which is the point — reaching 1.0 becomes something an author says,
-  not an accident of the third breaking change. The 1.x arm is not symmetry
-  for its own sake: a constant `v1.0.0` would sit at or below every published
-  1.x release and `draftplan.CheckPublishedFloor` would refuse the release
-  outright (exit 4).
-- In 0.x, `!` and `^` therefore produce the same version. That collapse is
-  accepted: `v0.y.z` has two moving digits and the lattice has three moving
-  rungs, so some pair must collapse, and the pair chosen keeps `~` distinct —
-  a fix and a break are the two a reader most needs to tell apart. The
-  preview's headline says so rather than drawing it: a `!` pull over a
-  pending `^` reads *raises **major** — the next release stays **v0.4.0***,
-  never *escalates **v0.4.0 → v0.4.0*** (t-d0d9, measured 2026-09-26 on
-  glyph-monorepo-test #31; mutation row
-  `preview-headline-escalates-to-the-same-version.patch`). The level still
-  rises in the sentence because classification is version-blind — the
-  break stays visible — and only the arrow, which the arithmetic would have
-  drawn from a version to itself, is withheld.
-- **A version field is at most 2^31−1** (`bump.maxField`; t-f2cb, mutation
-  row `semver-field-past-the-cap-accepted`). `Next` adds one to a field, and
-  from the `int` ceiling it wrapped — measured 2026-09-29: `bump --current
-  v9223372036854775807.0.0` over a `!` printed `v-9223372036854775808.0.0` at
-  exit 0, and a tag of that version did the same from the walk base.
-  `ParseVersion` refuses a larger field, so a `--current` past the cap is
-  usage (exit 2), and a tag past it is no version on its line: it leaves the
-  walk base's, the published floor's and the managed drafts' candidates like
-  any tag that is not version-shaped. The cap sits at parse, not in `Next`: a
-  step from a field at the cap lands one past it, which `int` holds on every
-  target glyph builds for, so `Next` stays total — and a version past the cap
-  that glyph writes is one it never reads back once tagged, so the line's next
-  step answers from below it: backwards after a stepped field (measured
-  2026-10-04: `--current v2147483647.0.0` over a `!` answers
-  `v2147483648.0.0`, and with that tagged a later `~` answers
-  `v2147483647.0.1`) and the same tag again on a major version subdirectory
-  past the cap (`pkg/v2147483648` re-proposes `pkg/v2147483648.0.0` after it
-  is tagged). Rejected: detecting the overflow in `Next`, which gives every
-  step site an error arm for a state no stepping reaches.
+**In 0.x a major decision steps the minor, with no config opt-out.** While the
+current major is **0**, a major decision steps the **minor** (`v0.5.3` + `!` ⇒
+`v0.6.0`; mutation row `semver-0x-major-still-jumps-to-1.0.0.patch`). Plain
+semver would answer `v1.0.0` — the behaviour through v2 — which let a
+repository still finding its shape claim a stable major by writing one `!`, and
+charged it a whole major for every break after that. There is no config
+opt-out: a flag here would make the same commit range mean two versions
+depending on a file that nothing in the verdict shows.
+
+**`%` promotes: 0.x lands exactly on `v1.0.0`, 1.x up takes a plain major
+step.** (mutation row `semver-promote-steps-instead-of-landing.patch`) It is
+the only door out of 0.x, which is the point — reaching 1.0 becomes something
+an author says, not an accident of the third breaking change. The 1.x arm is
+not symmetry for its own sake: a constant `v1.0.0` would sit at or below every
+published 1.x release and `draftplan.CheckPublishedFloor` would refuse the
+release outright (exit 4).
+
+**In 0.x, `!` and `^` produce the same version.** That collapse is accepted:
+`v0.y.z` has two moving digits and the lattice has three moving rungs, so some
+pair must collapse, and the pair chosen keeps `~` distinct — a fix and a break
+are the two a reader most needs to tell apart.
+
+**The preview's headline states the 0.x collapse rather than drawing it.** A
+`!` pull over a pending `^` reads *raises **major** — the next release
+stays **v0.4.0***, never *escalates **v0.4.0 → v0.4.0*** (t-d0d9, measured
+2026-09-26 on glyph-monorepo-test #31; mutation row
+`preview-headline-escalates-to-the-same-version.patch`). The level still rises
+in the sentence because classification is version-blind — the break stays
+visible — and only the arrow, which the arithmetic would have drawn from a
+version to itself, is withheld.
+
+**A version field is at most 2^31−1.** (`bump.maxField`; t-f2cb, mutation row
+`semver-field-past-the-cap-accepted`) `Next` adds one to a field, and from the
+`int` ceiling it wrapped — measured 2026-09-29: `bump --current
+v9223372036854775807.0.0` over a `!` printed `v-9223372036854775808.0.0` at
+exit 0, and a tag of that version did the same from the walk base.
+`ParseVersion` refuses a larger field, so a `--current` past the cap is usage
+(exit 2), and a tag past it is no version on its line: it leaves the walk
+base's, the published floor's and the managed drafts' candidates like any tag
+that is not version-shaped. The cap sits at parse, not in `Next`: a step from
+a field at the cap lands one past it, which `int` holds on every target glyph
+builds for, so `Next` stays total — and a version past the cap that glyph
+writes is one it never reads back once tagged, so the line's next step answers
+from below it: backwards after a stepped field (measured 2026-10-04:
+`--current v2147483647.0.0` over a `!` answers `v2147483648.0.0`, and with
+that tagged a later `~` answers `v2147483647.0.1`) and the same tag again on a
+major version subdirectory past the cap (`pkg/v2147483648` re-proposes
+`pkg/v2147483648.0.0` after it is tagged). Rejected: detecting the overflow in
+`Next`, which gives every step site an error arm for a state no stepping
+reaches.
 
 **Promote is not a fifth rung.** `bump.Decision` carries `{Level, promote}`,
 and a `%` commit classifies as **major** like any other breaking change; the
@@ -1169,46 +1176,51 @@ release body), `internal/preview`'s `rank`/`icon` (the pull request is told it
 (any word but `major` reads as false, fleet-wide). None of those is a failure
 anyone would see.
 
-**A non-excluded commit no pattern claims refuses the WHOLE range** (ratified
-Q2; mutation row `bump-unmatched-commit-folds-as-silent-none.patch`): folded
-as none instead, a commit stops existing for versioning the moment someone's
-regex misses it — the silent hole v2 exists to close. A commit an
-`unlandable` pattern claims is refused the same way (§2), with that
-pattern's reason as the refusal's detail. The refusal is the lint
-class (exit 3), walks the whole range before it goes out (one red run carries
-every finding — the v1 three-red-runs incident, kept fixed), and is exempted
-exactly twice: `exclude_authors` (checked BEFORE matching — mutation row
-`bump-author-exclusion-waits-for-a-match.patch`) and the release walk's
-API-lag fallback (§4 — a squash subject during lag is not a message anyone
-wrote, so it is dropped and recorded in the walk facts, never a refusal).
+**A non-excluded commit no pattern claims, or an `unlandable` pattern claims,
+refuses the WHOLE range.** (ratified Q2; mutation row
+`bump-unmatched-commit-folds-as-silent-none.patch`) Folded as none instead, a
+commit stops existing for versioning the moment someone's regex misses it —
+the silent hole v2 exists to close. A commit an `unlandable` pattern claims is
+refused the same way (§2), with that pattern's reason as the refusal's detail.
+The refusal is the lint class (exit 3), walks the whole range before it goes
+out (one red run carries every finding — the v1 three-red-runs incident, kept
+fixed), and is exempted exactly twice: `exclude_authors` (checked BEFORE
+matching — mutation row `bump-author-exclusion-waits-for-a-match.patch`) and
+the release walk's API-lag fallback (§4 — a squash subject during lag is not a
+message anyone wrote, so it is dropped and recorded in the walk facts, never a
+refusal).
 
-**Notes follow `[[note.sections]]` alone** — `glyph notes --help` states the
+**Notes follow `[[note.sections]]` alone.** `glyph notes --help` states the
 rule (config order is render order, one axis per section, a commit lands in
 every section whose filter matches it; mutation row
-`notes-first-section-wins.patch` — dedupe on first placement and section
-order silently decides which section owns a commit). An unmatched commit —
-one an `unlandable` pattern claims included — has no level, so it can only
-surface through an author section, rendered through
-the same `note.line` template with `$subject` bound to its raw first line —
-the ratified bot fallback. `skip` is total: no section at all, which is what
-separates it from `exclude_authors`.
+`notes-first-section-wins.patch` — dedupe on first placement and section order
+silently decides which section owns a commit).
 
-**The presets' `subject` group is the whole first line** (ratified 2026-09-07,
-fleet-wide the same day): `:sparkles:(cli)^ add the thing` renders as exactly
-that in the release body — GitHub draws the gemoji — rather than as the bare
-`add the thing` the group used to stop at. The two shipped presets and every
-fleet `glyph.toml` moved together, so every fleet file carries the same
-`subject` group `glyph init` writes today. The group's NAME is what makes the
-change one line:
-`note.line` cites `$subject`, the `Revert "…"` pattern and the unmatched-commit
-fallback bind `subject` alone, and nothing else reads the group — bump reads
-`semver_sigil`, lint reads the match, and the verdict's `subject` field is git's
-first line, not the group. Rejected alternative: a second `$raw` group cited
-from the template, which would have emptied every revert and bot line (a
-placeholder neither built-in nor a group of the winning pattern renders empty).
-Measured before it went out: glyph-test #80 and the sill canary #211 both
-rewrote their draft to the whole-subject form, and `POST /markdown` renders the
-shortcode as the emoji. (Mutation row `presets-subject-stops-at-the-sigil.patch`.)
+**An unmatched commit renders through the bot fallback in an author section.**
+An unmatched commit — one an `unlandable` pattern claims included — has no
+level, so it can only surface through an author section, rendered through the
+same `note.line` template with `$subject` bound to its raw first line — the
+ratified bot fallback.
+
+**`skip` is total: no section at all, which is what separates it from
+`exclude_authors`.**
+
+**The presets' `subject` group is the whole first line.** (ratified
+2026-09-07, fleet-wide the same day; mutation row
+`presets-subject-stops-at-the-sigil.patch`) `:sparkles:(cli)^ add the thing`
+renders as exactly that in the release body — GitHub draws the gemoji — rather
+than as the bare `add the thing` the group used to stop at. The two shipped
+presets and every fleet `glyph.toml` moved together, so every fleet file
+carries the same `subject` group `glyph init` writes today. The group's NAME is
+what makes the change one line: `note.line` cites `$subject`, the `Revert "…"`
+pattern and the unmatched-commit fallback bind `subject` alone, and nothing
+else reads the group — bump reads `semver_sigil`, lint reads the match, and the
+verdict's `subject` field is git's first line, not the group. Rejected
+alternative: a second `$raw` group cited from the template, which would have
+emptied every revert and bot line (a placeholder neither built-in nor a group
+of the winning pattern renders empty). Measured before it went out:
+glyph-test #80 and the sill canary #211 both rewrote their draft to the
+whole-subject form, and `POST /markdown` renders the shortcode as the emoji.
 
 **`note.line` and the optional span.** The template substitutes `$name`
 placeholders — the vocabulary `glyph notes --help` lists: the winning
@@ -1216,27 +1228,65 @@ pattern's named groups, the built-ins (which outrank a group of the same
 name) and any name `[[note.trailers]]` declares — and literal
 text passes through as the author's own Markdown while every substituted value
 renders as prose, the scope included (§2), with the mention fence run
-over the assembled line. **The template opens with a list-item marker** (`- `,
-`* ` or `+ `; the loader refuses any other opening at exit 2, t-ngw8): the
-fence is sized against the assembled line (§4 of the glossary, *inline
-context*), which holds only while each rendered line is its own inline
-context — a list item is, and lines no marker separates are one paragraph (or,
-with a `|` in them, a table), where a backtick run on one line pairs with the
+over the assembled line. Rejected: rendering the raw first line (machine
+notation in prose, and Breaking Changes already says what `!` says).
+
+**A `$[ … ]` span renders only when EVERY placeholder inside it resolves
+non-empty.** (mutation row `notes-optional-span-always-renders.patch`) When
+one does not, the span takes its own punctuation with it. Without the span,
+punctuation written around a placeholder rendered around nothing: `$pr` is
+empty for every commit the `--range` walk sees (that walk resolves no pulls at
+all) and for every direct push under `--since-tag`, so both shipped presets
+emitted `- add the demo feature () @akira-toriyama` — measured live.
+
+**A malformed `$[ … ]` span is refused at load, not by the release.** A
+malformed span is a CONFIG error, refused at load with the file's path (exit 2
+— §5: the config is the yardstick on a verdict command, never the judged
+subject) rather than by the release that would have rendered it: unterminated,
+nested, or holding no placeholder — the last because a span with nothing to
+resolve renders unconditionally, which says optional and means always.
+
+**The optional-span marker is `$[`, over `${ … }` and `[? … ]`.** The marker
+was chosen over `${ … }` and `[? … ]` after measuring that all three parse as
+literal text under the existing placeholder grammar (so every template already
+in the fleet loads unchanged): only `$[` carries both of the file's own signals
+— `$` marks what glyph interprets, and the bracket already means optional in
+the same file's `[commit]` template block (`[(scope: a-z 0-9 -)]`, `[<body>]`).
+
+**A bare `[` stays literal, brackets inside a span nest, and an unpaired one is
+refused.** A bare `[` stays literal, which is what leaves the
+`- \[$scope\] $subject` idiom and Markdown links untouched, and brackets
+*inside* a span nest — the closing `]` is the first at depth zero, so
+`$[ \[$scope\]]` renders `[cli]` or leaves whole (the backslashes are the
+template's: a bare `[` that is still open where a placeholder begins does not
+load, below), and an unpaired `[` is refused as unterminated instead of
+closing the span one character early (measured: closing at the first `]` of
+any kind left a stray `]` on every rendered line).
+
+**The `note.line` template opens with a list-item marker.** (`- `, `* ` or
+`+ `; the loader refuses any other opening at exit 2, t-ngw8) The fence is
+sized against the assembled line (§4 of the glossary, *inline context*), which
+holds only while each rendered line is its own inline context — a list item
+is, and lines no marker separates are one paragraph (or, with a `|` in them, a
+table), where a backtick run on one line pairs with the
 fence on the next. Measured against GitHub's `/markdown` (gfm) 2026-11-04 with
 `line = '$subject$[ ($pr)]'`: the three subjects `:bug:~ x ````, `:bug:~ a ``
 b @octocat` and `:bug:~ y ```` rendered as `<code>:bug:~ a `` b</code><a
 class="user-mention">@octocat</a>`, the handle live, and as
 `<code>@octocat</code>` with `- ` before each; the file loaded at 2f9428a.
 Nothing in the renderer changes: a line-at-a-time fence is correct for a list,
-so the loader holds the template to a list (`TestLoadRefusesANoteLineWithoutAListMarker`,
-mutation row `config-note-line-opens-outside-a-list`). An ordered-list marker
-is not offered — `1. ` on every line renumbers in GitHub, not in the file.
-**No `<` stands where a rendered line can start a block** (t-3bwg,
-2026-11-09; the loader refuses one at exit 2 and names its line and column):
-at the head of a template line or behind the list-item and quote markers it
-opens with, under every rendering a commit can give the line, since the loader
-sees no commit — a placeholder read as any value, an empty one included, an
-optional span as rendered or dropped, an at-sign as absent. There GitHub opens
+so the loader holds the template to a list
+(`TestLoadRefusesANoteLineWithoutAListMarker`, mutation row
+`config-note-line-opens-outside-a-list`). An ordered-list marker is not
+offered — `1. ` on every line renumbers in GitHub, not in the file.
+
+**No `<` stands where a rendered line can start a block.** (t-3bwg,
+2026-11-09; the loader refuses one at exit 2 and names its line and column)
+The loader refuses a `<` at the head of a template line or behind the
+list-item and quote markers it opens with, under every rendering a commit can
+give the line, since the loader sees no commit — a placeholder read as any
+value, an empty one included, an optional span as rendered or dropped, an
+at-sign as absent. There GitHub opens
 an HTML block of any kind — a tag, `<!--`, `<?`, `<!X`, a lone tag on a line
 of its own — and no backslash escape works inside one, so a value the block
 takes in renders raw. Measured
@@ -1267,112 +1317,146 @@ and a lone CR line ending,
 `config-note-line-html-block-behind-a-paren-ordinal`,
 `config-note-line-html-block-behind-a-multi-digit-ordinal`,
 `config-note-line-html-block-behind-a-carriage-return`).
-**No construct of the template's stands open where a placeholder begins**
+
+**No construct of the template's stands open where a placeholder begins.**
 (t-gwsr, 2026-11-15; the loader refuses one at exit 2 and names the construct,
-the placeholder, and the construct's line and column). The prose escape puts
-its backslash on the byte that opens a construct, and only where that byte is
-a value's, so an opener the template wrote stays live and the value lands
-inside it. Five constructs, each measured through `glyph notes --range` and
-`POST /markdown` (gfm) on a template that loaded at c06e426:
+the placeholder, and the construct's line and column;
+`config.checkLineLeavesNothingOpen` has the table of renders;
+`TestLoadRefusesAConstructOpenAtAPlaceholder`,
+`TestNotesRefusesATemplateThatLeavesAConstructOpen`; mutation rows: one for
+each of the six refusals, in its construct's block below, and the ledger's
+other `config-note-line-` rows from `config-note-line-tag-named-by-a-value` on,
+one for each shape refused and each shape that must keep loading) The prose
+escape puts its backslash on the byte that opens a construct, and only where
+that byte is a value's, so an opener the template wrote stays live and the
+value lands inside it. Five constructs follow, each measured through
+`glyph notes --range` and `POST /markdown` (gfm) on a template that loaded at
+c06e426.
 
-- **An HTML tag.** `- x <$subject` with the subject `i>live</i> y` rendered a
-  live `<i>` that stayed open into the next item, `- x <i $subject>` with
-  `title=a` rendered `<i title="a">`, and `- x <a title=">" $subject>k</a>`
-  with `href=//evil.example` rendered that href. A tag is open from a `<` that
-  a letter or `/` follows, or that the placeholder itself follows, to the next
-  `>` outside a quoted attribute value. Nothing closes one that holds a second
-  `<`, and nothing closes `<!` or `<?`: `- x <!-- a > $subject` with
-  `` ` --> @octocat ` `` rendered a live @octocat, the comment ending at the
-  value's `-->` with its first backtick inside, and `- x <a '<i x='> $subject`
-  with `` ` '> @octocat ` `` the same, GitHub reading the second `<` as the tag.
-- **A link's brackets.** `- [$subject](https://example.com)` with
-  `click](https://evil.example) y` rendered a link to evil.example: the value's
-  `]` closes the link text, and rule 2's backslash in `https\://` is consumed
-  inside a destination. `- [x]$subject` rendered the same link from
-  `(https://evil.example) y`, and from `: /url` a link reference definition, so
-  `[x]` linked to /url. Link text is open while a `[` has no `]` of its own, and
-  the `]` that closes one refuses a placeholder right behind it; an image, a
-  footnote and a reference link are the same brackets. A backtick, a `<` or a
-  `[` no backslash escapes inside open link text leaves the text open: no
-  later `]` closes it. `` - [a `]` b](/$subject) `` loaded and, with
-  `` x) @octocat ` ``, rendered a live @octocat, `` - [a `]` b]($subject) ``
-  with `https://evil.example` a link there, and `- [a ![b](c]) d](/$subject)`
-  and `- ![a [b](c]) d](/$subject)` a live @mention through the nested
-  destination (measured 2026-11-23): GitHub reads a `]` inside link text as
-  text in three places only — a code span, raw HTML or an autolink, and the
-  destination or title of a link or image nested in the text — and they start
-  with a backtick, a `<` and a nested `[`, so the rule is complete without
-  reading any of them. A template that means one of them as text there
-  escapes it (`` \` ``, `\<`, `\[`), or moves it out of the link text.
-- **A link destination.** `- [x]($subject)` with `https://evil.example`
-  rendered a link there, `- ![x]($subject)` an image proxied from the value's
-  host, and `- [x]: $subject` a link reference definition.
-  `- [x](https://example.com/$subject)` with `` x`) @octocat ` `` and
-  `- [x](https://example.com "$subject")` with `` ` ") @octocat ` `` each
-  rendered a live @octocat: the destination, or its title, takes the value's
-  first backtick in, and the fence's code span no longer pairs. A destination
-  is open from a `(` right behind a `]` that closes a `[` to the next `)` no
-  backslash escapes, whatever the placeholder (`$hash` and `$pr` too) and
-  whatever host the template wrote. A `(`, a `<` or a quote before that `)` is
-  where GitHub's grammar forks — balanced parentheses, a bracketed address, a
-  title, each legal only in its place — so nothing closes the destination from
-  there: `- [x](a"b "c) $subject` and `- [x](a(b) $subject` each rendered a
-  live @octocat, the value's backtick inside a title GitHub was still reading
-  or still willing to read.
-  A `:` right behind such a `]` opens a definition, which nothing closes.
-- **A bare URL.** `- https://$subject` with `evil.example/x` rendered a link to
-  evil.example, as `http://`, `HTTPS://` and `www.` did;
-  `- see https://example.com$subject` with `.evil.example/x` a link to
-  example.com.evil.example; and `- see https://example.com/$subject` with
-  `` ` @octocat ` `` a live @octocat, the URL taking the backtick in. A bare URL
-  is open from `://` or `www.` to the next blank. No scheme is asked for and
-  none excluded (GitHub linked neither `ftp://evil.example/x` nor `WWW.`, and
-  both are refused), and only a blank ends one: `- x (https://a.example)$subject`
-  with `` /x` @octocat ` `` rendered a link to `https://a.example)/x%60` and a
-  live @octocat.
-- **A character reference.** `- &#64;$subject` with `octocat now` rendered a
-  live @octocat, as `&commat;`, `&#x40;` and `&#0064;` did, as `- &#64;oct$subject`
-  did with `ocat now`, and as `- &$pr#64;$subject` did for a commit with no
-  pull: the mention fence reads the line's bytes, and GitHub resolves the
-  reference into an at-sign after it has read them. The identity gate below
-  falls with it: `- $subject &#64;$author` rendered a live @octocat for a git
-  author named `octocat` under `--range`, where `@$author` renders the name.
-  A reference is any that has the shape rule 4 tests (decimal, hex or named,
-  closed by `;`), whatever it decodes to, and it reaches the placeholder
-  across every byte but a blank.
+**A template's HTML tag stays open until a `>` outside a quoted value.**
+(mutation row `config-note-line-leaves-a-tag-open`) `- x <$subject` with the
+subject `i>live</i> y` rendered a live `<i>` that stayed open into the next
+item, `- x <i $subject>` with `title=a` rendered `<i title="a">`, and
+`- x <a title=">" $subject>k</a>` with `href=//evil.example` rendered that
+href. A tag is open from a `<` that a letter or `/` follows, or that the
+placeholder itself follows, to the next `>` outside a quoted attribute value.
+Nothing closes one that holds a second `<`, and nothing closes `<!` or `<?`:
+`- x <!-- a > $subject` with `` ` --> @octocat ` `` rendered a live @octocat,
+the comment ending at the value's `-->` with its first backtick inside, and
+`- x <a '<i x='> $subject` with `` ` '> @octocat ` `` the same, GitHub reading
+the second `<` as the tag.
 
-The walk never ends a construct before GitHub does. Each test is blunter than
-the grammar it stands for, on the refusing side, as the block-start rule is:
-whether the bytes of a tag are a valid one is not asked, a template's own code
-span or line ending closes nothing (inside link text a backtick, a `<` or a
-`[` keeps the text open, the brackets above), and no table says which references decode
-to an at-sign (that would owe the boundary to GitHub's table, the reasoning
-`markdown.entityAt` gives for its shape). Where two readings of the template's
-bytes end a construct at different bytes — a comment against a tag, a title
-against an address — the walk does not pick one: it stops ending the construct,
-so `- x <!-- c --> $subject` and `- [x](https://example.com "t") $subject`,
-which GitHub renders with the value as text, do not load, and such a construct
-goes behind the last placeholder. A link whose text holds a backtick, a `<` or a
+**Open link text, or a placeholder right behind its `]`, is refused.**
+(mutation rows `config-note-line-leaves-link-text-open`,
+`config-note-line-value-behind-a-closing-bracket`)
+`- [$subject](https://example.com)` with `click](https://evil.example) y`
+rendered a link to evil.example: the value's `]` closes the link text, and
+rule 2's backslash in `https\://` is consumed inside a destination.
+`- [x]$subject` rendered the same link from `(https://evil.example) y`, and
+from `: /url` a link reference definition, so `[x]` linked to /url. Link text
+is open while a `[` has no `]` of its own, and the `]` that closes one refuses
+a placeholder right behind it; an image, a footnote and a reference link are
+the same brackets. A backtick, a `<` or a `[` no backslash escapes inside open
+link text leaves the text open: no later `]` closes it.
+`` - [a `]` b](/$subject) `` loaded and, with `` x) @octocat ` ``, rendered a
+live @octocat, `` - [a `]` b]($subject) `` with `https://evil.example` a link
+there, and `- [a ![b](c]) d](/$subject)` and `- ![a [b](c]) d](/$subject)` a
+live @mention through the nested destination (measured 2026-11-23): GitHub
+reads a `]` inside link text as text in three places only — a code span, raw
+HTML or an autolink, and the destination or title of a link or image nested in
+the text — and they start with a backtick, a `<` and a nested `[`, so the rule
+is complete without reading any of them. A template that means one of them as
+text there escapes it (`` \` ``, `\<`, `\[`), or moves it out of the link text.
+
+**A link destination, or a definition, is open from behind a `]` that closes a
+`[`.** (mutation row `config-note-line-leaves-a-destination-open`)
+`- [x]($subject)` with `https://evil.example` rendered a link there,
+`- ![x]($subject)` an image proxied from the value's host, and
+`- [x]: $subject` a link reference definition.
+`- [x](https://example.com/$subject)` with `` x`) @octocat ` `` and
+`- [x](https://example.com "$subject")` with `` ` ") @octocat ` `` each
+rendered a live @octocat: the destination, or its title, takes the value's
+first backtick in, and the fence's code span no longer pairs. A destination is
+open from a `(` right behind a `]` that closes a `[` to the next `)` no
+backslash escapes, whatever the placeholder (`$hash` and `$pr` too) and
+whatever host the template wrote. A `(`, a `<` or a quote before that `)` is
+where GitHub's grammar forks — balanced parentheses, a bracketed address, a
+title, each legal only in its place — so nothing closes the destination from
+there: `- [x](a"b "c) $subject` and `- [x](a(b) $subject` each rendered a live
+@octocat, the value's backtick inside a title GitHub was still reading or still
+willing to read. A `:` right behind such a `]` opens a definition, which
+nothing closes.
+
+**A bare URL is open from `://` or `www.` to the next blank.** (mutation row
+`config-note-line-leaves-a-bare-url-open`) `- https://$subject` with
+`evil.example/x` rendered a link to evil.example, as `http://`, `HTTPS://` and
+`www.` did; `- see https://example.com$subject` with `.evil.example/x` a link
+to example.com.evil.example; and `- see https://example.com/$subject` with
+`` ` @octocat ` `` a live @octocat, the URL taking the backtick in. No scheme
+is asked for and none excluded (GitHub linked neither `ftp://evil.example/x`
+nor `WWW.`, and both are refused), and only a blank ends one:
+`- x (https://a.example)$subject` with `` /x` @octocat ` `` rendered a link to
+`https://a.example)/x%60` and a live @octocat.
+
+**A character reference is any of rule 4's shape, reaching across every byte
+but a blank.** (mutation row `config-note-line-reference-before-a-value`)
+`- &#64;$subject` with `octocat now` rendered a live @octocat, as `&commat;`,
+`&#x40;` and `&#0064;` did, as `- &#64;oct$subject` did with `ocat now`, and as
+`- &$pr#64;$subject` did for a commit with no pull: the mention fence reads the
+line's bytes, and GitHub resolves the reference into an at-sign after it has
+read them. The identity gate below falls with it: `- $subject &#64;$author`
+rendered a live @octocat for a git author named `octocat` under `--range`,
+where `@$author` renders the name. A reference is any that has the shape
+rule 4 tests (decimal, hex or named, closed by `;`), whatever it decodes to,
+and it reaches the placeholder across every byte but a blank.
+
+**The loader's walk never ends a template construct before GitHub does.** Each
+test is blunter than the grammar it stands for, on the refusing side, as the
+block-start rule is: whether the bytes of a tag are a valid one is not asked, a
+template's own code span or line ending closes nothing (inside link text a
+backtick, a `<` or a `[` keeps the text open, the brackets above), and no table
+says which references decode to an at-sign (that would owe the boundary to
+GitHub's table, the reasoning `markdown.entityAt` gives for its shape). Where
+two readings of the template's bytes end a construct at different bytes — a
+comment against a tag, a title against an address — the walk does not pick
+one: it stops ending the construct, so `- x <!-- c --> $subject` and
+`- [x](https://example.com "t") $subject`, which GitHub renders with the value
+as text, do not load, and such a construct goes behind the last placeholder. A
+link whose text holds a backtick, a `<` or a
 `[` is the same cost: code-styled text, `- [`x`](https://example.com) $subject`,
 and a badge, `- [![b](https://img.example/b.png)](https://example.com) $subject`,
-do not load, and go behind the last placeholder too. A backslash makes the opener behind it text,
-as at GitHub, and inside an open tag it does not, as in HTML. The loader sees
-no commit, so it reads an optional span as rendered and as dropped and an
-earlier placeholder as a value and as empty, and nothing may be open under any
-of those readings. What loads, measured with the same values: a construct the
-template closed (`- x <b>$subject</b>` and `- x <b>y</b> $subject` render the
-value as text, `- [x] $subject` and `- &#64; $subject` no link and no mention,
-`- [x](https://example.com) $subject` and `- see https://example.com/ $subject`
-the template's link and the value as text behind it), a `<` no tag starts at
-(`- x < $subject`, `- x <1$subject`), an escaped opener (`- x \<$subject`,
-`- \[$subject]`, `- https\://$subject`, `- www\.$subject`, `- \&#64;$subject`),
-an opener behind the last placeholder, and the shipped `@$author`: a mention
-the template wrote is no URL. Rejected: escaping the value harder (no escape of
-the value closes a construct it stands inside — the `https\://` above),
-narrowing the README's guarantee to the shipped presets (it holds for every
-template the loader accepts), a destination that loads where the template fixed
-the host (the value is inside a link either way, and the backtick above needs
-no host), and refusing the head of a reference or of a bare URL (`- &$subject`,
+do not load, and go behind the last placeholder too.
+
+**A backslash escapes an opener, except inside an open tag.** A backslash makes
+the opener behind it text, as at GitHub, and inside an open tag it does not, as
+in HTML.
+
+**Nothing may be open under any reading of spans and earlier placeholders.**
+The loader sees no commit, so it reads an optional span as rendered and as
+dropped and an earlier placeholder as a value and as empty, and nothing may be
+open under any of those readings.
+
+**A closed construct, an escaped or trailing opener and `@$author` load.**
+(`TestLoadAcceptsAConstructClosedBeforeAPlaceholder`) What loads, measured with
+the same values: a construct the template closed (`- x <b>$subject</b>` and
+`- x <b>y</b> $subject` render the value as text, `- [x] $subject` and
+`- &#64; $subject` no link and no mention, `- [x](https://example.com) $subject`
+and `- see https://example.com/ $subject` the template's link and the value as
+text behind it), a `<` no tag starts at (`- x < $subject`, `- x <1$subject`),
+an escaped opener (`- x \<$subject`, `- \[$subject]`, `- https\://$subject`,
+`- www\.$subject`, `- \&#64;$subject`), an opener behind the last placeholder,
+and the shipped `@$author`: a mention the template wrote is no URL.
+
+**Escaping the value harder, narrowing the guarantee and exempting a fixed host
+are rejected.** Rejected: escaping the value harder (no escape of the value
+closes a construct it stands inside — the `https\://` above), narrowing the
+README's guarantee to the shipped presets (it holds for every template the
+loader accepts), and a destination that loads where the template fixed the
+host (the value is inside a link either way, and the backtick above needs no
+host).
+
+**A reference or bare URL a value completes is escaped, not refused.**
+Rejected: refusing the head of a reference or of a bare URL (`- &$subject`,
 `- &#$subject`, `- &#x$subject`, `- &comm$subject`, `- &#64$subject`,
 `- http$subject`, `- https:$subject`, `- https:/$subject`, `- ww$subject`,
 `- www$subject`): rules 4 and 2 already escape one a value completes, and each
@@ -1380,41 +1464,40 @@ rendered its own text, no mention and no link. That holds for the one value
 that is not prose, the login `@$author` writes live: `- &#$author;$subject`
 wrote `&#64;octocat` for the account named `64` and rendered a live @octocat,
 so rules 2 and 4 fire where any byte of the construct is a value's, a login's
-included (`TestAReferenceALoginCompletesIsEscaped`). Rejected too: refusing an
-address the template begins (`- contact local@$subject`, `- mailto:$subject`,
-each a `mailto:` link to the value's host). A value writes a whole address
-under every template and GitHub links it — the one construct rule 2 leaves
-alive, since an address takes no backtick in and no additive escape disarms it
-(`markdown.escapeProseLine`) — so `- contact $subject` with
-`local@evil.example` and `- contact local$subject` with `@evil.example`
-rendered the same link, the second from text before a placeholder, which no
-loader can refuse. Reach, measured the same day: three `note.line` values are
-all that a preset or a `glyph.toml` ever carried — the presets at all 43 tags,
-the `glyph.toml` of 47 fleet clones, and every revision of one on every ref of
-glyph-test and glyph-monorepo-test — and each loads
-(`config.checkLineLeavesNothingOpen` has the table of renders;
-`TestLoadRefusesAConstructOpenAtAPlaceholder`,
-`TestLoadAcceptsAConstructClosedBeforeAPlaceholder`,
-`TestNotesRefusesATemplateThatLeavesAConstructOpen`; mutation rows
-`config-note-line-leaves-a-tag-open`, `config-note-line-leaves-link-text-open`,
-`config-note-line-value-behind-a-closing-bracket`,
-`config-note-line-leaves-a-destination-open`,
-`config-note-line-leaves-a-bare-url-open` and
-`config-note-line-reference-before-a-value` for the six refusals, and the
-ledger's other `config-note-line-` rows from
-`config-note-line-tag-named-by-a-value` on, one for each shape refused and each
-shape that must keep loading).
-The fence has exactly one ratified exemption
-(2026-08-17): the built-in `$author`, so the preset's `@$author` renders as a
-live mention — crediting the contributor is intended behaviour, and every
-peer tool (git-cliff, GitHub's own generated notes, release-drafter,
-changesets) pages the author the same way. The exemption is gated by
-**identity**, and by shape second (t-39fy, 2026-09-14, replacing the
-shape-only gate; t-ayhq, 2026-11-04, narrowing identity to one source): what
+included (`TestAReferenceALoginCompletesIsEscaped`).
+
+**An address the template begins is not refused, since a value writes one
+anyway.** Rejected too: refusing an address the template begins
+(`- contact local@$subject`, `- mailto:$subject`, each a `mailto:` link to the
+value's host). A value writes a whole address under every template and GitHub
+links it — the one construct rule 2 leaves alive, since an address takes no
+backtick in and no additive escape disarms it (`markdown.escapeProseLine`) — so
+`- contact $subject` with `local@evil.example` and `- contact local$subject`
+with `@evil.example` rendered the same link, the second from text before a
+placeholder, which no loader can refuse.
+
+**All three `note.line` values a preset or a `glyph.toml` ever carried load.**
+Reach, measured the same day: three `note.line` values are all that a preset
+or a `glyph.toml` ever carried — the presets at all 43 tags, the `glyph.toml`
+of 47 fleet clones, and every revision of one on every ref of glyph-test and
+glyph-monorepo-test — and each loads.
+
+**The mention fence exempts the built-in `$author` alone.** (2026-08-17) The
+fence has exactly one ratified exemption: the built-in `$author`, so the
+preset's `@$author` renders as a live mention — crediting the contributor is
+intended behaviour, and every peer tool (git-cliff, GitHub's own generated
+notes, release-drafter, changesets) pages the author the same way.
+
+**The `$author` exemption is gated by identity, and by shape second.** (t-39fy,
+2026-09-14, replacing the shape-only gate; t-ayhq, 2026-11-04, narrowing
+identity to one source; mutation row `author-credit-goes-live-by-shape`) What
 goes live is the contributor's **login** — the `author.login` GitHub itself
 attaches to a commit the API described (the squash arm, `--pr`), else
-nothing — and only when that login is one GitHub-handle-shaped token.
-Nothing read out of the commit itself is a login. Not the name: it is
+nothing — and only when that login is one GitHub-handle-shaped token. The gate
+lives in `markdown.Line.Mention`, and `walk.NoteCommits` carries the API's
+`author.login` through as the only login.
+
+**Nothing read out of the commit itself is a login.** Not the name: it is
 never promoted to stand in for a missing login, because a name is not a
 login and **no shape tells them apart** — measured 2026-09-13 on golang/tools,
 `%an` is `Saleh` for github.com/larrasket, and the shape gate rendered
@@ -1429,27 +1512,47 @@ login beside it — measured 2026-11-04 on glyph-test-2 with
 `9999999999+akira-toriyama@…` to nobody while glyph paged `@akira-toriyama`,
 and `1+octocat@…` would page @octocat for a commit GitHub shows as mojombo.
 The address is self-asserted text, exactly as a co-author address is (below),
-so the one rule covers both and the identity has one source. Where the API
-described nothing — every commit under `--range`, every direct push on the
-fallback arm, the fleet's own included — the credit is the name with no
-at-sign, as any credit with no login is. Rejected: keeping the address as a
+so the one rule covers both and the identity has one source (mutation row
+`noreply-address-trusted-as-identity`). Rejected: keeping the address as a
 second source when its id resolves to its login (`GET /user/{id}`: one more
 request per commit, and a second identity to keep correct, for a mention on
-direct pushes). A credit with no login renders the name as plain
-prose with the template's at-sign dropped (`Robert Pająk`, not
+direct pushes).
+
+**A credit with no login is the name as plain prose, no at-sign.** (mutation
+row `unpaged-credit-keeps-its-at-sign`) Where the API described nothing —
+every commit under `--range`, every direct push on the fallback arm, the
+fleet's own included — the credit is the name with no at-sign, as any credit
+with no login is. A credit with no login renders the name as plain prose with
+the template's at-sign dropped (`Robert Pająk`, not
 `` `@Robert `` `Pająk`, which fencing the would-be mention produced on
 opentelemetry-go): a credit that pages nobody is not written as a mention.
 `dependabot[bot]` fails the shape gate on its own login and renders the same
-way. Group-derived values (`$subject` above all) keep the fence
-unconditionally: who a subject mentions is not the author credit.
+way. Rejected: asking `GET /commits/{sha}` for every landed commit's login
+(one request per commit on the free arm, to turn a name into a mention — a
+direct push credited by name is honest), and fencing the name with its at-sign
+(`` `@Saleh` `` reads as a broken mention and still shows a stranger's
+handle).
 
-**The trailer block, and why the exemption does not extend to it**
-(2026-09-16). Two facts worth a release line live below the subject — who
-co-authored the commit, and why it was made — and both are git trailers, so
-glyph parses the block rather than grepping. `$coauthors` is a built-in
-because `Co-authored-by` is a git-wide token with a structured value glyph
-knows how to read; `[[note.trailers]]` names the words a repository decided
-on itself (`Why`, `Ref`, `Escape`), whose values glyph cannot interpret.
+**Group-derived values keep the mention fence unconditionally.** (mutation row
+`line-returns-its-bytes-unfenced.patch`) Group-derived values (`$subject` above
+all) keep the fence unconditionally: who a subject mentions is not the author
+credit. Rejected: dropping the fence entirely (subjects carry arbitrary text).
+
+**The trailer block is parsed for `$coauthors` and `[[note.trailers]]`, not
+grepped.** (2026-09-16; mutation row
+`notes-coauthor-is-grepped-not-parsed.patch`) Two facts worth a release line
+live below the subject — who co-authored the commit, and why it was made — and
+both are git trailers, so glyph parses the block rather than grepping.
+`$coauthors` is a built-in because `Co-authored-by` is a git-wide token with a
+structured value glyph knows how to read; `[[note.trailers]]` names the words
+a repository decided on itself (`Why`, `Ref`, `Escape`), whose values glyph
+cannot interpret. Rejected alternative: carrying the same two values in a
+`(?s)` `[[patterns]]` group. It truncates a wrapped value, lets trailer order
+decide silently whether the value binds at all, credits a trailer-shaped line
+sitting in a body paragraph, and would have to be hand-copied into every
+repository's config and re-derived per pattern shape — a regex over the raw
+message is not a trailer parser.
+
 **Config names the token, glyph alone names the identity.** So the `$author`
 exemption stays the only one: a co-author address is self-asserted text that
 establishes no login glyph can verify, and a declared trailer is prose, so
@@ -1460,28 +1563,32 @@ the fleet either sits off GitHub's noreply host (`noreply@anthropic.com`) or
 carries a `[bot]` login the handle gate rejects, so no credit could resolve
 to a live mention even if the exemption were extended.
 
-The parser is held to git's own commit reader — `git log
---format='%(trailers:only,unfold)'` — by a differential asserting
-**equality** on every shape it crosses: the trailers glyph reads off a landed
-commit are the ones git reads off it, no more (a trailer git does not report
-names a person on a public page as an author of code the commit never
-claimed) and no fewer (a credit git reports and glyph drops is a person
-uncredited). `TestTrailersEqualGit` crosses heads, blocks and tails, every
-byte after `---` and in four other positions, the 25% boundary from both
-sides under every git-generated prefix spelling, and a seeded random mix:
-15,601 shapes by default and 44,101 with 30,000 random ones, 0 over-reports
-and 0 under-reports under git 2.56.0 (2026-11-08; under git 2.54.0 the same
-counts with 854 and 6,041 shapes held back, below); the table of named shapes
-is re-read off git on every run, so a row cannot pin an answer git does not
-give. The rules are git's own, transcribed from `trailer.c`
+**The trailer parser is held to git's commit reader by an equality
+differential.** The parser is held to git's own commit reader — `git log
+--format='%(trailers:only,unfold)'` — by a differential asserting **equality**
+on every shape it crosses: the trailers glyph reads off a landed commit are
+the ones git reads off it, no more (a trailer git does not report names a
+person on a public page as an author of code the commit never claimed) and no
+fewer (a credit git reports and glyph drops is a person uncredited).
+`TestTrailersEqualGit` crosses heads, blocks and tails, every byte after `---`
+and in four other positions, the 25% boundary from both sides under every
+git-generated prefix spelling, and a seeded random mix: 15,601 shapes by
+default and 44,101 with 30,000 random ones, 0 over-reports and 0
+under-reports under git 2.56.0 (2026-11-08; under git 2.54.0 the same counts
+with 854 and 6,041 shapes held back, below); the table of named shapes is
+re-read off git on every run, so a row cannot pin an answer git does not give.
+The rules are git's own, transcribed from `trailer.c`
 (`find_end_of_log_message` with `no_divider`, `find_trailer_block_start`,
 `find_separator`, `trailer_block_get`), `commit.c`
 (`ignored_log_message_bytes`) and `pretty.c` (`skip_blank_lines`), measured
 against git rather than modelled, with git's defaults and none of its
-`trailer.*` config. **The oracle's git is 2.56.0**, the one version the
-parser names (`oracleGitVersion`), because git moved the commit reader's
-answer once in the range read: d122e37976 ("trailers: stop recognizing URLs
-as trailers", v2.56.0) made a colon opening `://` straight after the token no
+`trailer.*` config.
+
+**The trailer oracle's git is 2.56.0, the one version the parser names.**
+(mutation row `trailer-token-rule-reads-a-url-as-a-trailer.patch`) The parser
+names it (`oracleGitVersion`) because git moved the commit reader's answer
+once in the range read: d122e37976 ("trailers: stop recognizing URLs as
+trailers", v2.56.0) made a colon opening `://` straight after the token no
 separator, so a `token://` line is prose under 2.56.0 and the trailer `https`
 under 2.54.0 and 2.55.0 (their `trailer.c`, `commit.c`, `wt-status.c` and
 `pretty.c` diffed against 2.56.0's: that rule is the only behavioural change;
@@ -1497,14 +1604,16 @@ counts and names in its output (never dropped silently; `TestTrailers`' URL
 rows pin them under older git, standing on the table alone and saying so).
 Across the local fleet clones the two gits' `%(trailers:key=Co-authored-by)`
 answers are identical on all 33,640 commits (measured 2026-11-08), so the
-version decides the gate and the oracle, not a credit the fleet has seen. **The oracle is the commit reader, not `git
-interpret-trailers --parse`.** The two share every rule but
-one: interpret-trailers reads a message being written or a patch mail, where
-a `---` line starts the diff, so it discards everything from the first `---`
-down; `%(trailers)` sets `no_divider` (pretty.c), as every reader inside git
-does, because a landed commit carries no patch. glyph reads landed commits,
-so a `---` line is message text and the block below it is read. t-pspd
-(2026-11-04) was ruled from the wrong oracle — it widened the divider to
+version decides the gate and the oracle, not a credit the fleet has seen.
+
+**The trailer oracle is the commit reader, not `git interpret-trailers --parse`.**
+(mutation row `divider-hides-the-block-below-it.patch`) The two share every
+rule but one: interpret-trailers reads a message being written or a patch
+mail, where a `---` line starts the diff, so it discards everything from the
+first `---` down; `%(trailers)` sets `no_divider` (pretty.c), as every reader
+inside git does, because a landed commit carries no patch. glyph reads landed
+commits, so a `---` line is message text and the block below it is read.
+t-pspd (2026-11-04) was ruled from the wrong oracle — it widened the divider to
 `--- text` — and the widened divider dropped credits that git's reader and
 GitHub's `Commit.authors` both show: glyph e2b2bec (a `--- line` wrapped
 inside a body paragraph), furrow e29a824, ec3342e and 05e9ba7 (the old
@@ -1512,7 +1621,13 @@ inside a body paragraph), furrow e29a824, ec3342e and 05e9ba7 (the old
 dependabot squash whose YAML `---\r` sits above GitHub's `---------`), the
 only five co-author differences across 127,696 real commits in 17
 repositories (measured 2026-11-08; each credited again by
-`TestTrailers` and by the fix's end-to-end run). The message starts where
+`TestTrailers` and by the fix's end-to-end run).
+
+**The trailer parser's message starts and ends where git's reader puts them.**
+(mutation rows `leading-blank-lines-stand-as-the-title.patch`,
+`scissors-spelling-inside-a-line-cuts-the-message.patch`,
+`message-end-ignores-nothing.patch`,
+`conflicts-list-opened-by-a-lowercase-header.patch`) The message starts where
 the reader starts it — leading blank lines skipped — and ends where the
 reader ends it: above the scissors line
 `# ------------------------ >8 ------------------------` (a line of its own,
@@ -1521,17 +1636,23 @@ value is text), and above a trailing run of comment lines, empty lines and
 an old-style `Conflicts:` list — the header byte-exact, `conflicts:` is a
 trailer — with its tab-indented paths (`ignored_log_message_bytes`; a
 Conflicts tail glued under a Signed-off-by block had counted as a trailer
-line and lifted a 2-of-9 block over the 25% line, review of t-hd7d). Those
-are byte rules, so **the parser reads the message as git recorded it,
-closing newline included** (`RawCommit.Recorded`, carried beside the
-`Message` every other reader judges — §2.1): `Conflicts:\n` closing the
-object is the ignored list and `Conflicts:` closing the input an empty
-trailer, and the newline-stripped text cannot say which the commit carries.
-Read off the stripped text, a bare final `Conflicts:` line lifted a 2-of-9
-Signed-off-by block over the 25% line (Trent credited, `%(trailers)` credits
-nobody) and closed the message as a one-line block (Peggy dropped,
-`%(trailers)` credits her; measured 2026-11-08, git 2.54.0 and 2.56.0). The
-API arm cannot carry the newline: GitHub's `commit.message` never has it
+line and lifted a 2-of-9 block over the 25% line, review of t-hd7d).
+
+**The trailer parser reads the message as git recorded it, closing newline
+included.** (`RawCommit.Recorded`, carried beside the `Message` every other
+reader judges — §2.1; mutation rows
+`trailer-block-read-off-the-trimmed-message.patch`,
+`gitsource-log-trims-the-recorded-message.patch`) The reader's start and end
+are byte rules: `Conflicts:\n` closing the object is the ignored list and
+`Conflicts:` closing the input an empty trailer, and the newline-stripped text
+cannot say which the commit carries. Read off the stripped text, a bare final
+`Conflicts:` line lifted a 2-of-9 Signed-off-by block over the 25% line (Trent
+credited, `%(trailers)` credits nobody) and closed the message as a one-line
+block (Peggy dropped, `%(trailers)` credits her; measured 2026-11-08,
+git 2.54.0 and 2.56.0).
+
+**A final bare `Conflicts:` line reads differently on the git and API arms.**
+The API arm cannot carry the newline: GitHub's `commit.message` never has it
 (§2.1) and no field says whether the object does. So a commit git recorded
 with a final bare `Conflicts:` line reads as the ignored list wherever glyph
 reads the commit off git — every commit under `--range`, and every commit the
@@ -1545,136 +1666,86 @@ decides, stated here rather than plumbed as a bit the API does not have. Its
 reach: 0 of 33,928 fleet commits carry a `Conflicts:` line at all (measured
 2026-11-08; 14,082 of them, GitHub's squash and merge commits, are recorded
 without a closing newline and 19,846 with one).
-The token is one run of ASCII letters, digits and hyphens, optional blanks,
-then the colon: `Fix#1:` and `Révisé:` are prose, `Why :` is the token `Why`,
+
+**A trailer token is one run of ASCII letters, digits and hyphens.** The token
+is one run of ASCII letters, digits and hyphens, optional blanks, then the
+colon: `Fix#1:` and `Révisé:` are prose, `Why :` is the token `Why`,
 `Why ://x` too (a blank before the colon disarms the URL rule), and
 `https://x: y` or a bare `https://…` line is prose under the URL rule above —
-one in a block git did not write into voids it, credits included, where git
-2.54 and 2.55 read the trailer `https` and credit the block. The loader holds
-a `[[note.trailers]]` token to the same alphabet, from its one home
-(`config.IsTrailerTokenByte`, which the block scan reads too): a token holding
-any other byte — `Fix#1`, `Révisé`, `Why_not`, `Ref.` — names no trailer git
-reads (it loaded and rendered its placeholder empty on every line at exit 0),
-so it is refused at load, exit 2 (t-dzxw, measured 2026-11-09 under git
-2.54.0 and 2.56.0; mutation row
-`trailer-token-loader-admits-a-name-git-never-reads.patch`). A block is
-the trailers when every line of it is a trailer, a continuation or a comment
-— one prose line voids it — **or** when it holds a line git generated
+one in a block git did not write into voids it, credits included, where
+git 2.54 and 2.55 read the trailer `https` and credit the block.
+
+**A `[[note.trailers]]` token outside the trailer alphabet is refused at load.**
+The loader holds a `[[note.trailers]]` token to the same alphabet, from its one
+home (`config.IsTrailerTokenByte`, which the block scan reads too): a token
+holding any other byte — `Fix#1`, `Révisé`, `Why_not`, `Ref.` — names no
+trailer git reads (it loaded and rendered its placeholder empty on every line
+at exit 0), so it is refused at load, exit 2 (t-dzxw, measured 2026-11-09
+under git 2.54.0 and 2.56.0; mutation row
+`trailer-token-loader-admits-a-name-git-never-reads.patch`).
+
+**A trailer block holds prose only beside a git-generated line, a quarter being
+trailers.** (mutation rows `signed-off-block-voided-by-one-prose-line.patch`,
+`continuation-under-prose-is-not-prose.patch`,
+`git-generated-prefix-without-its-space.patch`) A block is the trailers when
+every line of it is a trailer, a continuation or a comment — one prose line
+voids it — **or** when it holds a line git generated
 (`Signed-off-by: `, `(cherry picked from commit `, byte-exact, the trailing
 space included) and its trailer lines are at least a quarter of it, a
 continuation under prose counting as prose, in which case the prose lines
 are dropped and the trailers around them kept (t-hd7d, 2026-11-04: glyph
 voided such a block, so a `git commit -s` author lost every credit beside one
-prose line). Three shapes answer nothing, each silently: a trailer in its own
-paragraph above the footer, a block with no git-generated line holding one
-prose line, and a block that is the message's only paragraph. The second is
-the sharp one — an unindented wrapped line, or the fleet's own `Generated
-with …` footer placed inside the block, voids the whole block and takes the
-co-author credit with it. GitHub's own co-author rule is unpublished and
-wider than git's: on glyph-test-2 it credited every shape git 2.56.0's
-reader credits and four more — below a scissors line, under a Conflicts tail
-that tips the 25% line, a prose-plus-trailer block with no sign-off, and
-beside a bare URL line (11 shapes probed 2026-11-08). glyph
-follows git, so where the two differ glyph credits fewer, never a person
-GitHub does not. (Mutation rows
-`notes-coauthor-is-grepped-not-parsed.patch`,
-`divider-hides-the-block-below-it.patch`,
-`signed-off-block-voided-by-one-prose-line.patch`,
-`message-end-ignores-nothing.patch`,
-`trailer-token-rule-reads-a-url-as-a-trailer.patch`,
-`conflicts-list-opened-by-a-lowercase-header.patch`,
-`scissors-spelling-inside-a-line-cuts-the-message.patch`,
-`trailer-block-read-off-the-trimmed-message.patch`,
-`gitsource-log-trims-the-recorded-message.patch`,
-`continuation-under-prose-is-not-prose.patch`,
-`git-generated-prefix-without-its-space.patch`,
-`leading-blank-lines-stand-as-the-title.patch`.) Rejected alternative: carrying
-the same two values in a `(?s)` `[[patterns]]` group. It truncates a wrapped
-value, lets trailer order decide silently whether the value binds at all,
-credits a trailer-shaped line sitting in a body paragraph, and would have to
-be hand-copied into every repository's config and re-derived per pattern
-shape — a regex over the raw message is not a trailer parser. Rejected
-alternatives: rendering the raw first line (machine notation in prose, and
-Breaking Changes already says what `!` says); dropping the fence entirely
-(subjects carry arbitrary text); asking `GET /commits/{sha}` for every landed
-commit's login (one request per commit on the free arm, to turn a name into
-a mention — a direct push credited by name is honest); fencing the name with
-its at-sign (`` `@Saleh` `` reads as a broken mention and still shows a
-stranger's handle). (Mutation rows `line-returns-its-bytes-unfenced.patch`,
-`author-credit-goes-live-by-shape`, `noreply-address-trusted-as-identity`,
-`unpaged-credit-keeps-its-at-sign`; the gate lives in
-`markdown.Line.Mention`, and `walk.NoteCommits` carries the API's
-`author.login` through as the only login.) A **`$[ … ]` span renders only when EVERY placeholder
-inside it resolves non-empty** (mutation row
-`notes-optional-span-always-renders.patch`), taking its own punctuation with
-it when one does not. Without it, punctuation written around a placeholder
-rendered around nothing: `$pr` is empty for every commit the `--range` walk
-sees (that walk resolves no pulls at all) and for every direct push under
-`--since-tag`, so both shipped presets emitted
-`- add the demo feature () @akira-toriyama` — measured live. A malformed span
-is a CONFIG error, refused at load with the file's path (exit 2 — §5: the
-config is the yardstick on a verdict command, never the judged subject) rather
-than by the release that would have rendered it: unterminated, nested, or holding
-no placeholder — the last because a span with nothing to resolve renders
-unconditionally, which says optional and means always. The marker was chosen
-over `${ … }` and `[? … ]` after measuring that all three parse as literal
-text under the existing placeholder grammar (so every template already in the
-fleet loads unchanged): only `$[` carries both of the file's own signals — `$`
-marks what glyph interprets, and the bracket already means optional in the
-same file's `[commit]` template block (`[(scope: a-z 0-9 -)]`, `[<body>]`). A bare `[`
-stays literal, which is what leaves the `- \[$scope\] $subject` idiom and
-Markdown links untouched, and brackets *inside* a span nest — the closing `]`
-is the first at depth zero, so `$[ \[$scope\]]` renders `[cli]` or leaves whole
-(the backslashes are the template's: a bare `[` that is still open where a
-placeholder begins does not load, below),
-and an unpaired `[` is refused as unterminated instead of closing the span one
-character early (measured: closing at the first `]` of any kind left a stray
-`]` on every rendered line).
+prose line).
 
-**A placeholder no commit binds does not load** (mutation rows
+**Three trailer shapes answer nothing, each silently.** The three are a
+trailer in its own paragraph above the footer, a block with no git-generated
+line holding one prose line, and a block that is the message's only
+paragraph. The second is the sharp one — an unindented wrapped line, or the
+fleet's own `Generated with …` footer placed inside the block, voids the whole
+block and takes the co-author credit with it.
+
+**Where git and GitHub differ on co-authors, glyph follows git and credits
+fewer.** GitHub's own co-author rule is unpublished and wider than git's: on
+glyph-test-2 it credited every shape git 2.56.0's reader credits and four more
+— below a scissors line, under a Conflicts tail that tips the 25% line, a
+prose-plus-trailer block with no sign-off, and beside a bare URL line (11
+shapes probed 2026-11-08). glyph follows git, so where the two differ glyph
+credits fewer, never a person GitHub does not.
+
+**A placeholder no commit binds does not load.** (mutation rows
 `config-line-placeholder-unbound`, `config-note-line-cites-an-unlandable-group`,
-`config-note-line-cites-a-skip-group`,
-`config-note-line-refuses-the-fallback-subject`,
-`config-note-line-cites-the-fallback-subject-alone`): a name that is not a
-built-in, not a declared trailer and not a group some rendered commit's
-winning pattern captures resolves empty on every line, and inside a span it
-takes the span with it — `$[ ($pull)]` for `$pr` rendered every line without
-its citation, at exit 0. The legal set is the union over the patterns whose
-groups a commit binds (`config.Pattern.bindsGroups`, the predicate §4.1's
-scope-word check reads): a `skip` pattern's commit is in no section and an
-`unlandable` one renders through the fallback, so neither counts. **The
-fallback's `$subject` completes a template; it never carries one.** The
-fallback binds `$subject` for every commit no pattern claims, whatever the
-patterns name their groups (`config.FallbackGroup`, the name the renderer
-keys the fallback off), and for no other commit. So where no pattern binds
-`subject`, `$subject` is legal beside a group a pattern binds —
-`- $title$subject`, each line filling the one its commit binds
-(`TestGroupFallbackBindsSubjectUnderAnyGrammar`) — and refused when
-it is the template's only name beyond the built-ins and trailers, the
-refusal naming the names the file can bind. Measured (t-f2cb): before it,
-a `$branch` only a skip pattern captured loaded and rendered empty at exit 0,
-and a file whose subject group is `title` was refused `$subject` outright
-while the fallback bound it for every bot line — so its `- $title @$author`
-rendered each such line as `-  dependabot\[bot]`, the text gone, with no
-spelling that kept it (2026-09-29). Making `$subject` legal unconditionally
-fixed that and loosened the loader (2026-10-04): the gemoji preset with its
-group renamed `subject` → `title` and `note.line` left as written, which
-adfc5e1 refused at exit 2, loaded and printed every matched commit's line
-with its text gone (`-  akira`) at exit 0, and with sections on the semver
-axis only — where the fallback never renders — `$subject` filled no line at
-all. The rule reads the template and the patterns, not `note.sections`:
-`- $title$subject` under semver sections only loads, its `$subject` empty
-beside the `$title` that carries each line's text. **A `[[note.trailers]]`
-name is held to the same set from the other side.** A trailer outranks a
-group at render, so it may not take a name a commit binds — a group of a
-pattern whose groups a commit binds, or `subject` whatever the patterns call
-their groups — and a group only a `skip` or `unlandable` pattern captures,
-which binds nothing, leaves its name free (mutation rows
-`trailers-may-shadow-the-fallback-subject`, `trailers-count-a-skip-group`).
-Measured 2026-10-04, identically before t-f2cb: a title-grammar file with a
-trailer named `subject` loaded and rendered each bot line as `- `, its text
-replaced by an absent trailer, at exit 0, and a trailer named after a
-skip-only `branch` group was refused as "$branch would mean two things".
+`config-note-line-cites-a-skip-group`) A name that is not a built-in, not a
+declared trailer and not a group some rendered commit's winning pattern
+captures resolves empty on every line, and inside a span it takes the span
+with it — `$[ ($pull)]` for `$pr` rendered every line without its citation, at
+exit 0. The legal set is the union over the patterns whose groups a commit
+binds (`config.Pattern.bindsGroups`, the predicate §4.1's scope-word check
+reads): a `skip` pattern's commit is in no section and an `unlandable` one
+renders through the fallback, so neither counts. Measured (t-f2cb): before it, a
+`$branch` only a skip pattern captured loaded and rendered empty at exit 0.
+
+**The fallback's `$subject` completes a template; it never carries one.**
+(mutation rows `config-note-line-refuses-the-fallback-subject`,
+`config-note-line-cites-the-fallback-subject-alone`) The fallback binds
+`$subject` for every commit no pattern claims, whatever the patterns name their
+groups (`config.FallbackGroup`, the name the renderer keys the fallback off),
+and for no other commit. So where no pattern binds `subject`, `$subject` is
+legal beside a group a pattern binds — `- $title$subject`, each line filling
+the one its commit binds (`TestGroupFallbackBindsSubjectUnderAnyGrammar`) —
+and refused when it is the template's only name beyond the built-ins and
+trailers, the refusal naming the names the file can bind. In the same
+measurement (above), a file whose subject group is `title` was refused
+`$subject` outright while the fallback bound it for every bot line — so its
+`- $title @$author` rendered each such line as `-  dependabot\[bot]`, the text
+gone, with no spelling that kept it (2026-09-29). Making `$subject` legal
+unconditionally fixed that and loosened the loader (2026-10-04): the gemoji
+preset with its group renamed `subject` → `title` and `note.line` left as
+written, which adfc5e1 refused at exit 2, loaded and printed every matched
+commit's line with its text gone (`-  akira`) at exit 0, and with sections on
+the semver axis only — where the fallback never renders — `$subject` filled no
+line at all. The rule reads the template and the patterns, not
+`note.sections`: `- $title$subject` under semver sections only loads, its
+`$subject` empty beside the `$title` that carries each line's text.
 Rejected: refusing a template that cites a name the fallback cannot bind —
 `- \[$scope\] $subject`, the idiom above, renders a bot line with an empty
 scope and its text (measured 2026-10-04 with the brackets bare, which loaded
@@ -1691,10 +1762,23 @@ when two of them name the text differently. The `$subject` rule above is
 neither refusal: `- $title$subject` cites a name the fallback cannot bind
 and loads, and a template citing no `$subject` is never asked about it.
 
-**`draft_on_none`** (a `glyph.toml` key; the mechanism is `internal/draftplan`): with it on, a none
-verdict maintains an `Unreleased` placeholder draft instead of deleting the
-rolling draft, and the next real verdict retags that same draft to the real
-version through the ordinary keep-selection path (mutation row
+**A `[[note.trailers]]` name may not be a name a commit binds.** A
+`[[note.trailers]]` name is held to the same set from the other side. A
+trailer outranks a group at render, so it may not take a name a commit binds —
+a group of a pattern whose groups a commit binds, or `subject` whatever the
+patterns call their groups — and a group only a `skip` or `unlandable` pattern
+captures, which binds nothing, leaves its name free (mutation rows
+`trailers-may-shadow-the-fallback-subject`, `trailers-count-a-skip-group`).
+Measured 2026-10-04, identically before t-f2cb: a title-grammar file with a
+trailer named `subject` loaded and rendered each bot line as `- `, its text
+replaced by an absent trailer, at exit 0, and a trailer named after a
+skip-only `branch` group was refused as "$branch would mean two things".
+
+**`draft_on_none` keeps an `Unreleased` placeholder draft through a none
+verdict.** (a `glyph.toml` key; the mechanism is `internal/draftplan`) With it
+on, a none verdict maintains an `Unreleased` placeholder draft instead of
+deleting the rolling draft, and the next real verdict retags that same draft to
+the real version through the ordinary keep-selection path (mutation row
 `draftplan-none-forgets-the-placeholder.patch`). The placeholder tag is
 deliberately not house-shaped — publishing it by hand cannot burn a version
 tag or wedge the published floor — and it is claimed as glyph-managed even
