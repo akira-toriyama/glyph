@@ -5002,7 +5002,9 @@ The severities are the argued part:
   before it — each clears on a `key: value` line of its own (c) that spells no
   `uses` key, or inside a block scalar under a key (b); a reference that is a
   mapping key (`env:` over `  …@v6.1.0: pinned`), which stands before its
-  line's first key colon; and a `uses` key spelled where no step or job
+  line's first key colon and clears as the value of a key (`with:` over a
+  `pin:` line holding the reference, row N4; the mapping key is row z1); and
+  a `uses` key spelled where no step or job
   reads one: inside a one-line value of another key
   (`- run: 'echo "uses: …@main"'`, row g1q; `- run: '? uses : …@v6.1.0'`, row
   f06; an action's `description: 'add uses: …@v6.1.0 to your workflow'`, row
