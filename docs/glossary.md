@@ -285,6 +285,11 @@ baseline behind it). `internal/gitsource/checkout.go: Checkout.IsShallow`,
 cap of **250**, however far pagination follows. A listing of exactly the cap is
 one glyph cannot claim to have read whole: the commits past it are *unreachable,
 not absent*, and any of them could carry the deciding sigil.
+Under `[[packages]]` a listing at the cap whose merge point every line has
+released is one only when a commit that stood aside for the pull is left
+uncounted on a line that has not released it: every other commit past the cap
+is released on every line or counted under its own sha (DESIGN §4.1, "The
+walk is one walk").
 `internal/github/github.go: PullCommitsCap`, `Facts.truncated`
 
 **incomplete walk** — a walk that came back knowing it had **not** read the whole

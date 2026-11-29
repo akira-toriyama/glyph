@@ -95,10 +95,23 @@ type walk struct {
 	coveredPulls map[int]bool
 	coveredOrder []int
 	expanded     map[int]bool
-	// truncatedAt is, per line under [[packages]], the merge points of the
-	// truncated pulls that line's range holds — what facts.truncatedTags
-	// names; nil on the single line.
+	// truncatedAt is, per line under [[packages]], what a tag on that line
+	// must sit at or past to take the truncated pulls out of its walk: a
+	// truncated pull's merge point where the line's range holds it, and for a
+	// pull whose merge point every line has released, each commit that stood
+	// aside for it unrepresented where the line's range holds that commit
+	// (closeCapped) — what facts.truncatedTags names; nil on the single line.
 	truncatedAt lineBases
+	// aside is, per merged pull, the commits that stood aside for its merge
+	// point (visit's covered arm), in walk order. A capped listing may never
+	// return one of them, and whether another expansion represented it is
+	// known only once every listing is folded (closeCapped).
+	aside map[int][]string
+	// cappedReleased is the pulls whose listing sat at GitHub's cap at a
+	// merge point every line had released, in walk order: whether such a
+	// listing left anything unreleased unread is answered at the close
+	// (closeCapped).
+	cappedReleased []cappedPull
 	// visited counts the commits the walk asked GitHub about, unknown the ones
 	// GitHub did not know; reconcile reads the all-unknown shape off them.
 	visited, unknown int
@@ -176,6 +189,7 @@ func newWalk(w Walker, cfg *config.Config, owner, repo, revRange string, raws []
 		inRange:      inRange,
 		coveredPulls: map[int]bool{},
 		expanded:     map[int]bool{},
+		aside:        map[int][]string{},
 	}
 }
 
@@ -270,7 +284,12 @@ func (w *walk) visit(ctx context.Context, raw gitsource.RawCommit) error {
 		// range and expands it — a rebase-merge's earlier commits, a
 		// merge-merged pull's branch commits (the log runs without
 		// --first-parent). Counting this one too would double it; if the
-		// canonical commit never resolves, reconcile names the pull.
+		// canonical commit never resolves, reconcile names the pull, and if
+		// it resolves to a capped listing that does not return this commit,
+		// closeCapped answers for it.
+		for _, n := range covering {
+			w.aside[n] = append(w.aside[n], raw.SHA)
+		}
 		return nil
 	case m != nil:
 		// The pull is the excluded author's own: nothing of it folds, and its
@@ -357,8 +376,19 @@ func (w *walk) resolve(ctx context.Context, raw gitsource.RawCommit, inRange map
 func (w *walk) expand(ctx context.Context, m *merged, canonical string) error {
 	number, listing := m.number, m.listing
 	// Recorded HERE, not in PullRawCommits, which --pr shares and which
-	// carries no facts: only a walk acts on its verdict irreversibly.
-	if m.capped {
+	// carries no facts: only a walk acts on its verdict irreversibly. A
+	// commit past the cap that the released branch holds under no sha of its
+	// own is governed by the merge point, so it is unreleased on the lines
+	// whose range holds the merge point, and the truncation is recorded for
+	// them. When no line's range does — every line has released it, which
+	// only [[packages]] can reach — the one commit past the cap that nothing
+	// else counts and that can
+	// still be unreleased is one the branch holds under its own sha, which
+	// stood aside for this pull; whether anything represented it is known
+	// only at the close (closeCapped).
+	if m.capped && w.ranges.releasedEverywhere(canonical) {
+		w.cappedReleased = append(w.cappedReleased, cappedPull{number: number, listed: len(listing)})
+	} else if m.capped {
 		w.warnCapped(number, len(listing))
 		w.facts.truncated = append(w.facts.truncated, number)
 		if w.ranges.holds != nil {
@@ -571,7 +601,52 @@ func (w *walk) fallback(raw gitsource.RawCommit, lag bool) {
 	w.commits = append(w.commits, Commit{Raw: raw, Landed: true})
 }
 
-// reconcile closes the walk: the covered ledger against the pulls expanded,
+// cappedPull is a pull whose listing came back at GitHub's cap, and how many
+// commits it listed.
+type cappedPull struct{ number, listed int }
+
+// closeCapped answers, once every listing is folded, for each pull whose
+// listing sat at GitHub's cap at a merge point every line had released
+// (cappedReleased; DESIGN §4.1, "The walk is one walk"). Such a listing is a
+// truncation exactly when a commit that stood aside for the pull is left
+// both unrepresented and unreleased on some line: the capped listing did not
+// return it, the pull did expand, so reconcile names no lost pull, and read
+// as whole the release goes out short by that commit in silence. The tag
+// that clears it sits at or past that commit on each line whose range holds
+// it, never at the merge point, which every line has passed
+// (Facts.truncatedAside). A commit that stood aside and every line has
+// released — a merge-merged pull's own branch commits under a released merge
+// commit, a rebase's copies — is behind every line's tag and is not one of
+// these. With none, nothing unreleased is unread: the walk stays complete,
+// and a notice replaces the cap warning, whose "may be missing from the
+// verdict" would be false.
+func (w *walk) closeCapped() {
+	for _, c := range w.cappedReleased {
+		var unread []string
+		for _, sha := range w.aside[c.number] {
+			if !w.seen[sha] && len(w.ranges.reach(sha)) > 0 {
+				unread = append(unread, sha)
+			}
+		}
+		if len(unread) == 0 {
+			w.Report.Noticef("pull request #%d returned %d commits — GitHub truncates this listing at %d, but every line has already released the pull's merge point, so no commit past the cap is unreleased and uncounted: nothing is missing from the verdict", c.number, c.listed, github.PullCommitsCap)
+			continue
+		}
+		w.warnCapped(c.number, c.listed)
+		w.facts.truncated = append(w.facts.truncated, c.number)
+		w.facts.truncatedAside = append(w.facts.truncatedAside, c.number)
+		if w.truncatedAt == nil {
+			w.truncatedAt = make(lineBases, len(w.ranges.lines))
+		}
+		for _, sha := range unread {
+			w.truncatedAt.add(sha, w.ranges.reach(sha))
+		}
+		w.facts.truncatedTags = lineTags(w.ranges.lines, w.truncatedAt)
+	}
+}
+
+// reconcile closes the walk: the capped listings whose answer waits for the
+// close (closeCapped), the covered ledger against the pulls expanded,
 // and the resolution counts against each other. A pull the walk saw only from
 // the INSIDE — its commits standing aside for a canonical commit that never
 // resolved (GitHub not associating the merge point with the pull yet) — is
@@ -581,6 +656,7 @@ func (w *walk) fallback(raw gitsource.RawCommit, lag bool) {
 // (DESIGN §4, "The walk warns and does not expand"). Naming the loss is what
 // turns t-7zt7's silence into a visible one.
 func (w *walk) reconcile() {
+	w.closeCapped()
 	for _, number := range w.coveredOrder {
 		if w.expanded[number] {
 			continue

@@ -1,0 +1,13 @@
+diff --git a/internal/walk/expand.go b/internal/walk/expand.go
+index 53da301..d4616a5 100644
+--- a/internal/walk/expand.go
++++ b/internal/walk/expand.go
+@@ -623,7 +623,7 @@ func (w *walk) closeCapped() {
+ 	for _, c := range w.cappedReleased {
+ 		var unread []string
+ 		for _, sha := range w.aside[c.number] {
+-			if !w.seen[sha] && len(w.ranges.reach(sha)) > 0 {
++			if !w.seen[sha] {
+ 				unread = append(unread, sha)
+ 			}
+ 		}
