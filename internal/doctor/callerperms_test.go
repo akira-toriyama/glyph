@@ -244,8 +244,11 @@ func TestCallerChecksNeverPassOverAnUnreadGlyphCall(t *testing.T) {
 			if want := "1 " + glyphRepo + " reference(s) whose uses: doctor does not read; "; !strings.HasPrefix(c.Observed, want) {
 				t.Errorf("observed = %q, want it to open %q", c.Observed, want)
 			}
-			if !strings.Contains(c.Message, "unverified here, not verified") || c.Fix != usesUnreadFix {
-				t.Errorf("message %q / fix %q: want it to say it verified nothing, and the fix %q", c.Message, c.Fix, usesUnreadFix)
+			if !strings.Contains(c.Message, "unverified here, not verified") || c.Fix != callerUnreadFix {
+				t.Errorf("message %q / fix %q: want it to say it verified nothing, and the fix %q", c.Message, c.Fix, callerUnreadFix)
+			}
+			if strings.Contains(c.Fix, "{") {
+				t.Errorf("fix %q offers a flow mapping, over which this check is could-not-run itself", c.Fix)
 			}
 
 			c = check(checkoutAt(t, map[string]string{".github/workflows/c.yml": unread, ".github/workflows/release.yml": read}))
@@ -371,19 +374,25 @@ func TestCallerChecksLeaveAnUnreadStepActionToThePinCheck(t *testing.T) {
 	}
 }
 
-// TestUnresolvedUsesIsCouldNotRunNeverAbsent holds the uses: spellings GitHub
-// Actions runs and scanUses does not resolve (glyph-test-2 PR #33,
-// 2026-11-24): an anchor or a tag on the value and an alias of an anchor
-// whose line names glyph or holds no value, at step and at job level, an
-// explicit `? uses` key and an anchor in a flow-mapped step. Before, each read
-// as zero references and workflow-glyph-pins passed over a moving ref. Each is now
-// could-not-run there, naming its file and line; a job-level one, or one whose
-// value is not known, is could-not-run in the caller checks too, and a step's
-// leaves them judged as a checkout without it. An alias of another action's
-// anchor is not glyph's.
+// TestUnresolvedUsesIsCouldNotRunNeverAbsent holds the glyph references
+// scanUses does not read: could-not-run in workflow-glyph-pins, naming the
+// file and the line, never zero references over a moving ref. The n rows but
+// n07 are the spellings a uses: line's own arm reports (glyph-test-2 PR #33,
+// 2026-11-24): an anchor or a tag on the value, at step and at job level, an
+// explicit `? uses` key and an anchor in a flow-mapped step. Every other row
+// is the rule's — a reference neither read nor accounted for is unread,
+// whatever its spelling: the value on a line after its uses key's line (c1 to
+// c6 and k3, each run by Actions, glyph-test-2 PR #34, and each zero
+// references before) and a reference on an anchored node, which is where an
+// alias is reported since none is resolved (n07, f11m, x3). A job-level one,
+// or one whose line does not hold the reference whole, is could-not-run in
+// the caller checks too; a step's leaves them judged as a checkout without
+// it. An alias of another action's anchor reports nothing, a plain scalar's
+// `&co` between the two included (f10).
 func TestUnresolvedUsesIsCouldNotRunNeverAbsent(t *testing.T) {
 	const steps = "on: push\njobs:\n  a:\n    runs-on: ubuntu-latest\n"
 	const lint = "akira-toriyama/glyph/.github/workflows/lint.yml@main"
+	const install = "akira-toriyama/glyph/.github/actions/install@main"
 	without := steps + "    steps:\n      - run: true\n"
 	cfg := loaded(t, packagesConfig("camp"))
 	checks := map[string]func(string) Check{
@@ -398,14 +407,26 @@ func TestUnresolvedUsesIsCouldNotRunNeverAbsent(t *testing.T) {
 	}{
 		{"n05 an anchor on a step value", steps + "    steps:\n      - uses: &g akira-toriyama/glyph@main\n", 6, false},
 		{"n06 a tag on a step value", steps + "    steps:\n      - uses: !!str akira-toriyama/glyph@main\n", 6, false},
-		{"n07 an alias of an env anchor", steps + "    env:\n      G: &g akira-toriyama/glyph@main\n    steps:\n      - uses: *g\n", 8, false},
+		{"n07 an alias of an env anchor, at the anchor's line", steps + "    env:\n      G: &g akira-toriyama/glyph@main\n    steps:\n      - uses: *g\n", 6, false},
 		{"n08 an anchor on a job value", "on: push\njobs:\n  c:\n    uses: &g " + lint + "\n", 4, true},
 		{"n26 an anchor in a flow-mapped step", steps + "    steps:\n      - {uses: &g akira-toriyama/glyph@main}\n", 6, false},
 		{"n34 an explicit key", steps + "    steps:\n      - ? uses\n        : akira-toriyama/glyph@main\n", 6, false},
 		{"n36 a tag on a job value", "on: push\njobs:\n  c:\n    uses: !!str " + lint + "\n", 4, true},
-		{"an alias of a job's anchored call", "on: push\njobs:\n  b:\n    uses: &w " + lint + "\n  c:\n    uses: *w\n", 6, true},
-		{"an alias of an anchor whose value is below it", "on: push\nenv:\n  W: &w\n    " + lint + "\njobs:\n  c:\n    uses: *w\n", 7, true},
+		{"an alias of a job's anchored call, at the anchor's line", "on: push\njobs:\n  b:\n    uses: &w " + lint + "\n  c:\n    uses: *w\n", 4, true},
+		{"an alias of an anchor whose value is below it, at the value's line", "on: push\nenv:\n  W: &w\n    " + lint + "\njobs:\n  c:\n    uses: *w\n", 4, true},
 		{"an explicit quoted key at job level", "on: push\njobs:\n  c:\n    ? 'uses'\n    : " + lint + "\n", 4, true},
+		{"an anchor on a value naming the repository alone", steps + "    steps:\n      - uses: &g akira-toriyama/glyph\n", 6, true},
+		{"c1 a step value below its anchor", steps + "    steps:\n      - uses: &co\n          " + install + "\n", 7, false},
+		{"c2 a step value below its tag", steps + "    steps:\n      - uses: !!str\n          " + install + "\n", 7, false},
+		{"c3 a step value below a tagged block header", steps + "    steps:\n      - uses: !!str >-\n          " + install + "\n", 7, false},
+		{"c4 a step value below an anchored block header", steps + "    steps:\n      - uses: &co >-\n          " + install + "\n", 7, false},
+		{"c5 a step value below an explicit key's colon", steps + "    steps:\n      - ? uses\n        :\n          " + install + "\n", 8, false},
+		{"c6 a step value below an explicit key's block header", steps + "    steps:\n      - ? uses\n        : >-\n          " + install + "\n", 8, false},
+		{"k3 a job value below its anchor", "on: push\njobs:\n  c:\n    uses: &w\n      " + lint + "\n", 5, true},
+		{"f11m an env anchor a plain scalar's &g follows", "on: push\nenv:\n  G: &g " + install + "\n" + steps[len("on: push\n"):] + "    steps:\n      - run: echo &g done\n      - uses: *g\n", 3, false},
+		{"x3 an anchor in a flow-mapped env", "on: push\nenv: {G: &g " + install + "}\n" + steps[len("on: push\n"):] + "    steps:\n      - {uses: *g}\n", 2, false},
+		{"an anchored list item", steps + "    strategy:\n      matrix:\n        act:\n          - &g " + install + "\n    steps:\n      - uses: *g\n", 8, false},
+		{"an anchored block header under env", "on: push\nenv:\n  G: &g >-\n    " + install + "\n" + steps[len("on: push\n"):] + "    steps:\n      - uses: *g\n", 4, false},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -432,9 +453,10 @@ func TestUnresolvedUsesIsCouldNotRunNeverAbsent(t *testing.T) {
 
 	const checkout = "actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683"
 	for name, body := range map[string]string{
-		"an alias of an anchored checkout": steps + "    steps:\n      - uses: &co " + checkout + "\n      - uses: *co\n",
-		"an alias of a checkout under env": "on: push\nenv: {CO: &co " + checkout + "}\n" + steps[len("on: push\n"):] + "    steps:\n      - uses: *co\n",
-		"a tag on a checkout":              steps + "    steps:\n      - uses: !!str " + checkout + "\n",
+		"an alias of an anchored checkout":                            steps + "    steps:\n      - uses: &co " + checkout + "\n      - uses: *co\n",
+		"an alias of a checkout under env":                            "on: push\nenv: {CO: &co " + checkout + "}\n" + steps[len("on: push\n"):] + "    steps:\n      - uses: *co\n",
+		"a tag on a checkout":                                         steps + "    steps:\n      - uses: !!str " + checkout + "\n",
+		"f10 an alias of a checkout whose &co a plain scalar repeats": steps + "    steps:\n      - uses: &co " + checkout + "\n      - run: echo &co akira-toriyama/glyph is great\n      - uses: *co\n",
 	} {
 		refs, unread := scanUses("w.yml", body)
 		if len(refs) != 0 || len(unread) != 0 {

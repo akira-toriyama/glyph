@@ -135,7 +135,10 @@ func TestScanUsesSkipsBlockScalars(t *testing.T) {
 // Actions accepts and runs — folded and literal block scalar, flow mapping,
 // double- and single-quoted key, each at step and at job level (glyph-test-2
 // PR #32, 2026-11-24). Before it, each read as zero references, so a moving
-// ref spelled any of these ways passed workflow-glyph-pins.
+// ref spelled any of these ways passed workflow-glyph-pins. The last two rows
+// are a job and a step written under an anchor on the key's or the dash's own
+// line, which an alias then repeats (Actions runs both, glyph-test-2 PR #35):
+// ordinary block YAML, read where it is written.
 func TestScanUsesReadsEverySpellingActionsRuns(t *testing.T) {
 	const step = "akira-toriyama/glyph/.github/actions/install@main"
 	const job = "akira-toriyama/glyph/.github/workflows/lint.yml@main"
@@ -155,6 +158,8 @@ func TestScanUsesReadsEverySpellingActionsRuns(t *testing.T) {
 		{"job, flow mapping", jobs + "  call: {uses: " + job + "}\n", 2},
 		{"job, double-quoted key", jobs + "  call:\n    \"uses\": " + job + "\n", 3},
 		{"job, single-quoted key", jobs + "  call:\n    'uses': " + job + "\n", 3},
+		{"job, under an anchored job key", jobs + "  first: &j\n    uses: " + job + "\n  second: *j\n", 3},
+		{"step, under an anchored list item", steps + "      - &s\n        uses: " + step + "\n      - *s\n", 6},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -184,6 +189,7 @@ func TestScanUsesSaysWhatItCannotRead(t *testing.T) {
 		{"a nested flow mapping", "jobs:\n  c: {uses: " + ref + ", with: {a: 1}}\n", 1},
 		{"a flow mapping over two lines", "jobs:\n  c: {name: x,\n    uses: " + ref + "}\n", 1},
 		{"a flow sequence of steps", "jobs:\n  a:\n    steps: [{uses: " + ref + "}]\n", 1},
+		{"f09 a nested flow value naming the repository, its anchor aliased below", "jobs:\n  a:\n    steps:\n      - {uses: &co actions/checkout@v4, with: {repository: akira-toriyama/glyph}}\n      - uses: *co\n", 1},
 		{"a flow value naming glyph paths, no uses", "on:\n  push:\n    paths: ['akira-toriyama/glyph/**']\n", 0},
 		{"a block value of another repository", "jobs:\n  c:\n    uses: >-\n      actions/checkout@v4\n      x\n", 0},
 		{"a plain value on the line below an empty uses:", "jobs:\n  c:\n    uses:\n      " + ref + "\n", 1},

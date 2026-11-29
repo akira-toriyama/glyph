@@ -245,7 +245,7 @@ func unverifiedCallers(c *Check, skipped, remedies, unreadUses, flowCalls, unrea
 	if len(unreadUses) > 0 {
 		gaps = append(gaps, fmt.Sprintf("%d %s reference(s) whose uses: doctor does not read", len(unreadUses), glyphRepo))
 		why = append(why, usesUnreadWhy)
-		fixes = append(fixes, usesUnreadFix)
+		fixes = append(fixes, callerUnreadFix)
 	}
 	if len(flowCalls) > 0 {
 		gaps = append(gaps, fmt.Sprintf("%d glyph reusable call(s) in a job written as a flow mapping", len(flowCalls)))

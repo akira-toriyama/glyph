@@ -148,13 +148,12 @@ type reusableCall struct {
 // reusable: every caller check is could-not-run over it (usesUnreadWhy), never
 // a pass over a call that was not read — unless its text holds every glyph
 // reference whole and none names .github/workflows/: a step's action
-// reference, which calls no reusable and is the pin check's alone. A line
-// whose text is not known (unreadUse.Unknown) may call one.
+// reference, which calls no reusable and is the pin check's alone.
 // file is the name in .github/workflows.
 func reusablesCalled(file, body string) (calls []reusableCall, unread []string) {
 	refs, unreadUses := scanUses(".github/workflows/"+file, body)
 	for _, u := range unreadUses {
-		if u.Unknown || mayCallReusable(u.Text) {
+		if mayCallReusable(u.Text) {
 			unread = append(unread, u.Detail)
 		}
 	}

@@ -4941,18 +4941,44 @@ The severities are the argued part:
   entry of a one-line flow mapping — and its value is read as a plain scalar, a
   one-line block scalar or a flat flow-mapping entry, under the key plain or
   quoted (each a spelling GitHub Actions runs, at step and at job level:
-  glyph-test-2 PR #32, 2026-11-24). Actions also runs spellings the scan does
-  not resolve: a value carrying an anchor (`&a`) or a tag (`!!str`) and an alias
-  (`*a`) of an anchor set on an earlier `uses:` value or under the top-level
-  `env:`, each at step and at job level, and at step level an explicit `? uses`
-  key and an anchor inside a flow-mapped step (glyph-test-2 PR #33,
-  2026-11-24). A glyph reference in one of those, in a block or flow value read
-  any other way, or on the line(s) below an empty `uses:` (valid YAML; whether
-  Actions runs it is unmeasured) is could-not-run, never zero references — in
-  `workflow-glyph-pins` and in each caller check, which never passes over a call
-  it did not read. An alias counts as glyph's when the line defining its anchor
-  names glyph or holds no value for it, never when that line names another
-  action. The
+  glyph-test-2 PR #32, 2026-11-24). Every other glyph
+  reference in the file is accounted for or could-not-run, by one rule and no
+  list of spellings. A reference is a token of a reference's shape — the
+  repository as the scan compares it, followed by `@…` or `/…@…` — outside a
+  comment. It is accounted for when it is (a) the value of a `uses:` read as
+  above, or one the scan reports unread at that `uses:` itself: an anchor
+  (`&a`) or a tag (`!!str`) on the value, an explicit `? uses` key with its
+  value on the `:` line, a block or flow value read any other way, a value on
+  the line(s) below an empty `uses:` (valid YAML; whether Actions runs it is
+  unmeasured); (b) text inside a block scalar under a key other than `uses`
+  whose header line carries no anchor; or (c) on a `key: value` line — block
+  style, or an entry of a one-line flow mapping — whose key is not `uses` and
+  whose value carries no anchor. An anchor is `&name` where a node starts
+  (after the key's colon, a list dash, `[`, `{` or `,`, with at most a tag
+  before the value); `&name` inside a plain scalar's text is not one. Any other
+  token is a reference doctor does not read: could-not-run, never zero
+  references, quoting its line. `workflow-glyph-pins` always answers so; each
+  caller check, which never passes over a call it did not read, answers so when
+  that line names `.github/workflows/` or does not hold the reference whole (a
+  step's action reference calls no reusable and is the pin check's alone).
+  Aliases are neither resolved nor inspected: a reference an alias (`*a`) hands
+  to a `uses:` has its text at the anchor, an anchored node is never accounted
+  for, and that line is the one reported — so an alias of another action's
+  anchor reports nothing. What Actions was measured running are examples of the
+  rule, not its definition: a value carrying an anchor or a tag and an alias of
+  an anchor set on an earlier `uses:` value or under the top-level `env:`, each
+  at step and at job level, and at step level an explicit `? uses` key and an
+  anchor inside a flow-mapped step (glyph-test-2 PR #33, 2026-11-24); a
+  reference on the line after its `uses` key's line — after an anchor, a tag, a
+  tagged or anchored block header, or an explicit key's `:` (PR #34); and an
+  alias of a whole job or step, which needs no rule, since the anchored job or
+  step is ordinary block YAML the scan reads where it is written (PR #35, where
+  Actions also refused the merge key `<<` at job and at step level, in block
+  and in flow form). Two limits: the scan works on lines, so glyph-shaped text
+  inside a quoted scalar that spans lines is reported as a reference doctor
+  does not read; and a reference a double-quoted scalar assembles with escapes
+  or a line continuation has no token in the text, so doctor does not see it.
+  The
   owner/repo match is case-insensitive because GitHub's resolution is —
   `Akira-Toriyama/glyph/…@main` executes, and a case-sensitive scan called that
   repository clean.
