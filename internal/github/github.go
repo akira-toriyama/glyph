@@ -691,6 +691,13 @@ func noteAttempts(err error, attempts int) error {
 // maxSnippet bounds the error-body excerpt carried into a message.
 const maxSnippet = 200
 
+// maxErrorBody bounds how much of an error response attempt reads, on each
+// attempt. distill keeps maxSnippet of it, but its JSON arm parses the whole
+// envelope, so the bound leaves room for a long one (a validation error listing
+// its fields) to parse. A body past it reaches distill cut, fails to parse, and
+// takes the snippet arm.
+const maxErrorBody = 32 * maxSnippet
+
 // clamp cuts s to maxSnippet on a RUNE boundary. A bare byte slice could split a
 // multi-byte character, and the invalid tail surfaces as U+FFFD garbage once the
 // error envelope is marshaled.

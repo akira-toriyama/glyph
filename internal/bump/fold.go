@@ -26,10 +26,9 @@ func LevelOf(s config.Sigil) Level {
 		return LevelMinor
 	case config.SigilMajor, config.SigilPromote:
 		return LevelMajor
-	case config.SigilNone:
+	default:
 		return LevelNone
 	}
-	return LevelNone
 }
 
 // Commit is the slice of a commit the fold reads: nothing is parsed,

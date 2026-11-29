@@ -521,3 +521,47 @@ func TestRetriedDeleteAcceptsTheAlreadyGone404(t *testing.T) {
 		})
 	}
 }
+
+type roundTripFunc func(*http.Request) (*http.Response, error)
+
+func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
+// countingBody is a response body that records how many bytes were read from it.
+type countingBody struct {
+	r io.Reader
+	n int
+}
+
+func (b *countingBody) Read(p []byte) (int, error) {
+	n, err := b.r.Read(p)
+	b.n += n
+	return n, err
+}
+
+func (b *countingBody) Close() error { return nil }
+
+// TestErrorBodyReadIsBounded: an error body is read up to maxErrorBody and no
+// further, on every attempt. distill keeps maxSnippet of it, so a 10 MB answer
+// read in full on each of four attempts buys nothing, and the message it
+// yields is the same snippet.
+func TestErrorBodyReadIsBounded(t *testing.T) {
+	big := strings.Repeat("x", 10<<20)
+	var bodies []*countingBody
+	c := New("", withHTTPClient(&http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+		b := &countingBody{r: strings.NewReader(big)}
+		bodies = append(bodies, b)
+		return &http.Response{StatusCode: http.StatusBadGateway, Header: http.Header{}, Body: b, Request: r}, nil
+	})}))
+	c.retryDelays = []time.Duration{0, 0, 0}
+
+	_, err := c.PullCommits(context.Background(), "o", "r", 1)
+	wantAPIError(t, err, "502 "+strings.Repeat("x", maxSnippet))
+	if len(bodies) != 4 {
+		t.Fatalf("transport saw %d request(s), want 4", len(bodies))
+	}
+	for i, b := range bodies {
+		if b.n > maxErrorBody {
+			t.Fatalf("attempt %d read %d bytes of a %d-byte error body; the read must stop at %d", i+1, b.n, len(big), maxErrorBody)
+		}
+	}
+}
