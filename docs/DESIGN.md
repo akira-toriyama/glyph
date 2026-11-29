@@ -4356,19 +4356,20 @@ carries, and a none verdict names none (mutation rows
 `release-bare-line-names-next-only-as-tag.patch` and
 `release-none-verdict-names-a-next-version.patch`).
 
-**Declared packages leave `current` / `level` / `action` empty and `next`
-absent.** When packages are declared `current` / `level` / `action`
-are **empty** and `next` (and release's `tag` / `body` / `url`) is **absent** —
-a repository with packages has no one line for them to describe, and a consumer
-that reads only the scalars is exactly the consumer that must not act (mutation
-rows `packages-scalar-verdict-describes-one-line.patch` and, for release,
+**Declared packages leave `current` / `level` / `action` empty, `next` and
+release's `tag` / `body` / `url` absent.** When packages are declared `current`
+/ `level` / `action` are **empty** and `next` (and release's `tag` / `body` /
+`url`) is **absent** — a repository with packages has no one line for them to
+describe, and a consumer that reads only the scalars is exactly the consumer
+that must not act (mutation rows
+`packages-scalar-verdict-describes-one-line.patch` and, for release,
 `release-packages-scalar-verdict-describes-one-line.patch`).
 
-**Under packages the top-level `commits` lists every participating commit.**
-With packages declared, the top-level `commits` lists every **participating**
-commit — a shared-only `=` among them, in no line but read — and `notes`'
-verdict mirrors the shape: `packages: [{path, sections}]` with the top-level
-`sections` empty.
+**Under packages the top-level `commits` lists every participating commit;
+`notes` mirrors the shape.** With packages declared, the top-level `commits`
+lists every **participating** commit — a shared-only `=` among them, in no line
+but read — and `notes`' verdict mirrors the shape:
+`packages: [{path, sections}]` with the top-level `sections` empty.
 
 **On stdout, `bump` prints a tag per moving line and `notes` a body per line.**
 On stdout, `bump` prints the next **tag** of every line that moves, one per line
@@ -4454,18 +4455,18 @@ on a line, retagged in place, everything glyph did not manage untouched.
 `draft_on_none` maintains becomes `<path>/Unreleased` — still not house-shaped,
 still publishable into nothing that wedges a floor.
 
-**A bare `vX.Y.Z` draft is residue, deleted, unless a root package claims it.**
-Two drafts glyph *did* write are claimed and converged away, on the precedent of
-the placeholder being claimed with the flag off: a bare `vX.Y.Z` draft in a
-repository that declares packages but no root package is the single line's
-residue and is deleted on the first packages run — by a run whose tag selects
-one line too, since the residue is no line's and no line's selection protects it
-(mutation row `release-packages-selecting-tag-spares-the-residue.patch`). With a
-root package declared the bare draft is that package's draft and simply
-converges (mutation row
-`release-packages-residue-claimed-beside-a-root-package.patch`), and a declared
-root-level `vN` keeps its own major's bare drafts, the residue line being the
-bare free line
+**Under packages a bare `vX.Y.Z` draft is residue, deleted, unless a root
+package or root-level `vN` claims it.** Two drafts glyph *did* write are claimed
+and converged away, on the precedent of the placeholder being claimed with the
+flag off: a bare `vX.Y.Z` draft in a repository that declares packages but no
+root package is the single line's residue and is deleted on the first packages
+run — by a run whose tag selects one line too, since the residue is no line's
+and no line's selection protects it (mutation row
+`release-packages-selecting-tag-spares-the-residue.patch`). With a root package
+declared the bare draft is that package's draft and simply converges (mutation
+row `release-packages-residue-claimed-beside-a-root-package.patch`), and a
+declared root-level `vN` keeps its own major's bare drafts, the residue line
+being the bare free line
 (`release-packages-residue-claims-a-declared-majors-drafts.patch`).
 
 **`release --dry-run` names the residue; a real run's notice waits for the
@@ -4515,17 +4516,20 @@ deleted (measured 2026-10-04 with the `DELETE` of curry's residual answered 422
 **Residual drafts go before the strays.** The residuals still go before the
 strays, write-first one step on: they are the verdict of the lines that fold to
 none and the strays are bookkeeping, so a run that an interrupt cuts short — an
-interrupt is never absorbed — has spent itself on the verdict first (mutation
-row `release-packages-strays-go-before-the-residuals.patch`).
+interrupt is never absorbed — has spent itself on the verdict first (the test "A
+failed residual is answered only once every other delete has been tried" names
+holds this order too; mutation row
+`release-packages-strays-go-before-the-residuals.patch`).
 
-**The bare line tries every residual and gives the packages none reason.** The
-bare line is one line of the same loop since U15 (t-radc), so its own second
-residual is tried too: its separate path returned at the first failure (measured
-2026-10-13 on dfc1740 with `DELETE 11` answered 422: `DELETE 11`, exit 4, draft
-12 left standing; now `DELETE 11, DELETE 12`, exit 4, the second named —
-`TestReleaseNoneTriesEveryResidual`). With it the bare line took the rest of the
-packages rule: a maintained none's `reason` (`draft_on_none`) is the none reason
-that `bump` and every packages line already give, not its oldest `=` commit.
+**The bare line tries every residual; its maintained none gives the packages
+none reason.** The bare line is one line of the same loop since U15 (t-radc), so
+its own second residual is tried too: its separate path returned at the first
+failure (measured 2026-10-13 on dfc1740 with `DELETE 11` answered 422:
+`DELETE 11`, exit 4, draft 12 left standing; now `DELETE 11, DELETE 12`, exit 4,
+the second named — `TestReleaseNoneTriesEveryResidual`). With it the bare line
+took the rest of the packages rule: a maintained none's `reason`
+(`draft_on_none`) is the none reason that `bump` and every packages line already
+give, not its oldest `=` commit.
 
 **`--footer-file` appends to every draft; no per-package footer.**
 `--footer-file` appends to every draft (one install block per repository is what
@@ -4633,37 +4637,40 @@ placed by the walk's own placement (`walk.PlaceByFiles`): one reader of its
 listing, one withholding rule, and one sentence each for an unread listing and a
 withheld refusal (`TestWalkAndPreviewWarnAnUnreadListingInOneSentence`).
 
-**A short pull listing withholds the refusal and adds a PR-side INCOMPLETE
-caveat.** Over a listing GitHub truncated, or one a 422 cut short (above), the
-refusal is withheld exactly as the walk withholds it, the commit is attributed
-to no line, and the body carries a PR-side INCOMPLETE caveat beside the pending
-one — a line a commit touches in files GitHub did not list may be missing from
-every figure, and this comment is read by someone who never opens the log
-(`preview.Input.PRShort`). The caveat's own sentence names no cause, because the
-shortfall it quotes does: it said "only past the cap" of a 422 until t-esm5.
+**A pull commit's short file listing withholds its refusal and adds a PR-side
+INCOMPLETE caveat.** Over a listing GitHub truncated, or one a 422 cut short
+(above), the refusal is withheld exactly as the walk withholds it, the commit is
+attributed to no line, and the body carries a PR-side INCOMPLETE caveat beside
+the pending one — a line a commit touches in files GitHub did not list may be
+missing from every figure, and this comment is read by someone who never opens
+the log (`preview.Input.PRShort`). The caveat's own sentence names no cause,
+because the shortfall it quotes does: it said "only past the cap" of a 422 until
+t-esm5.
 
 **With no line touched, the INCOMPLETE caveat makes a floor of "moves
 nothing".** When no line is touched, the "moves nothing" sentence claims no
 declared package only in the files GitHub listed, and the caveat makes a floor
 of that sentence rather than of figures the body does not carry.
 
-**Preview's "moves nothing" sentence carries no count.** The sentence reads "no
-commit participating in it touches a declared package". It read "its N commit(s)
-touch no declared package" with N the raw listing — said, then, of a skipped
-merge commit whose diff nothing reads — and with the participating count in N's
-place it would read "its 1 commit(s)" in a pull of three and "its 0 commit(s)"
-in a pull of two, a count that reads as a miscount of the pull. The count is the
-footer's alone (`preview.RenderNoLine`, the body moved beside the others so its
-prose is unit-tested with theirs; `TestRenderNoLine`, mutation row
+**With no line touched, preview's "moves nothing" sentence carries no count.**
+The sentence reads "no commit participating in it touches a declared package".
+It read "its N commit(s) touch no declared package" with N the raw listing —
+said, then, of a skipped merge commit whose diff nothing reads — and with the
+participating count in N's place it would read "its 1 commit(s)" in a pull of
+three and "its 0 commit(s)" in a pull of two, a count that reads as a miscount
+of the pull. The count is the footer's alone (`preview.RenderNoLine`, the body
+moved beside the others so its prose is unit-tested with theirs;
+`TestRenderNoLine`, mutation row
 `preview-moves-nothing-counts-the-pulls-commits`).
 
-**Under touched lines the PR-side caveat qualifies what the headlines say.**
-Under touched lines the PR-side caveat makes the same floor of "moves nothing"
-when every headline moves nothing, on a full checkout or a shallow one, and
-qualifies what each headline says when one names no version: a line with no
-release tag that moves nothing ("there is no version to move"), or one with none
-within a shallow checkout's reach (below). It said "may be missing from the
-figures above" under those headlines (measured 2026-11-09, a pull commit whose
+**Under touched lines the PR-side caveat floors "moves nothing" when every
+headline does, and qualifies each headline when one names no version.** Under
+touched lines the PR-side caveat makes the same floor of "moves nothing" when
+every headline moves nothing, on a full checkout or a shallow one, and qualifies
+what each headline says when one names no version: a line with no release tag
+that moves nothing ("there is no version to move"), or one with none within a
+shallow checkout's reach (below). It said "may be missing from the figures
+above" under those headlines (measured 2026-11-09, a pull commit whose
 listing GitHub answered 422 for;
 `TestRenderPackagesPRShortNamesNoFigureNoHeadlineCarries`,
 `TestPreviewPRCaveatOnAFullCheckoutNamesNoFigure`; mutation rows
@@ -4751,10 +4758,10 @@ the footer says the clone's reach of a walked untagged line too
 `preview-shallow-caveat-qualifies-a-figure-nobody-named`,
 `preview-pr-caveat-qualifies-a-figure-nobody-named`).
 
-**On a shallow checkout the machine verdict is unchanged; the prose claims
+**On a shallow checkout preview's machine verdict is unchanged; the prose claims
 less.** `untagged` reports what the checkout holds, and `next` what the PR side
-stepped from the null floor — the prose claims less than it, never something
-else.
+stepped from the null floor — the prose claims less than the machine verdict,
+never something else.
 
 **An untagged packages line's absence is said of the line.** A packages line's
 absence is said of the **line**: "this line has no release tag yet", never "the
@@ -4773,13 +4780,14 @@ the notes' own `# <path>` headings, and the incomplete-walk warning once — one
 walk read every line.
 
 **Preview's footer counts each participating commit once, and those on no
-line.** The footer counts every participating commit once ("The fold, the step,
-the exit", above) and, in a sentence of its own, says how many of them sit on no
-line — `1 of them sits on no line.` — because a shared-only `=`, or a commit
-whose refusal was withheld, is in no table, and a reader who counts the rows
-would otherwise find fewer than the footer claims. The sentence follows the one
-that names the bases: spliced in ahead of "squash-safe, a squash-merge cannot
-erase them", that clause would read as said of the commits on no line alone
+line.** The footer counts every participating commit once ("Under packages the
+top-level `commits` lists every participating commit", above) and, in a sentence
+of its own, says how many of them sit on no line — `1 of them sits on no line.`
+— because a shared-only `=`, or a commit whose refusal was withheld, is in no
+table, and a reader who counts the rows would otherwise find fewer than the
+footer claims. The sentence follows the one that names the bases: spliced in
+ahead of "squash-safe, a squash-merge cannot erase them", that clause would read
+as said of the commits on no line alone
 (`TestRenderPackagesSaysHowManySitOnNoLine`,
 `TestRenderPackagesCountsTwoCommitsWithOneSubjectAsTwo`; mutation row
 `preview-footer-hides-the-commits-on-no-line`).
@@ -4836,8 +4844,9 @@ mutation rows `lint-range-is-silent-on-a-shallow-checkout.patch`,
 `notes-range-is-silent-on-a-shallow-checkout.patch`,
 `packages-range-is-silent-on-a-shallow-checkout.patch`).
 
-**Doctor gains two checks, and leaves three questions to the loader.** The first
-check: every declared `path` is a directory HEAD records (`package-paths-exist`,
+**Doctor checks that every declared `path` is a directory HEAD records.** Doctor
+gains two checks, and leaves three questions to the loader. The first check:
+every declared `path` is a directory HEAD records (`package-paths-exist`,
 shipped — a path with no subtree claims no file, so a typo silently moves the
 verdict: fail; unknown while the file itself has not loaded, since its packages
 were never read, and unknown when git cannot list HEAD's trees).
@@ -4851,14 +4860,14 @@ passed, while `lint --range` under the same config refused a commit under
 2026-10-05 — the stat-based check passed both in
 `TestPackagePathsAskGitNotTheFilesystem`, and
 `TestDoctorPackagePathsAgreeWithAttribution` holds the two answers together;
-mutation row `doctor-package-paths-ask-the-filesystem`).
+mutation row `doctor-package-paths-ask-the-filesystem`). `internal/cli` lists
+the trees (`gitsource.HeadTrees`) beside the hooks directory, as every doctor
+subprocess is.
 
 **A submodule's gitlink counts as a directory HEAD records, on purpose.**
 Attribution's `owner` matches a file equal to a package path as well as one
 under it, so a path naming a submodule claims that submodule's bumps
-(`TestHeadTreesListsWhatHEADRecordsAsADirectory`). `internal/cli` lists the
-trees (`gitsource.HeadTrees`) beside the hooks directory, as every doctor
-subprocess is.
+(`TestHeadTreesListsWhatHEADRecordsAsADirectory`).
 
 **Three package questions are load errors that doctor does not repeat.** The
 three questions doctor leaves to the loader: `name`s are unique and each is a
