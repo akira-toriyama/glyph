@@ -1798,15 +1798,21 @@ self-healing. Every verdict command runs **inside a git checkout** of the
 repository being released — the walk base, the version base, and the draft's
 target sha all come from local git; tags are never fetched over the API.
 
-**The walk base is a release HEAD contains** (t-n5tw, ratified 2026-09-29).
-Every resolution that reads a base out of the tags takes the highest parseable
-tag on the line among the tags **HEAD's history holds** (`git tag --merged
-HEAD`), never among every tag the clone carries. That covers a bare
-`--since-tag`, `below:`, and the step base a source without one falls back to
-(`bump --range` and `--pr`, `preview`'s current). A tag outside that history is
-another history's release — or, on an unmerged topic branch, the base branch's
-release, which the branch has yet to follow — and baselining on it was silent
-both ways it happens.
+**The walk base is a release HEAD contains.** (t-n5tw, ratified 2026-09-29;
+mutation rows `walk-base-reads-a-tag-head-does-not-contain`,
+`merged-tags-lists-every-tag`) Every resolution that reads a base out of the
+tags takes the highest parseable tag on the line among the tags **HEAD's history
+holds** (`git tag --merged HEAD`), never among every tag the clone carries. That
+covers a bare `--since-tag`, `below:`, and the step base a source without one
+falls back to (`bump --range` and `--pr`, `preview`'s current). The rule is
+git's answer, not a heuristic: the ancestry fact the footprint mapping below
+takes as *landed*. It is also the field's: `git describe`, GoReleaser's previous
+tag (`describe tags/<tag>^`), semantic-release (`git tag --merged <branch>`,
+highest version, under a `before` bound that is `below:`'s), and release-please
+(a release whose sha the branch's history lacks is skipped). A tag outside that
+history is another history's release — or, on an unmerged topic branch, the base
+branch's release, which the branch has yet to follow — and baselining on it was
+silent both ways it happens.
 
 One cut later on a descendant — a checkout at an older commit — contains
 everything HEAD holds, so the walk folds none. glyph-monorepo-test's
@@ -1816,15 +1822,14 @@ harness pruned `git tag --no-merged "$FROZEN"` by hand from #15 there until
 glyph-monorepo-test#48 (2026-11-04) — this rule, written in shell because the
 binary lacked it, and dropped once the arms could exercise the rule itself:
 measured at the coordinate with every later tag left in the clone, arm (a)'s
-literal is unchanged. A release
-run at an older commit (a re-run, which GitHub documents as running at the
-original event's sha) whose own range folds above none folded none instead and
-**deleted the rolling draft**, hand region included (measured 2026-09-29 at
-adfc5e1 on a stand-in API: v0.2.0 published on a descendant, the v0.3.0 draft
-standing, one `DELETE`); over what HEAD holds it steps to the version v0.2.0
-already published and is refused at the floor with nothing written
-(`TestReleaseAtAnOlderCommitRefusesAtTheFloor`; the fold at an older
-coordinate is `TestSinceTagFrozenCoordinateSeesItsOwnTags` and, per line,
+literal is unchanged. A release run at an older commit (a re-run, which GitHub
+documents as running at the original event's sha) whose own range folds above
+none folded none instead and **deleted the rolling draft**, hand region included
+(measured 2026-09-29 at adfc5e1 on a stand-in API: v0.2.0 published on a
+descendant, the v0.3.0 draft standing, one `DELETE`); over what HEAD holds it
+steps to the version v0.2.0 already published and is refused at the floor with
+nothing written (`TestReleaseAtAnOlderCommitRefusesAtTheFloor`; the fold at an
+older coordinate is `TestSinceTagFrozenCoordinateSeesItsOwnTags` and, per line,
 `TestPackagesFrozenCoordinateSeesItsOwnTags`).
 
 One on a maintenance or side branch re-admits what that branch's releases
@@ -1839,49 +1844,46 @@ v1.9.2 and main answers v1.1.1 (`TestSinceTagMaintenanceBranchStepsItsOwnLine`,
 fixtures: google-cloud-go carries 32 tags its main does not hold — maintenance
 releases such as `storage/v1.61.5` on `release-storage-1.61.5` — and on that
 branch the old rule resolves main's `storage/v1.68.0` (measured 2026-09-29).
-This is git's answer, not a heuristic: the ancestry fact the footprint mapping
-below takes as *landed*. It is also the field's: `git describe`, GoReleaser's
-previous tag (`describe tags/<tag>^`), semantic-release (`git tag --merged
-<branch>`, highest version, under a `before` bound that is `below:`'s), and
-release-please (a release whose sha the branch's history lacks is skipped).
 
+**Refusing on a tag HEAD does not contain loses where the answer is known.**
 Refusing instead — take the highest tag anywhere, exit 4 when HEAD does not
 contain it — was the other candidate, and it loses where the answer is known.
-On a maintenance branch that refusal is permanent: every bare walk, every `bump
---range` step base and every backport pull's preview refuse there (measured
-2026-09-29 on a prototype of it against a stand-in API). That is a structural
-refusal, the shape #66 declined an exit for, and on the preview it is the
-refusal this section declines for an advisory surface, since it takes the
+On a maintenance branch that refusal is permanent: every bare walk, every
+`bump --range` step base and every backport pull's preview refuse there
+(measured 2026-09-29 on a prototype of it against a stand-in API). That is a
+structural refusal, the shape #66 declined an exit for, and on the preview it is
+the refusal this section declines for an advisory surface, since it takes the
 whole verdict comment down. It also kills the first tag-time notes of a new
 major whenever the previous major took a maintenance release above the fork:
 `notes --since-tag=below:v2.0.0` exited 4 where both other resolutions render
 the same body (the same prototype) — goreleaser's step dying behind a tag that
 already exists, t-s5n4, the failure `below:` exists to end.
 
-The published floor reads the **opposite** set on purpose: the releases
-listing, every published release on the line whether HEAD holds it or not. It
-answers a namespace question — what can still be published — and a tag name
-is taken wherever its commit sits (measured 2026-09-29: a published v0.3.0 the
-checkout lacks refuses v0.2.1 at 4). The two meet where they must. A published
-release outside HEAD's history at or above the next version is refused at the
-floor: the side branch's published v9.0.0 refuses main's v1.1.1, where the old
-rule drafted v9.1.0 (measured 2026-09-29) — and a hotfix published off the
-default branch is refused the same way, where the refusal is a price, not a
-catch (below). That is also why `release` never drafts a maintenance version:
-it writes only from the default branch (below), and even its dry run on
-`release/v1` is refused at the floor (v1.9.2 under a published v2.0.0,
-measured 2026-09-29). And a run at an older commit whose range folds above
-none is refused there whenever the release it runs behind was published from
-glyph's own verdict: the max-fold is monotone, and that release's range held
-this one.
+**The published floor reads the releases listing, not HEAD's history.** The
+published floor reads the **opposite** set on purpose: the releases listing,
+every published release on the line whether HEAD holds it or not. It answers a
+namespace question — what can still be published — and a tag name is taken
+wherever its commit sits (measured 2026-09-29: a published v0.3.0 the checkout
+lacks refuses v0.2.1 at 4). The two meet where they must. A published release
+outside HEAD's history at or above the next version is refused at the floor:
+the side branch's published v9.0.0 refuses main's v1.1.1, where the old rule
+drafted v9.1.0 (measured 2026-09-29) — and a hotfix published off the default
+branch is refused the same way, where the refusal is a price, not a catch
+(below). That is also why `release` never drafts a maintenance version: it
+writes only from the default branch (below), and even its dry run on
+`release/v1` is refused at the floor (v1.9.2 under a published v2.0.0, measured
+2026-09-29). And a run at an older commit whose range folds above none is
+refused there whenever the release it runs behind was published from glyph's
+own verdict: the max-fold is monotone, and that release's range held this one.
 
-What the refusal says is the operator's only guide off the floor, and its old
-text misled (t-hrfr case R4, 2026-11-27, on glyph-test-2: stray published
-releases v6.90.0 and v6.91.0 above a v0.1.x line). It said a deleted release's
-tag is permanently burned and offered "bump past it", which has no means: no
-flag sets the version, and no sigil steps a 0.1.x line past v6.91.0. One of
-three cold readers acted correctly — one refused to delete because of the burn
-and planned a bump to v6.92.0, one handed the decision back, one deleted
+**The floor's refusal lists every release at or above the version, and each
+escape.** What the refusal says is the operator's only guide off the floor, and
+its old text misled (t-hrfr case R4, 2026-11-27, on glyph-test-2: stray
+published releases v6.90.0 and v6.91.0 above a v0.1.x line). It said a deleted
+release's tag is permanently burned and offered "bump past it", which has no
+means: no flag sets the version, and no sigil steps a 0.1.x line past v6.91.0.
+One of three cold readers acted correctly — one refused to delete because of the
+burn and planned a bump to v6.92.0, one handed the decision back, one deleted
 v6.91.0 alone and left v6.90.0 as the next refusal. The burn is conditional:
 with immutable releases off, deleting a stray with its tag clears the floor
 (measured the same day on glyph-test-2: `release --dry-run` after the deletion
@@ -1893,7 +1895,10 @@ one cleared alone leaves the next to refuse on the following run, and gives
 each escape that has a means: a run behind them (a re-run at an older commit)
 needs nothing, one the line released off its branch is landed with a merge
 commit (`git merge -s ours`, below), one published by mistake is deleted with
-its tag. It names the read that tells the two deletions apart (`gh api
+its tag.
+
+**The floor's refusal names the immutable-releases read instead of making it.**
+The refusal names the read that tells the two deletions apart (`gh api
 repos/{owner}/{repo}/immutable-releases`, measured `"enabled":false` on glyph
 and glyph-test-2 and `true` on facet) instead of making it: the read needs admin
 access the release job's token lacks (GitHub's docs, not measured), so in CI it
@@ -1901,140 +1906,171 @@ would add a failure mode and an "unknown" arm for wording alone, and whether a
 listed release is the line's own or a mistake is a question glyph cannot answer
 whatever the setting says.
 
-The rule has three prices, each measured 2026-09-29 on a stand-in API:
+**The walk-base rule has three prices, each measured on a stand-in API.** The
+rule has three prices, each measured 2026-09-29 on a stand-in API: the three
+blocks below.
 
-- **A topic branch answers as of its fork point.** Forked between v1.0.0 and
-  v1.1.0, `bump --since-tag` answered v1.0.0 → v1.1.0 over a commit v1.1.0
-  shipped, where the old rule answered v1.1.1; forked at v1.0.0, `bump --range`
-  stepped v1.0.0 → v1.0.1 where the old rule stepped v1.1.0 → v1.1.1. No fleet
-  verdict runs there: `pr-verdict.yml` checks out the pull's base, sill's
-  `api-guard` runs `bump --range` on the pull's merge ref and reads `.level`
-  alone, and `fleet-preflight` walks `origin/HEAD` — and the authority rule
-  below already calls a walk from a non-default ref silently wrong. Ask for a
-  topic branch's verdict on its merge ref or on its base.
-- **A hotfix published off the default branch refuses main's patches at the
-  floor.** With v1.2.1 cut and published on a branch off v1.2.0, main's
-  history lacks the tagged commit whether main never takes the hotfix's change
-  or takes it by squash — to this rule the two are one input. A patch on main
-  then computes v1.2.1 from v1.2.0 and is refused at the floor (exit 4), on
-  every patch-level push until a minor lands, where the old rule drafted
-  v1.2.2. The escape is to land the tagged commit itself with a merge commit:
-  main then holds v1.2.1, and the next patch drafts v1.2.2. That merge brings
-  the hotfix's change with it; where main must not take it, `git merge -s
-  ours` records the tagged commit and keeps main's tree, with the same v1.2.2
-  (measured 2026-10-04 with `release --dry-run`: on both shapes two patches
-  were refused and a minor then drafted v1.3.0; after either merge the next
-  patch drafted v1.2.2).
-- **A stale writer is narrowed, not closed.** A release run behind its ref's
-  tip still writes from its older range, under either rule: at a docs-only `=`
-  commit behind a published v0.2.0 the range folds none, and the standing
-  v0.3.0 draft is deleted, hand region included; with no release between the
-  run and the tip, the v0.2.0 draft is retagged down to v0.1.1 at the older
-  sha. This rule closes only the case above — a range folding above none,
-  behind a release published from glyph's verdict. Closing the rest needs a
-  guard on the run's sha against its ref's tip, and no fleet incident asks for
-  one — recorded here, on the precedent of the laptop hole the authority rule
-  names.
+**A topic branch answers as of its fork point.** Forked between v1.0.0 and
+v1.1.0, `bump --since-tag` answered v1.0.0 → v1.1.0 over a commit v1.1.0
+shipped, where the old rule answered v1.1.1; forked at v1.0.0, `bump --range`
+stepped v1.0.0 → v1.0.1 where the old rule stepped v1.1.0 → v1.1.1. No fleet
+verdict runs there: `pr-verdict.yml` checks out the pull's base, sill's
+`api-guard` runs `bump --range` on the pull's merge ref and reads `.level`
+alone, and `fleet-preflight` walks `origin/HEAD` — and the authority rule below
+already calls a walk from a non-default ref silently wrong. Ask for a topic
+branch's verdict on its merge ref or on its base.
 
-The hole is named rather than closed. A later tag cut **by hand** below
-glyph's verdict escapes the monotone argument. And a tag outside HEAD's history
-that was never published — a bare `git tag` — at exactly the next version is
-invisible to the floor: the draft takes a name the tag already holds, and a
-publish binds the release to that tag's commit. This rule opens that collision
-where the old one stepped over the tag (measured 2026-09-29: an unmerged bare
-v1.2.1 hotfix tag, main drafting v1.2.1 where it drafted v1.2.2). Measured
-2026-09-29 on clones of 22 tagged fleet repositories: none holds a tag outside
-its default branch, and glyph-monorepo-test's 24 line tags are all on main, so
-closing it would guard a class the fleet does not have.
+**A hotfix published off the default branch refuses main's patches at the
+floor.** With v1.2.1 cut and published on a branch off v1.2.0, main's history
+lacks the tagged commit whether main never takes the hotfix's change or takes it
+by squash — to this rule the two are one input. A patch on main then computes
+v1.2.1 from v1.2.0 and is refused at the floor (exit 4), on every patch-level
+push until a minor lands, where the old rule drafted v1.2.2. The escape is to
+land the tagged commit itself with a merge commit: main then holds v1.2.1, and
+the next patch drafts v1.2.2. That merge brings the hotfix's change with it;
+where main must not take it, `git merge -s ours` records the tagged commit and
+keeps main's tree, with the same v1.2.2 (measured 2026-10-04 with
+`release --dry-run`: on both shapes two patches were refused and a minor then
+drafted v1.3.0; after either merge the next patch drafted v1.2.2).
 
+**A stale writer is narrowed, not closed.** A release run behind its ref's tip
+still writes from its older range, under either rule: at a docs-only `=` commit
+behind a published v0.2.0 the range folds none, and the standing v0.3.0 draft
+is deleted, hand region included; with no release between the run and the tip,
+the v0.2.0 draft is retagged down to v0.1.1 at the older sha. This rule closes
+only the case above — a range folding above none, behind a release published
+from glyph's verdict. Closing the rest needs a guard on the run's sha against
+its ref's tip, and no fleet incident asks for one — recorded here, on the
+precedent of the laptop hole the authority rule names.
+
+**A hand-cut tag escapes the monotone argument, a bare tag the floor.** The
+hole is named rather than closed. A later tag cut **by hand** below glyph's
+verdict escapes the monotone argument. And a tag outside HEAD's history that was
+never published — a bare `git tag` — at exactly the next version is invisible
+to the floor: the draft takes a name the tag already holds, and a publish binds
+the release to that tag's commit. This rule opens that collision where the old
+one stepped over the tag (measured 2026-09-29: an unmerged bare v1.2.1 hotfix
+tag, main drafting v1.2.1 where it drafted v1.2.2). Measured 2026-09-29 on
+clones of 22 tagged fleet repositories: none holds a tag outside its default
+branch, and glyph-monorepo-test's 24 line tags are all on main, so closing it
+would guard a class the fleet does not have.
+
+**A shallow checkout reads every tag, and `release` refuses its walk.**
+(mutation row `shallow-checkout-resolves-from-a-truncated-history`)
 A **shallow** checkout cannot say what its history holds: `--merged` stops at
 the depth, so a `--depth 1` clone with its tags fetched held none, and v2.0.0 →
-v2.1.0 read as v0.0.0 → v0.1.0 (measured 2026-09-29). A shallow checkout therefore reads
-every tag, the set this resolver read before, and the walk records it as unread
-(below), which `release` refuses. `actions/checkout` fetches no tags at a
-non-zero depth (glyph-test's `livefire.yml` records it), and every fleet release
-and preview step checks out with `fetch-depth: 0`. An unborn HEAD — a
-repository before its first commit — holds no tags and answers empty rather
-than failing, as the unfiltered listing did
-(`TestMergedTagsOnAnUnbornHEADIsEmpty`). An explicit `--since-tag=TAG` is
-untouched: naming a tag names the release being redone, and it is the escape
-on any branch. The rule's cost is two git calls per resolution — the shallow
-probe and `git tag --merged`, the dear one — once per declared line on a
-packages walk: `--merged` took 0.14 s over google-cloud-go's 7,935 tags without
-a commit-graph, which a fresh clone lacks, 0.03 s with one, against 0.01 s for
-the plain listing — about 29 s over its 204 lines at the fresh-clone rate
-(measured 2026-09-29). (Mutation rows
-`walk-base-reads-a-tag-head-does-not-contain`, `merged-tags-lists-every-tag`,
-`merged-tags-fails-on-an-unborn-head`,
-`shallow-checkout-resolves-from-a-truncated-history`.)
+v2.1.0 read as v0.0.0 → v0.1.0 (measured 2026-09-29). A shallow checkout
+therefore reads every tag, the set this resolver read before, and the walk
+records it as unread (below), which `release` refuses. `actions/checkout`
+fetches no tags at a non-zero depth (glyph-test's `livefire.yml` records it),
+and every fleet release and preview step checks out with `fetch-depth: 0`.
 
-A merge point is whatever commit GitHub named `merge_commit_sha` for the pull —
-the squash commit, a rebase-merge's last commit, or (the merge-commit button)
-the **merge commit itself**, whose `merge_commit_sha` is its own sha. One
-equality resolves all three. The walk therefore excludes **no commit** before
-that lookup: a merge point's subject, its parent count and its author are how
-GitHub *shapes a pointer*, not evidence about what it points at. Judging the
-shape first is what let one click on the merge button drop a whole PR out of both the version and the
-notes, silently, on the fleet repositories that allow the button (31 of 34 on
-2026-07-21, §7; t-7zt7); the message rules still apply, one step later, to any commit no pull
-request explains — which is how a local `git merge` stays skipped. Because
-`git log` runs without `--first-parent`, a merge-merged PR's own commits are
-walked beside its merge point; they resolve as *covered* by that PR (or, if the
-association lags, fold in on the fallback path), and a walk-wide SHA set counts
-each exactly once either way. That set holds the **canonical commit of every
-resolved pull** as well as its inner commits — a pull squash-merged *into* a
-topic branch leaves its own (never gitmoji-formed) squash subject inside the
-listing of the pull that later landed that branch, and re-reading it as a
-message wedged the release permanently. The price is one API round-trip per
-merge commit, including the local merges that resolve to nothing — the only way
-to tell the two apart is to ask.
+**An unborn HEAD holds no tags and answers empty.** (mutation row
+`merged-tags-fails-on-an-unborn-head`) An unborn HEAD — a repository before its
+first commit — holds no tags and answers empty rather than failing, as the
+unfiltered listing did (`TestMergedTagsOnAnUnbornHEADIsEmpty`).
 
-**The author excludes a message, never a merge point.** GitHub writes a squash
-commit under the name of whoever *opened* the pull, and a merge commit under
-whoever *pressed the button*: glyph#351, dependabot's gomod bump with
+**An explicit `--since-tag=TAG` is untouched by the walk-base rule.** An
+explicit `--since-tag=TAG` is untouched: naming a tag names the release being
+redone, and it is the escape on any branch.
+
+**The walk-base rule costs two git calls per resolution.** The rule's cost is
+two git calls per resolution — the shallow probe and `git tag --merged`, the
+dear one — once per declared line on a packages walk: `--merged` took 0.14 s
+over google-cloud-go's 7,935 tags without a commit-graph, which a fresh clone
+lacks, 0.03 s with one, against 0.01 s for the plain listing — about 29 s over
+its 204 lines at the fresh-clone rate (measured 2026-09-29).
+
+**A merge point is whatever commit GitHub named `merge_commit_sha` for the
+pull.** A merge point is whatever commit GitHub named `merge_commit_sha` for the
+pull — the squash commit, a rebase-merge's last commit, or (the merge-commit
+button) the **merge commit itself**, whose `merge_commit_sha` is its own sha.
+One equality resolves all three.
+
+**The walk excludes no commit before the merge-point lookup.** The walk
+therefore excludes **no commit** before that lookup: a merge point's subject,
+its parent count and its author are how GitHub *shapes a pointer*, not evidence
+about what it points at. Judging the shape first is what let one click on the
+merge button drop a whole PR out of both the version and the notes, silently, on
+the fleet repositories that allow the button (31 of 34 on 2026-07-21, §7;
+t-7zt7); the message rules still apply, one step later, to any commit no pull
+request explains — which is how a local `git merge` stays skipped. The price is
+one API round-trip per merge commit, including the local merges that resolve to
+nothing — the only way to tell the two apart is to ask.
+
+**A walk-wide SHA set counts each commit once, every pull's canonical commit
+included.** Because `git log` runs without `--first-parent`, a merge-merged PR's
+own commits are walked beside its merge point; they resolve as *covered* by that
+PR (or, if the association lags, fold in on the fallback path), and a walk-wide
+SHA set counts each exactly once either way. That set holds the **canonical
+commit of every resolved pull** as well as its inner commits — a pull
+squash-merged *into* a topic branch leaves its own (never gitmoji-formed) squash
+subject inside the listing of the pull that later landed that branch, and
+re-reading it as a message wedged the release permanently.
+
+**The author excludes a message, never a merge point.** (mutation row
+`walk-skips-an-excluded-authors-merge-point`) GitHub writes a squash commit
+under the name of whoever *opened* the pull, and a merge commit under whoever
+*pressed the button*: glyph#351, dependabot's gomod bump with
 `hub-fleet-repin[bot]`'s re-pin pushed onto its branch, landed as 86eab14 —
 author `dependabot[bot]`, committer `GitHub`, merged by a human (measured
 2026-11-15: `pulls/351`, `pulls/351/commits`, `commits/86eab14`; the second
-committer there is another automation, and a *human's* commit on a bot's pull is
-not measured live — the tests stand one in). So the author of a merge point says
-nothing of who wrote the commits inside, and an `exclude_authors` author's commit
-on the released branch is asked about like any other. It resolves to the pull it
-merged exactly when that pull's listing holds a commit by someone else; the pull
-then expands as any pull does, its excluded commits still excluded one by one —
-no message of theirs is judged and none moves a version. A listing of excluded
-authors alone, or no pull at all, leaves the commit what it was: one commit under
-its own sha, out of the fold, the notes' to show, standing aside for nothing. The
-routine bot pull is therefore never an expansion
-(`TestSinceTagExcludedAuthorsOwnPullIsNotExpanded`). Unexpanded is not unread: the
-pull still landed what it lists, and the walk records that at its merge point as
-the read-back does for a pull behind the base, so a pull stacked on a bot's own
-pull does not show the bot's commit a second time
-(`TestSinceTagStackedOverAnExcludedAuthorsOwnPullShowsItsCommitOnce`). One
-listing cannot say that nobody else committed to it — one at GitHub's cap of 250,
-where a human's commit may sit past the cap — so it expands, and is the truncated
-listing any capped pull is: `release` refuses at 4 under the truncation's own
-clause, where unexpanded a bot-pressed merge commit over it was a lost pull no
-re-run cleared and the squash a silent none
-(`TestSinceTagExcludedAuthorsCappedListingIsTruncatedNotLost`). glyph#351 itself is not
-one: `hub-fleet-repin[bot]` is no `exclude_authors` entry, so #351 expands — its
-`=` re-pin joins the walk and the notes cite dependabot's own commit subject under
-#351 where they cited the squash's title, the verdict unmoved (glyph main at
-c06e426, the same day). Until t-saky the author
-gated the lookup itself, to keep the fleet's daily sync push off the API, and
-that hid two shapes. A human's fix pushed onto dependabot's branch landed under
-the bot's name, and `bump` answered `0 commit(s) participate` at exit 1 with no
-warning (`TestSinceTagExcludedAuthorsSquashExpandsAPullSomeoneElseCommittedTo`).
-And a merge commit an automation pressed was skipped while the pull's commits
-stood aside for it: a NOT-counted warning from `bump` and `notes`, and `release`
-at exit 4, on every run (`TestSinceTagExcludedAuthorsMergeCommitResolvesItsPull`).
+committer there is another automation, and a *human's* commit on a bot's pull
+is not measured live — the tests stand one in). So the author of a merge point
+says nothing of who wrote the commits inside, and an `exclude_authors` author's
+commit on the released branch is asked about like any other. Until t-saky the
+author gated the lookup itself, to keep the fleet's daily sync push off the API,
+and that hid two shapes. A human's fix pushed onto dependabot's branch landed
+under the bot's name, and `bump` answered `0 commit(s) participate` at exit 1
+with no warning
+(`TestSinceTagExcludedAuthorsSquashExpandsAPullSomeoneElseCommittedTo`). And a
+merge commit an automation pressed was skipped while the pull's commits stood
+aside for it: a NOT-counted warning from `bump` and `notes`, and `release` at
+exit 4, on every run (`TestSinceTagExcludedAuthorsMergeCommitResolvesItsPull`).
 Rejected: refusing the squash shape at 4 as the merge-commit shape was refused,
 which turns every bot pull a human touches into a red release. The price is the
 lookup every commit pays, and the listing for a bot's commit that resolves: one
-request for a direct push, two for a bot's own squash; the whole-history cap and
-the PR side's window count an excluded author's commit with the rest. Under the
-API's lag a bot's commit joins the walk with a warning that a pull it may have
-merged went unresolved, and a bot's merge commit is the unresolved merge point
-any merge commit is (`TestSinceTagExcludedAuthorsCommitUnknownToGitHubIsSaid`).
+request for a direct push, two for a bot's own squash; the whole-history cap
+and the PR side's window count an excluded author's commit with the rest.
+
+**An excluded author's commit resolves exactly when its pull lists someone
+else's.** (mutation rows `walk-expands-an-excluded-authors-own-pull`,
+`walk-stands-an-excluded-authors-commit-aside`) An excluded author's commit
+resolves to the pull it merged exactly when that pull's listing holds a commit
+by someone else; the pull then expands as any pull does, its excluded commits
+still excluded one by one — no message of theirs is judged and none moves a
+version. A listing of excluded authors alone, or no pull at all, leaves the
+commit what it was: one commit under its own sha, out of the fold, the notes'
+to show, standing aside for nothing. The routine bot pull is therefore never an
+expansion (`TestSinceTagExcludedAuthorsOwnPullIsNotExpanded`). glyph#351 itself
+is not one: `hub-fleet-repin[bot]` is no `exclude_authors` entry, so #351
+expands — its `=` re-pin joins the walk and the notes cite dependabot's own
+commit subject under #351 where they cited the squash's title, the verdict
+unmoved (glyph main at c06e426, the same day).
+
+**An excluded author's unexpanded pull is not unread: it landed what it
+lists.** (mutation rows `walk-leaves-an-excluded-authors-own-listing-unlanded`,
+`walk-read-back-lands-nothing-for-an-unexpanded-pull`) Unexpanded is not
+unread: the pull still landed what it lists, and the walk records that at its
+merge point as the read-back does for a pull behind the base, so a pull stacked
+on a bot's own pull does not show the bot's commit a second time
+(`TestSinceTagStackedOverAnExcludedAuthorsOwnPullShowsItsCommitOnce`).
+
+**An excluded author's capped listing expands and is truncated, not lost.**
+(mutation row `walk-declines-an-excluded-authors-capped-listing`) One listing
+cannot say that nobody else committed to it — one at GitHub's cap of 250, where
+a human's commit may sit past the cap — so it expands, and is the truncated
+listing any capped pull is: `release` refuses at 4 under the truncation's own
+clause, where unexpanded a bot-pressed merge commit over it was a lost pull no
+re-run cleared and the squash a silent none
+(`TestSinceTagExcludedAuthorsCappedListingIsTruncatedNotLost`).
+
+**An excluded author's commit is unknown like any other under the API's lag.**
+(mutation rows `walk-excluded-authors-lagging-commit-goes-unsaid`,
+`walk-excluded-authors-unknown-commit-is-not-counted-unknown`) Under the API's
+lag a bot's commit joins the walk with a warning that a pull it may have merged
+went unresolved, and a bot's merge commit is the unresolved merge point any
+merge commit is (`TestSinceTagExcludedAuthorsCommitUnknownToGitHubIsSaid`).
 Asked about like any other, it is also unknown like any other: a range holding
 excluded authors' commits alone, every one answered 422, is the all-unknown walk
 (below, "fails loud") — `release` refuses at 4 where it answered "no release" at
@@ -2042,16 +2078,11 @@ excluded authors' commits alone, every one answered 422, is the all-unknown walk
 else's fix and the walk read none of it; beside one commit GitHub knows it is a
 single lagging commit and the release goes ahead under the warning
 (`TestReleaseExcludedAuthorsCommitsAllUnknownIsRefused`).
-One reader, `walk.resolve`, answers for the walk's expansion and for the
-read-back below, so a commit one of them takes for a merge point the other does
-too. (Mutation rows `walk-skips-an-excluded-authors-merge-point`,
-`walk-expands-an-excluded-authors-own-pull`,
-`walk-stands-an-excluded-authors-commit-aside`,
-`walk-excluded-authors-lagging-commit-goes-unsaid`,
-`walk-leaves-an-excluded-authors-own-listing-unlanded`,
-`walk-read-back-lands-nothing-for-an-unexpanded-pull`,
-`walk-declines-an-excluded-authors-capped-listing`,
-`walk-excluded-authors-unknown-commit-is-not-counted-unknown`.)
+
+**One reader, `walk.resolve`, answers for the walk's expansion and the
+read-back.** One reader, `walk.resolve`, answers for the walk's expansion and
+for the read-back below, so a commit one of them takes for a merge point the
+other does too.
 
 **A pull's listing is governed by the walk's range, not by the pull.** The
 listing is the pull's *entire* history and knows nothing of the range, so
@@ -2060,56 +2091,69 @@ with a version tag cut *inside* a landed pull's footprint, commits that shipped
 under that tag came back for a second release — exit 0, empty stderr, a minor
 manufactured out of released work (t-8xsb). Before anything is parsed, each
 listed commit is therefore mapped to **where it landed on the released branch**,
-and the range decides. The mapping is git's, not a guess, and it is two questions
-rather than three shapes. First, did this commit land under its **own SHA**? The
-merge button leaves the pull's commits on the branch verbatim, so a listed SHA the
-repository holds and that is an ancestor of `HEAD` landed as itself. Then, of
-**whatever is left**: does it align against the run a rebase would have written?
-A rebase rewrites what it replays but preserves the messages and the order, and
-GitHub names the last of the run as `merge_commit_sha`, so the first-parent
-commits ending there align positionally with the unplaced entries — an alignment
-**verified message by message and abandoned whole** unless every one matches. A
-squash left no footprint at all, reaches that alignment with the whole listing and
-fails it, and the pull alone governs it exactly as before, unless another pull landed
-it (below, "A stacked pull lists what its base landed"). A commit that landed outside
-the range is dropped with a `::notice::` naming it, and one that landed inside
-is folded **under its on-branch SHA** — which also retires a defect of its own,
-since a rebase-merged pull used to put its pre-rebase SHAs, which exist on no
-branch, into the notes. The fold then establishes what the notes may cite: the
-pull **beside** the landed sha wherever one resolved, and for a footprint-less
-commit — the squash arm, whose listed shas exist on no branch and were published
-anyway (t-xxhj: a live release body cited two shas `git branch -r --contains`
-answers nothing for) — the pull **alone**, the one address that outlives the
-squash. Beside, never instead: within one pull the pull number is the same for
-every entry, so the sha is the only thing that could tell their citations apart,
-and a template placing it *instead* of the pull would address a squash's entries
-by shas no branch holds. What actually reaches a body is `note.line`'s decision,
-not glyph's — the fold binds `$pr` and `$hash`, and both shipped presets place
-`$pr` alone inside an optional span, so a line reads `- subject (#123)` and
-drops the parens with the pull (§3). v1's hardcoded `(#123, abc1234)` is not
-`$[ ($pr, $hash)]` today: a span renders only when every placeholder inside it
-resolves (§3), so that one span reads `(#123, abc1234)` for a pull's commit
-whose sha a branch holds and drops the whole citation from a squash entry,
-whose `$hash` is blank, and from a direct push, which has no `$pr` (measured
-2026-11-24 by swapping it into the fixtures of
-`TestPreviewNotesCiteThePullUnderReview` and
+and the range decides.
+
+**The landing mapping is git's: two questions rather than three shapes.** The
+mapping is git's, not a guess, and it is two questions rather than three shapes.
+First, did this commit land under its **own SHA**? The merge button leaves the
+pull's commits on the branch verbatim, so a listed SHA the repository holds and
+that is an ancestor of `HEAD` landed as itself. Then, of **whatever is left**:
+does it align against the run a rebase would have written? A rebase rewrites
+what it replays but preserves the messages and the order, and GitHub names the
+last of the run as `merge_commit_sha`, so the first-parent commits ending there
+align positionally with the unplaced entries — an alignment **verified message
+by message and abandoned whole** unless every one matches. A squash left no
+footprint at all, reaches that alignment with the whole listing and fails it,
+and the pull alone governs it exactly as before, unless another pull landed it
+(below, "A stacked pull lists what its base landed").
+
+**A landed commit is dropped outside the range, folded on-branch inside it.** A
+commit that landed outside the range is dropped with a `::notice::` naming it,
+and one that landed inside is folded **under its on-branch SHA** — which also
+retires a defect of its own, since a rebase-merged pull used to put its
+pre-rebase SHAs, which exist on no branch, into the notes.
+
+**The notes may cite the pull beside a landed sha, a squash's pull alone.** The
+fold then establishes what the notes may cite: the pull **beside** the landed
+sha wherever one resolved, and for a footprint-less commit — the squash arm,
+whose listed shas exist on no branch and were published anyway (t-xxhj: a live
+release body cited two shas `git branch -r --contains` answers nothing for) —
+the pull **alone**, the one address that outlives the squash. Beside, never
+instead: within one pull the pull number is the same for every entry, so the
+sha is the only thing that could tell their citations apart, and a template
+placing it *instead* of the pull would address a squash's entries by shas no
+branch holds.
+
+**What reaches a release body is `note.line`'s decision, not glyph's.** What
+actually reaches a body is `note.line`'s decision, not glyph's — the fold binds
+`$pr` and `$hash`, and both shipped presets place `$pr` alone inside an
+optional span, so a line reads `- subject (#123)` and drops the parens with the
+pull (§3). v1's hardcoded `(#123, abc1234)` is not `$[ ($pr, $hash)]` today: a
+span renders only when every placeholder inside it resolves (§3), so that one
+span reads `(#123, abc1234)` for a pull's commit whose sha a branch holds and
+drops the whole citation from a squash entry, whose `$hash` is blank, and from a
+direct push, which has no `$pr` (measured 2026-11-24 by swapping it into the
+fixtures of `TestPreviewNotesCiteThePullUnderReview` and
 `TestNotesSinceTagCiteASquashedCommitByItsPullAlone`). The two-span
-`$[ ($pr)]$[ $hash]` is the form that cites a squash entry by its pull alone
-and a direct push by its sha. Both git questions can also fail to answer, and a
-failure never reads as "never landed" where git signals it: a listed sha whose
-object this clone holds and **cannot read** — empty, truncated, not zlib, under
-a file or fan-out directory git cannot open — answers `missing` to `cat-file
---batch-check` and `128` to `merge-base` exactly as a sha the store does not
-hold (a body that does not parse answers `commit` to the batch and dies at
-`merge-base`'s probe one step later), and read as absent it had no landing
-site, the in-range merge point governed it, and a released commit was counted
-again at exit `0` (measured on the tree before fix round 2 of this change,
-2026-11-08; t-9bqf). What git gives that tells the two apart is on stderr: the
-`error:` severity line it writes for the first and not the second, so that line
-is the signal — read as severity under `LC_ALL=C`, never as text, since
-`warning:` and trace output are stderr too, and found anywhere in stderr, since
-trace lines come first — and the walk fails at `4` carrying it, with nothing
-extra asked of a store that reads (`TestHaveFailsOnAHeldObjectGitCannotRead`,
+`$[ ($pr)]$[ $hash]` is the form that cites a squash entry by its pull alone and
+a direct push by its sha.
+
+**Where git signals a failure, the walk fails at 4, never reading "never
+landed".** Both git questions can also fail to answer, and a failure never reads
+as "never landed" where git signals it: a listed sha whose object this clone
+holds and **cannot read** — empty, truncated, not zlib, under a file or fan-out
+directory git cannot open — answers `missing` to `cat-file --batch-check` and
+`128` to `merge-base` exactly as a sha the store does not hold (a body that does
+not parse answers `commit` to the batch and dies at `merge-base`'s probe one
+step later), and read as absent it had no landing site, the in-range merge point
+governed it, and a released commit was counted again at exit `0` (measured on
+the tree before fix round 2 of this change, 2026-11-08; t-9bqf). What git gives
+that tells the two apart is on stderr: the `error:` severity line it writes for
+the first and not the second, so that line is the signal — read as severity
+under `LC_ALL=C`, never as text, since `warning:` and trace output are stderr
+too, and found anywhere in stderr, since trace lines come first — and the walk
+fails at `4` carrying it, with nothing extra asked of a store that reads
+(`TestHaveFailsOnAHeldObjectGitCannotRead`,
 `TestSinceTagFailsOnAReleasedCommitGitCannotRead`,
 `TestHeldObjectSignalIsFoundBehindStderrNoise`,
 `TestHeldObjectSignalIsReadUnderThePinnedLocale`, mutation rows
@@ -2117,12 +2161,17 @@ extra asked of a store that reads (`TestHaveFailsOnAHeldObjectGitCannotRead`,
 `gitsource-held-object-signal-is-any-stderr`,
 `gitsource-held-object-signal-is-the-first-line-only`,
 `gitsource-stderr-readers-run-in-the-users-locale`; the mechanism and what it
-was measured against are at `gitsource.errorLine`). The same line is read off
-`merge-base`'s honest no: for a commit gone from the middle of the history, git
-≤ 2.40 exits `1` beside `error: Could not read …` where 2.54 and later exit
-`128`, so an exit `1` that carries an `error:` line is git failing, quoted, not
-a NO (`TestIsAncestorFailsWhereGitCouldNotAnswer`, mutation row
-`gitsource-is-ancestor-reads-an-exit-1-with-an-error-line-as-the-no`). The
+was measured against are at `gitsource.errorLine`).
+
+**An exit `1` from `merge-base` carrying an `error:` line is git failing.** The
+same line is read off `merge-base`'s honest no: for a commit gone from the
+middle of the history, git ≤ 2.40 exits `1` beside `error: Could not read …`
+where 2.54 and later exit `128`, so an exit `1` that carries an `error:` line is
+git failing, quoted, not a NO (`TestIsAncestorFailsWhereGitCouldNotAnswer`,
+mutation row
+`gitsource-is-ancestor-reads-an-exit-1-with-an-error-line-as-the-no`).
+
+**`gitsource.namesCommit` takes the peel's `128` apart with `cat-file -e`.** The
 `128` of `cat-file -t rev^{}` is taken apart the same way in
 `gitsource.namesCommit`, paired there with `cat-file -e`: its exit `0` against
 the peel's `128` is an object the store holds and git could not read without
@@ -2130,95 +2179,107 @@ saying so, and it runs only on that failure path, so a healthy repository pays
 nothing (`TestNamesCommitSeesAnUnopenableObjectGitIsSilentAbout`, mutation row
 `gitsource-names-commit-reads-a-held-object-git-is-silent-about-as-no-commit`).
 
-**Where git writes nothing, glyph cannot see**, and these are stated limits,
-not guarantees. git 2.39 and earlier write no `error:` line for a loose object
-the user cannot open — a mode 000 file or fan-out directory, the shape a fetch
-run as another user under umask 077 leaves — because object-file.c gained its
-`error_errno` on an open failure in 2.40.0 (measured on 2.39.5 against 2.40.1,
-2.54.0 and 2.56.0; Debian 12 ships 2.39.5). Under such a git `cat-file -e`
-still catches the file for `namesCommit`'s callers, the fan-out directory
-reads as nothing in the store, and `have` — which has no second signal, since
-`%(objectsize:disk)` is a stat too and would cost a process per walk step that
-has a missing sha, which is every squash — reads both as absent. An object in
-a pack whose `.idx` or `.pack` cannot be opened reads as absent to every probe
-on every version measured: `cat-file -t` dies `128` silently, the batch answers
-`missing`, `cat-file -e` exits `1`. The claim that holds is the narrow one: a
-held object never reads as absent where git signals it could not read it.
+**Where git writes nothing, glyph cannot see.** These are stated limits, not
+guarantees. git 2.39 and earlier write no `error:` line for a loose object the
+user cannot open — a mode 000 file or fan-out directory, the shape a fetch run
+as another user under umask 077 leaves — because object-file.c gained
+its `error_errno` on an open failure in 2.40.0 (measured on 2.39.5
+against 2.40.1, 2.54.0 and 2.56.0; Debian 12 ships 2.39.5). Under such a git
+`cat-file -e` still catches the file for `namesCommit`'s callers, the fan-out
+directory reads as nothing in the store, and `have` — which has no second
+signal, since `%(objectsize:disk)` is a stat too and would cost a process per
+walk step that has a missing sha, which is every squash — reads both as
+absent. An object in a pack whose `.idx` or `.pack` cannot be opened reads as
+absent to every probe on every version measured: `cat-file -t` dies `128`
+silently, the batch answers `missing`, `cat-file -e` exits `1`. The claim that
+holds is the narrow one: a held object never reads as absent where git signals
+it could not read it.
 
-A store git reports as not all there fails the same way: an alternates entry
-— `objects/info/alternates` or `GIT_ALTERNATE_OBJECT_DIRECTORIES` — naming a
-directory that is gone makes git write `error: object directory … does not
-exist` on every object read, at exit `0` with the answer intact (and git 2.56
-writes it on an unknown name as well, so there a dangling `origin/HEAD` over
-such a store reads as this failure rather than as the set-head advice §7
-names). glyph cannot vouch for an absence there, so `have` fails where a
-listed sha came back `missing`, `isAncestor` on its no and `namesCommit` on
-any `error:` line, each quoting git's line so the reader knows what to fix —
-and each answers where nothing was absent
+**Under a store git reports as not all there, glyph cannot vouch for an
+absence.** A store git reports as not all there fails the same way: an
+alternates entry — `objects/info/alternates` or
+`GIT_ALTERNATE_OBJECT_DIRECTORIES` — naming a directory that is gone makes git
+write `error: object directory … does not exist` on every object read, at exit
+`0` with the answer intact (and git 2.56 writes it on an unknown name as well,
+so there a dangling `origin/HEAD` over such a store reads as this failure rather
+than as the set-head advice §7 names). glyph cannot vouch for an absence there,
+so `have` fails where a listed sha came back `missing`, `isAncestor` on its no
+and `namesCommit` on any `error:` line, each quoting git's line so the reader
+knows what to fix — and each answers where nothing was absent
 (`TestHaveUnderGoneAlternatesAnswersWhereNothingIsMissing`, mutation row
 `gitsource-have-fails-a-full-listing-under-gone-alternates`). In the installed
 pre-push hook that `4` is the pass-through the hooks give every non-gate
 failure by contract (only `3` blocks; README's hook section), so CI's lint
-stays the gate. A **shallow** checkout cannot answer the question at all
-(a commit git does not have is indistinguishable from one that never landed), so
-the walk says so once and falls back to expanding whole listings — and, since it
-knows the answer it gave was a guess, records the checkout as one it could not
-read (below). That probe is taken once per walk, before any expansion, rather
-than lazily on the first pull that expands: a walk where nothing resolves is
-still a walk over a truncated history, and it was the one that never asked.
-Under `[[packages]]` the truncation reaches one more question — which files a
-commit's own diff touches — and §4.1 answers it for the boundary commit, the
-one whose parents the clone does not hold.
+stays the gate.
 
-The order of those two questions matters, and so does the fact that the second is
-asked of **what the first did not place** rather than only when it placed nothing.
-Reading a listing as all-verbatim *or* all-rewritten was wrong in both directions,
-and both were measured against the live API rather than argued (`glyph-test`,
-t-7h15). A listing can be **mixed**: GitHub computes it against a *stored* base
-SHA instead of re-deriving one, so a stacked pull keeps listing its base pull's
-commits after those land verbatim through the merge button — and short-circuiting
-there left every *rebased* entry of that pull with no landing site, which is to say
-ungoverned by the range. That is t-8xsb reappearing inside the fix for t-8xsb:
-`minor` out of work released a tag earlier, exit 0, no warning, notes citing
-pre-rebase SHAs. And a rebase does **not** replay everything it is handed: it drops
-the merge commit that "merge `main` into the branch" leaves behind, GitHub permits
-rebase-merge over one, and that entry — listed, landing nowhere — made the count
-wrong and abandoned a mapping that was otherwise exact. It is kept out of the
-alignment on its **parent count** (two or more `Parents`), so nothing downstream needs
-it placed. What can still fail to align
-is a rebase that dropped a commit it was asked to replay — one already upstream, or
-one that rebased empty — which stays indistinguishable from a squash and stays quiet
-(below). *Can*, not *must*: the commonest drop is a change whose duplicate sits on
-`main` directly under the replayed run, and there the window reaches one commit
-deeper, the messages verify, and the entry maps to the landing that made its replay
-redundant — the ratified double-landing answer, next.
+**A shallow checkout, probed once per walk, falls back to whole listings.**
+A **shallow** checkout cannot answer the question at all (a commit git does not
+have is indistinguishable from one that never landed), so the walk says so once
+and falls back to expanding whole listings — and, since it knows the answer it
+gave was a guess, records the checkout as one it could not read (below). That
+probe is taken once per walk, before any expansion, rather than lazily on the
+first pull that expands: a walk where nothing resolves is still a walk over a
+truncated history, and it was the one that never asked. Under `[[packages]]`
+the truncation reaches one more question — which files a commit's own diff
+touches — and §4.1 answers it for the boundary commit, the one whose parents
+the clone does not hold.
 
-**A change that landed twice keeps the landing git states** (ratified, t-nsww).
+**The rebase alignment is asked of unplaced entries, merge commits kept out.**
+The order of those two questions matters, and so does the fact that the second
+is asked of **what the first did not place** rather than only when it placed
+nothing. Reading a listing as all-verbatim *or* all-rewritten was wrong in both
+directions, and both were measured against the live API rather than argued
+(`glyph-test`, t-7h15). A listing can be **mixed**: GitHub computes it against a
+*stored* base SHA instead of re-deriving one, so a stacked pull keeps listing
+its base pull's commits after those land verbatim through the merge button —
+and short-circuiting there left every *rebased* entry of that pull with no
+landing site, which is to say ungoverned by the range. That is t-8xsb
+reappearing inside the fix for t-8xsb: `minor` out of work released a tag
+earlier, exit 0, no warning, notes citing pre-rebase SHAs. And a rebase
+does **not** replay everything it is handed: it drops the merge commit that
+"merge `main` into the branch" leaves behind, GitHub permits rebase-merge over
+one, and that entry — listed, landing nowhere — made the count wrong and
+abandoned a mapping that was otherwise exact. It is kept out of the alignment on
+its **parent count** (two or more `Parents`), so nothing downstream needs it
+placed.
+
+**A dropped replay can still fail to align, and then stays quiet.** What can
+still fail to align is a rebase that dropped a commit it was asked to replay —
+one already upstream, or one that rebased empty — which stays indistinguishable
+from a squash and stays quiet (below). *Can*, not *must*: the commonest drop is
+a change whose duplicate sits on `main` directly under the replayed run, and
+there the window reaches one commit deeper, the messages verify, and the entry
+maps to the landing that made its replay redundant — the ratified double-landing
+answer, next.
+
+**A change that landed twice keeps the landing git states.** (ratified, t-nsww)
 Both doubles occur in the wild: a rebase-merged pull's *original* commit later
 reaches `main` verbatim through another pull — the stored-base listing above is
 how the entry outlives its own landing — and a branch carries a commit, its own
 SHA or a cherry-pick, whose change is already on `main`, so the rebase drops it.
 Either way one listed entry has two defensible landing sites: where git says the
-change sits on the branch, and the copy this pull's own rebase wrote. The mapping
-keeps git's answer — an ancestor SHA landed *as itself* whoever landed it, and a
-dropped replay aligns to the commit that made it redundant — because the first is
-a fact and the second a message-verified alignment, while "this pull's copy is
-the real landing" is an intent git nowhere records: precisely the guess this
-mechanism exists to remove. The two readings reach different verdicts only when
-the landings straddle the walk's base — the pull's copy in range, the other under
-an earlier tag — and there git's answer maps the entry to the released landing,
-which the range drops with its notice instead of counting the change again
-through the in-range copy. The pull's-copy reading re-releases it: t-8xsb's
-silence, one shape over.
+change sits on the branch, and the copy this pull's own rebase wrote. The
+mapping keeps git's answer — an ancestor SHA landed *as itself* whoever landed
+it, and a dropped replay aligns to the commit that made it redundant — because
+the first is a fact and the second a message-verified alignment, while "this
+pull's copy is the real landing" is an intent git nowhere records: precisely the
+guess this mechanism exists to remove. The two readings reach different verdicts
+only when the landings straddle the walk's base — the pull's copy in range, the
+other under an earlier tag — and there git's answer maps the entry to the
+released landing, which the range drops with its notice instead of counting the
+change again through the in-range copy. The pull's-copy reading re-releases it:
+t-8xsb's silence, one shape over.
 
-This also restores the intuitive **wedge escape**. A lint failure inside a
-resolved pull is hard (Q1, below), and it used to be escapable only by cutting a
-base at or past the pull's *merge point*, because expanding re-read the whole
-listing however far past the offending commit the tag sat — so clearing the wedge
-threw away every good commit in between. Now a base at or past the **offending
-commit** clears it, and the error says so; only a squash-merged pull, whose
-commits exist nowhere but the API, still sends the operator to its merge point
-(which is its one commit on `main` anyway).
+**A lint wedge clears at the offending commit, a squash's at its merge point.**
+The landing mapping also restores the intuitive **wedge escape**. A lint
+failure inside a resolved pull is hard (Q1, below). Now a base at or past
+the **offending commit** clears it, and the error says so; only a
+squash-merged pull, whose commits exist nowhere but the API, still sends the
+operator to its merge point (which is its one commit on `main` anyway). The lint
+failure used to be escapable only by cutting a base at or past the pull's
+*merge point*, because expanding re-read the whole listing however far past the
+offending commit the tag sat — so clearing the wedge threw away every good
+commit in between.
 
 **A stacked pull lists what its base landed** (t-ypxb). The two questions answer
 for a landing the listing can show, and a stacked pull's base left none it can.
