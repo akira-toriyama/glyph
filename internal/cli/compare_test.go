@@ -9,9 +9,10 @@ import (
 	"github.com/akira-toriyama/glyph/v6/internal/testutil"
 )
 
-// This file pins the compare link (DESIGN §4, "The compare link"; §4.1 per
-// line): a body glyph renders from a walk that resolved a TAG base closes its
-// notes with `**Full Changelog**: https://<host>/<owner>/<repo>/compare/<base>...<end>`.
+// This file pins the compare link (DESIGN §4, "The compare link closes a
+// non-empty notes body whose walk resolved a tag base"; §4.1 per line): a
+// body glyph renders from a walk that resolved a TAG base closes its notes
+// with `**Full Changelog**: https://<host>/<owner>/<repo>/compare/<base>...<end>`.
 // usePR points GITHUB_API_URL at an httptest server, so <host> is 127.0.0.1
 // (apiHost drops the port) and the repository is akira-toriyama/glyph.
 

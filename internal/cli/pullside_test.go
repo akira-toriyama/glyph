@@ -13,11 +13,12 @@ import (
 )
 
 // This file pins what --pr reads of an open pull (walk.Walker.OpenPull; DESIGN
-// §4, "A stacked pull lists what its base landed"): the listing less every
-// commit another pull already landed on the released branch, read back from
-// the listing's fork to HEAD. A stacked pull carries its base pull's commits
-// after the base merges, and read whole the PR side promises what the release
-// walk then refuses to give (t-vc8c: glyph-test-2#7 over #6).
+// §4, "`--pr` reads a pull's listing through the walk's read-back"): the
+// listing less every commit another pull already landed on the released
+// branch, read back from the listing's fork to HEAD. A stacked pull carries
+// its base pull's commits after the base merges, and read whole the PR side
+// promises what the release walk then refuses to give (t-vc8c: glyph-test-2#7
+// over #6).
 
 // TestPullSideDropsWhatAnotherPullLanded: #9 is stacked on #1 and lists #1's
 // commits; preview's PR side, bump --pr and notes --pr count #9's own commit
