@@ -726,86 +726,97 @@ broken `.git/config`) stays 4 with git's message on every verdict command and on
 A rule is only as good as the text it is applied to, and at the commit-msg hook
 that text is **not** the message. git runs the hook BEFORE its own cleanup, so
 the file still holds whatever the editor left: the template, the status block,
-and under `-v` a scissors line with the entire diff below it. `cleanup.Apply`
-reduces that file to the message git will record, and only the authoring path
-calls it (`--stdin`, and doctor's replay of it). A `--range` walk reads
-`git log %B`, which git has already cleaned — into git's shape, not the hook's:
-git records a cleaned message with a closing newline, and `cleanup.Apply`
-returns the text without one. Go's `$` without
-`(?m)` matches only at the very end of the text, so a pattern ending in `$` —
-the natural way to say the sigil form is the whole subject line — passed a
-one-line subject at the hook and refused the same commit at `lint --range` and
-`bump --range` (t-3p3k, measured); and GitHub's copy of a message never carries
-the newline (measured 2026-09-29 on glyph#246: af7ee18's local `%B` ends in
-one, its entry in the pull's commit listing does not). `gitsource` strips
-exactly that one newline where it parses a record, so every reader of local
-history — `lint --range`, the pre-push hook, `bump`, `notes`, `release` and
-`preview`'s walk — judges the text the hook judged (the one reader of the
-other text is the trailer parser, which reads `RawCommit.Recorded`, the
-record with its newline, because git's end-of-message rules are byte rules —
-§3), and a verbatim message
+and under `-v` a scissors line with the entire diff below it.
+
+**`cleanup.Apply` reduces the hook's file to the message git will record.** Only
+the authoring path calls it (`--stdin`, and doctor's replay of it).
+
+**Every reader of local history judges the text the hook judged.** A `--range`
+walk reads `git log %B`, which git has already cleaned — into git's shape, not
+the hook's: git records a cleaned message with a closing newline, and
+`cleanup.Apply` returns the text without one. `gitsource` strips exactly that
+one newline where it parses a record, so every reader of local history —
+`lint --range`, the pre-push hook, `bump`, `notes`, `release` and `preview`'s
+walk — judges the text the hook judged (the one reader of the other text is the
+trailer parser, which reads `RawCommit.Recorded`, the record with its newline,
+because git's end-of-message rules are byte rules — §3), and a verbatim message
 keeps trailing blank lines of its own
-(`TestEndAnchoredPatternGetsOneVerdictAtTheHookAndInTheRange` asserts a
-matching and a non-matching message at both gates; mutation row
-`gitsource-log-keeps-the-record-newline.patch`).
+(`TestEndAnchoredPatternGetsOneVerdictAtTheHookAndInTheRange` asserts a matching
+and a non-matching message at both gates; mutation row
+`gitsource-log-keeps-the-record-newline.patch`). Go's `$` without `(?m)` matches
+only at the very end of the text, so a pattern ending in `$` — the natural way
+to say the sigil form is the whole subject line — passed a one-line subject at
+the hook and refused the same commit at `lint --range` and `bump --range`
+(t-3p3k, measured); and GitHub's copy of a message never carries the newline
+(measured 2026-09-29 on glyph#246: af7ee18's local `%B` ends in one, its entry
+in the pull's commit listing does not).
 
-**The requirement is agreement, not tidiness.** The hook and CI must reach the
-SAME verdict on one commit; a gap is glyph lying in one of two directions, and
-the two are not equally bad. Blessing a message CI will reject costs a round
-trip. Refusing one CI would accept costs the commit — the only way past the hook
-is `--no-verify`, which turns the whole gate off. That cost is why the pre-push
-hook only warns off the remote's default branch. Off it the finding is real but
-the consequence is not — a repository's patterns may bless a WIP shape
-mid-branch that its gate rejects at the merge — and refusing a legal mid-branch
-commit would leave the branch unpushable without `--no-verify`.
+**The requirement is agreement between hook and CI, not tidiness.** The hook and
+CI must reach the SAME verdict on one commit; a gap is glyph lying in one of two
+directions, and the two are not equally bad. Blessing a message CI will reject
+costs a round trip. Refusing one CI would accept costs the commit — the only way
+past the hook is `--no-verify`, which turns the whole gate off.
 
-**One gap is argued rather than accidental: a message an `unlandable`
-pattern claims** (§2). The hook passes it and CI refuses it, deliberately,
-in the direction this section calls the cheaper one — blessing costs a round
-trip, refusing costs the commit, and the message is one git spelled, so a
-refusal here could only be answered with `--no-verify`. What keeps the gap
-honest is that the pass is loud: the hook prints the file's reason and says
-the later gates refuse the commit (`config.LintAuthoring`; mutation row
-`config-unlandable-refused-at-authoring.patch`). doctor's hook probe judges
-its message through the same function, since it must answer exactly as the
-fired hook does. A repository whose patterns claim nothing as unlandable has
-no such gap.
+**The pre-push hook only warns off the remote's default branch.** The cost of a
+refusal, the commit, is why. Off that branch the finding is real but the
+consequence is not — a repository's patterns may bless a WIP shape mid-branch
+that its gate rejects at the merge — and refusing a legal mid-branch commit
+would leave the branch unpushable without `--no-verify`.
+
+**The hook passes a message an `unlandable` pattern claims; CI refuses it.** One
+gap is argued rather than accidental: a message an `unlandable` pattern claims
+(§2). The hook passes it and CI refuses it, deliberately, in the direction this
+section calls the cheaper one — blessing costs a round trip, refusing costs the
+commit, and the message is one git spelled, so a refusal here could only be
+answered with `--no-verify`. What keeps the gap honest is that the pass is loud:
+the hook prints the file's reason and says the later gates refuse the commit
+(`config.LintAuthoring`; mutation row
+`config-unlandable-refused-at-authoring.patch`). doctor's hook probe judges its
+message through the same function, since it must answer exactly as the fired
+hook does. A repository whose patterns claim nothing as unlandable has no such
+gap.
 
 **Which cleanup runs is a per-commit question, and the hook can answer it from
 four signals.** git has five modes and picks between two of them by whether an
 editor will run; assuming the editor's cleanup is what made the hook and CI
-disagree, measured on git 2.54 (`-F` with a `#` line as the subject: hook 0,
-CI 3; `-F` with an indented `  # why:` line above a footer: hook 0, CI 3 —
-both the lenient direction, both measured under the v1 grammar, whose footer
-rule the second case tripped). The first belongs to git's cleanup, not to any
-grammar, so a v2 pattern file inherits it unchanged: under both shipped
-presets the `#` subject is refused and the line below it accepted (measured
-2026-10-21 with `lint --message`). The second came from v1's comment match,
-which dropped an indented `#` line git's strip keeps; the port matches comments
-at column 0 only, so no mode the hook resolves drops that line, and no v2
-pattern file inherits the case. The signals a hook actually has:
+disagree, measured on git 2.54 (`-F` with a `#` line as the subject: hook 0, CI
+3; `-F` with an indented `  # why:` line above a footer: hook 0, CI 3 — both the
+lenient direction, both measured under the v1 grammar, whose footer rule the
+second case tripped). The first belongs to git's cleanup, not to any grammar, so
+a v2 pattern file inherits it unchanged: under both shipped presets the `#`
+subject is refused and the line below it accepted (measured 2026-10-21 with
+`lint --message`). The second came from v1's comment match, which dropped an
+indented `#` line git's strip keeps; the port matches comments at column 0 only,
+so no mode the hook resolves drops that line, and no v2 pattern file inherits
+the case. The signals a hook actually has follow, one block each.
 
-- `commit.cleanup`, read with `git config --get`;
-- `commit.verbose`, read through git's own parser — `git config
-  --type=bool-or-int`, on above 0 — because `yes`, a bare key and `1k` are
-  git's to spell, and `--type=bool` reads `-1` as on where `git commit` treats
-  it as unset and does not cut (measured; mutation row
-  `cleanup-reads-commit-verbose-minus-one-as-on.patch`). `git -c
-  commit.verbose=true commit` reaches the hook as config, through
-  `GIT_CONFIG_PARAMETERS` (measured);
-- `GIT_EDITOR`, which git sets to `:` when no editor will run. Only that side is
-  load-bearing — with `core.editor` or `$EDITOR` supplying the editor git leaves
-  `GIT_EDITOR` **unset** in the hook, so unset must mean "an editor may run".
-  Read the other way, those developers get the whitespace branch, where the
-  template is never stripped and a message typed under it has the template's
-  first comment line as the subject the hook refuses;
-- **which file** the hook was handed. `git merge` (and `git pull`) hands it
-  `MERGE_MSG`, and `git commit` — concluding a conflicted merge included —
-  `COMMIT_EDITMSG` (measured). The installed hook redirects the file onto stdin
-  (`<"$1"`), so its identity survives into `lint --stdin`: the same file as
-  `git rev-parse --git-path MERGE_MSG`, linked worktrees included. A hook that
-  pipes the message in instead gets `git commit`'s reading.
+**The `commit.cleanup` signal is read with `git config --get`.**
 
+**The `commit.verbose` signal is read through git's own parser, on above 0.**
+The parser is `git config --type=bool-or-int`, because `yes`, a bare key and
+`1k` are git's to spell, and `--type=bool` reads `-1` as on where `git commit`
+treats it as unset and does not cut (measured; mutation row
+`cleanup-reads-commit-verbose-minus-one-as-on.patch`).
+`git -c commit.verbose=true commit` reaches the hook as config, through
+`GIT_CONFIG_PARAMETERS` (measured).
+
+**The `GIT_EDITOR` signal is load-bearing only when git sets it to `:`.** git
+sets `GIT_EDITOR` to `:` when no editor will run. Only that side is load-bearing
+— with `core.editor` or `$EDITOR` supplying the editor git leaves
+`GIT_EDITOR` **unset** in the hook, so unset must mean "an editor may run". Read
+the other way, those developers get the whitespace branch, where the template is
+never stripped and a message typed under it has the template's first comment
+line as the subject the hook refuses.
+
+**Which file the hook was handed is a signal: `MERGE_MSG` or `COMMIT_EDITMSG`.**
+`git merge` (and `git pull`) hands it `MERGE_MSG`, and `git commit` — concluding
+a conflicted merge included — `COMMIT_EDITMSG` (measured). The installed hook
+redirects the file onto stdin (`<"$1"`), so its identity survives into
+`lint --stdin`: the same file as `git rev-parse --git-path MERGE_MSG`, linked
+worktrees included. A hook that pipes the message in instead gets `git commit`'s
+reading.
+
+**The hook resolves `commit.cleanup` × edited to a mode, and when to cut.**
 Resolution, then, is `commit.cleanup` × edited → `verbatim` / `whitespace` /
 `strip` / `scissors`, cut at the scissors line when `commit.verbose` is on, when
 an editor ran for `git commit`, and in scissors mode with an editor — the only
@@ -825,143 +836,155 @@ or `--amend --no-edit` message in every mode, and the hook judged the cut line
 and all below it (t-3p3k; mutation row `cleanup-ignores-commit-verbose.patch`).
 Read that way, a merge was judged as a commit: a typed cut line opening a
 merge's message cut everything, and the installed hook stopped a merge git
-records, under `commit.verbose` with `-F` and under `--edit` in the default
-mode alike (measured; `TestInstalledHookJudgesAGitMergeByMergesCleanup`,
-mutation row `cleanup-reads-commit-verbose-under-git-merge.patch`).
+records, under `commit.verbose` with `-F` and under `--edit` in the default mode
+alike (measured; `TestInstalledHookJudgesAGitMergeByMergesCleanup`, mutation row
+`cleanup-reads-commit-verbose-under-git-merge.patch`).
 
-The editor half is a guess, and argued: `-v` reaches no hook, and under it git
-writes the cut line and the whole diff into the buffer itself (every such
-buffer, measured), so a hook that cut only on what it can see — git's own
-formula over the config — would judge that diff as the message of every `git
-commit -v`: a `$`-anchored one-line subject refused at the hook though git
-records exactly that one line (measured), and whatever pattern reads past the
-first line — the presets' own `amend!` claim reads the body, and so would a
-`(?s)` `warn`, `unlandable` or `skip` pattern — judged against code (mutation
-row `cleanup-keeps-the-diff-git-commit-v-wrote.patch`). A cut line git did not
-write is one the author typed, byte for byte. The grid is asked of real git as
-TEXT, not verdict (`TestHookCutMatchesGit`): under a subject-anchored grammar a
-message and its cut-short form get the same answer.
-`TestHookVerdictMatchesWhatGitRecords` stays green under the old rule
-(measured); its `-v` row judges under a `$`-anchored pattern and is the one
-row that fails under git's formula (mutation row
+**The editor half of the hook's cut is a guess, and argued.** `-v` reaches no
+hook, and under it git writes the cut line and the whole diff into the buffer
+itself (every such buffer, measured), so a hook that cut only on what it can see
+— git's own formula over the config — would judge that diff as the message of
+every `git commit -v`: a `$`-anchored one-line subject refused at the hook
+though git records exactly that one line (measured), and whatever pattern reads
+past the first line — the presets' own `amend!` claim reads the body, and so
+would a `(?s)` `warn`, `unlandable` or `skip` pattern — judged against code
+(mutation row `cleanup-keeps-the-diff-git-commit-v-wrote.patch`). A cut line git
+did not write is one the author typed, byte for byte.
+
+**The cut grid is asked of real git as TEXT, not verdict.**
+(`TestHookCutMatchesGit`) Under a subject-anchored grammar a message and its
+cut-short form get the same answer. `TestHookVerdictMatchesWhatGitRecords` stays
+green under the old rule (measured); its `-v` row judges under a `$`-anchored
+pattern and is the one row that fails under git's formula (mutation row
 `cleanup-keeps-the-diff-git-commit-v-wrote.patch` names both tests).
 
-An unrecognised mode name warns and falls back. git itself refuses one for a
-plain `git commit`, `cherry-pick -e` and a rebase reword before any hook runs
-(`Invalid cleanup mode`, measured), but a `--cleanup=` override on the command
-line gets past it and the hook runs (measured) — and this hook forwards only the
-lint gate code and waves everything else through, so failing there would leave
-exactly those commits unlinted.
+**An unrecognised cleanup mode name warns and falls back.** git itself refuses
+one for a plain `git commit`, `cherry-pick -e` and a rebase reword before any
+hook runs (`Invalid cleanup mode`, measured), but a `--cleanup=` override on the
+command line gets past it and the hook runs (measured) — and this hook forwards
+only the lint gate code and waves everything else through, so failing there
+would leave exactly those commits unlinted.
 
-**Two decisions ratified by measurement, against the shape a reader expects:**
+**The cleanup is a port of git's `strbuf_stripspace`, not an approximation of
+it.** Two decisions are ratified by measurement, against the shape a reader
+expects: this one and "The scissors line is matched exactly" (below). The port
+strips trailing `" \t\r"` per line (git's own `isspace`: a `\v` is content),
+collapses interior blank runs and recognises comments at **column 0 only**, by
+the repository's own comment prefix. The port is held to `git stripspace` by a
+differential test (`TestApplyMatchesGitStripspace`: every message of its table
+under five prefixes — `#`, `;`, `//`, `.*`, `$` — in both whitespace and strip,
+equal to `git -c core.commentChar=<prefix> stripspace` on the same bytes),
+because every earlier approximation passed its hand-written cases.
 
-- the cleanup is a **port** of git's `strbuf_stripspace`, not an approximation of
-  it — trailing `" \t\r"` per line (git's own `isspace`: a `\v` is content),
-  interior blank runs collapsed, comments recognised at **column 0 only**, by
-  the repository's own comment prefix. Held to `git stripspace` by a
-  differential test (`TestApplyMatchesGitStripspace`: every message of its table
-  under five prefixes — `#`, `;`, `//`, `.*`, `$` — in both whitespace and strip,
-  equal to `git -c core.commentChar=<prefix> stripspace` on the same bytes),
-  because every earlier approximation passed its hand-written cases;
-- the scissors line is matched **exactly** — git's `wt_status_locate_end` does a
-  `strstr` for one literal string, so a loose match cuts messages git records,
-  and everything below a stray cut line (footers included) vanishes from the
-  hook's view. A test drives a real `commit -v` under three comment prefixes and
-  asserts git still writes the prefix and that literal, because exactness fails
-  the other way if git ever changes it.
+**The scissors line is matched exactly.** git's `wt_status_locate_end` does a
+`strstr` for one literal string, so a loose match cuts messages git records, and
+everything below a stray cut line (footers included) vanishes from the hook's
+view. A test drives a real `commit -v` under three comment prefixes and asserts
+git still writes the prefix and that literal, because exactness fails the other
+way if git ever changes it.
 
-**Deriving this inside the binary rather than in the hook script is a rollout
-decision, and the pre-push hook is the same decision applied to a bigger
-quantity** — it computes no range at all, because a range computed by a script
-nobody refreshes is a wrong verdict rather than a loud failure. The script is a file installed once into each clone; had it
-been taught to compute the mode, every already-installed copy would go on
-computing nothing until someone re-ran `glyph hook install` there. It also keeps
-the hook's founding property (§5): the hook holds no knowledge, it asks glyph.
+**The binary derives which cleanup runs; the pre-push hook computes no range.**
+Deriving which cleanup runs inside the binary rather than in the hook script is
+a rollout decision, and the pre-push hook is the same decision applied to a
+bigger quantity — it computes no range at all, because a range computed by a
+script nobody refreshes is a wrong verdict rather than a loud failure. The
+script is a file installed once into each clone; had it been taught to compute
+the mode, every already-installed copy would go on computing nothing until
+someone re-ran `glyph hook install` there. It also keeps the hook's founding
+property (§5): the hook holds no knowledge, it asks glyph.
 
-**What stays wrong, and is not claimed fixed:** a flag on git's COMMAND LINE
-reaches neither the config nor the environment (measured), so the hook judges a
-per-commit override under the repository's settings:
+**A per-commit flag on git's command line stays judged under the repository's
+settings.** What stays wrong, and is not claimed fixed: a flag on git's COMMAND
+LINE reaches neither the config nor the environment (measured), so the hook
+judges a per-commit override under the repository's settings.
+`git commit --cleanup=<mode>` is judged under `commit.cleanup`.
 
-- `git commit --cleanup=<mode>` is judged under `commit.cleanup`;
-- `-v` with no editor cuts a typed cut line in git and not at the hook, and
-  `--no-verbose` under `commit.verbose` cuts at the hook and not in git. Both
-  move verdicts the expensive way. `--no-verbose` does under the presets: a
-  message opening with a typed cut line, in a mode that strips comments, is
-  recorded as the subject under it while the hook judges an empty message and
-  refuses — with an editor in the default mode (`commit.cleanup` unset or
-  `default`) or `strip`, and with an `-m`, `-F` or `--amend --no-edit` message
-  under `commit.cleanup=strip` (measured with the installed hook,
-  `commit.verbose` true or 2). `-v` does under a grammar that reads past the
-  subject: with the typed line below the subject, git records the subject
-  alone, the hook judges the lines under it too, and a `$`-anchored pattern
-  refuses at the hook what the range accepts (measured with `-m` and `-F`;
-  under the presets' subject-anchored grammar both answers agree). Neither
-  refusal forces `--no-verify`: the author typed the line and can delete it;
-- under an editor with neither `-v` nor `commit.verbose`, in any mode but
-  scissors, the hook cuts at a line the author typed and git keeps what is under
-  it. Nothing the hook reads besides the message separates this from `git
-  commit -v`, where git does cut: `keep`, a typed cut line and a subject record
-  both lines without `-v` and `keep` alone with it, with the environment and
-  both config reads identical and the file differing only below the typed line,
-  by the block git writes there under `-v` (measured). Under a subject-anchored
-  grammar it moves one verdict — the typed line opening the message in a mode
-  that strips comments (default with an editor, or `strip`): git records the
-  subject under it, the hook judges an empty message and refuses, and again the
-  author can delete the line;
-- an exported `GIT_EDITOR=:` (`GIT_EDITOR=: git commit --amend`) is git's
-  no-editor marker to the hook while git runs its editor cleanup, so the hook
-  judges the template git strips (measured).
+**`-v` with no editor, and `--no-verbose` under `commit.verbose`, cut
+differently at the hook.** `-v` with no editor cuts a typed cut line in git and
+not at the hook, and `--no-verbose` under `commit.verbose` cuts at the hook and
+not in git. Both move verdicts the expensive way. `--no-verbose` does under the
+presets: a message opening with a typed cut line, in a mode that strips
+comments, is recorded as the subject under it while the hook judges an empty
+message and refuses — with an editor in the default mode (`commit.cleanup` unset
+or `default`) or `strip`, and with an `-m`, `-F` or `--amend --no-edit` message
+under `commit.cleanup=strip` (measured with the installed hook, `commit.verbose`
+true or 2). `-v` does under a grammar that reads past the subject: with the
+typed line below the subject, git records the subject alone, the hook judges the
+lines under it too, and a `$`-anchored pattern refuses at the hook what the
+range accepts (measured with `-m` and `-F`; under the presets' subject-anchored
+grammar both answers agree). Neither refusal forces `--no-verify`: the author
+typed the line and can delete it.
 
-And the message's **encoding** (t-gh5t): the hook judges the message file's
-bytes as written, while `--range` reads `git log --encoding=UTF-8`, which hands
-over what git recorded, re-encoded into UTF-8 (§2's `exclude_authors` bullet,
-t-esm5), so a pattern that reads past ASCII moves between them in two shapes,
-both measured 2026-11-08 under git 2.54.0 and 2.56.0 with
-`pattern = '^(?P<semver_sigil>[=~^!%]) [\p{L} ]+$'` and `~ café crème`:
+**Under an editor without verbose, outside scissors, only the hook cuts at a
+typed cut line.** Under an editor with neither `-v` nor `commit.verbose`, in any
+mode but scissors, the hook cuts at a line the author typed and git keeps what
+is under it. Nothing the hook reads besides the message separates this from
+`git commit -v`, where git does cut: `keep`, a typed cut line and a subject
+record both lines without `-v` and `keep` alone with it, with the environment
+and both config reads identical and the file differing only below the typed
+line, by the block git writes there under `-v` (measured). Under a
+subject-anchored grammar it moves one verdict — the typed line opening the
+message in a mode that strips comments (default with an editor, or `strip`): git
+records the subject under it, the hook judges an empty message and refuses, and
+again the author can delete the line.
 
-- under the default encoding, a message that is not UTF-8 is rewritten at
-  commit time — git reads the invalid bytes as Latin-1 and records their UTF-8
-  (`\351` becomes `c3 a9`, with "commit message did not conform to UTF-8" on
-  stderr), so the hook judges bytes git never records: Latin-1 bytes are
-  refused at `lint --stdin` (exit 3 — `\351` is no letter to RE2) and the
-  commit `--no-verify` records is accepted by `lint --range` (0). The same
-  message as UTF-8 bytes is 0 and 0: git records a UTF-8 message as written,
-  so the hook and the range can disagree only on a message that is not UTF-8;
+**An exported `GIT_EDITOR=:` makes the hook judge the template git strips.** An
+exported `GIT_EDITOR=:` (`GIT_EDITOR=: git commit --amend`) is git's no-editor
+marker to the hook while git runs its editor cleanup, so the hook judges the
+template git strips (measured).
+
+**The message encoding gap is stated, not fixed: glyph does not transcode.**
+(t-gh5t) The hook judges the message file's bytes as written, while `--range`
+reads `git log --encoding=UTF-8`, which hands over what git recorded, re-encoded
+into UTF-8 (§2's `exclude_authors` bullet, t-esm5), so a pattern that reads past
+ASCII moves between them in two shapes, both measured 2026-11-08 under
+git 2.54.0 and 2.56.0 with `pattern = '^(?P<semver_sigil>[=~^!%]) [\p{L} ]+$'`
+and `~ café crème`:
+
+- under the default encoding, a message that is not UTF-8 is rewritten at commit
+  time — git reads the invalid bytes as Latin-1 and records their UTF-8 (`\351`
+  becomes `c3 a9`, with "commit message did not conform to UTF-8" on stderr), so
+  the hook judges bytes git never records: Latin-1 bytes are refused at
+  `lint --stdin` (exit 3 — `\351` is no letter to RE2) and the commit
+  `--no-verify` records is accepted by `lint --range` (0). The same message as
+  UTF-8 bytes is 0 and 0: git records a UTF-8 message as written, so the hook
+  and the range can disagree only on a message that is not UTF-8;
 - under `i18n.commitEncoding ISO-8859-1`, git records the bytes as written with
   an `encoding` header and `git log` re-encodes them from that: Latin-1 bytes
   are refused at the hook and accepted in the range (3 / 0, the range reading
   `c3 a9`), and UTF-8 bytes are accepted at the hook and refused in the range,
   where `é` has become `Ã©` (0 / 3).
 
-Neither shipped preset moves — their alphabets are ASCII classes and `.+`,
-which no re-encoding takes a message in or out of — and glyph does not
-transcode the hook's message: an exact answer is a transcription of git's own
-handling, its Latin-1 fix-up under the default and iconv's whole table under
-any other setting (`golang.org/x/text/encoding`), a dependency and a second
-copy of git's rules bought for patterns no preset ships. Stated, not fixed.
+Neither shipped preset moves — their alphabets are ASCII classes and `.+`, which
+no re-encoding takes a message in or out of — and glyph does not transcode the
+hook's message: an exact answer is a transcription of git's own handling, its
+Latin-1 fix-up under the default and iconv's whole table under any other setting
+(`golang.org/x/text/encoding`), a dependency and a second copy of git's rules
+bought for patterns no preset ships. Stated, not fixed.
 
-And a git older than **`core.commentString`** (t-9zef): it ignores the key while
-the hook reads it as the prefix (below), so under `core.commentChar=';'` then
-`core.commentString=//` an editor commit's `;` template above the subject is
-stripped by git and judged as the subject at the hook (hook 3, CI 0). Measured:
-git 2.39.5 ignores the key (`git -c core.commentString=// stripspace -c`
-prefixes `#`); Apple 2.50.1, 2.53, 2.54 and 2.56 read it. Only a key that git
-does nothing with reaches it, and the hook does not probe git for the key; the
-tests whose oracle is that answer skip under such a git.
+**A git older than `core.commentString` ignores the key the hook reads.**
+(t-9zef) The hook reads the key as the prefix (below), so under
+`core.commentChar=';'` then `core.commentString=//` an editor commit's `;`
+template above the subject is stripped by git and judged as the subject at the
+hook (hook 3, CI 0). Measured: git 2.39.5 ignores the key
+(`git -c core.commentString=// stripspace -c` prefixes `#`);
+Apple 2.50.1, 2.53, 2.54 and 2.56 read it. Only a key that git does nothing with
+reaches it, and the hook does not probe git for the key; the tests whose oracle
+is that answer skip under such a git.
 
-Three ways to close the editor and `--no-verbose` cells were measured and not
-taken. Judging the uncut text whenever the cut leaves nothing closes every cell
-where the typed cut line opens the message — since under `-v` git aborts an
-empty message anyway — but each repair needs an author to type git's 53-byte
-cut line at column 0 as the message's first line, while its cost lands on every
-`git commit -v` saved empty to abort: the refusal would quote the diff (`diff
---git a/… b/…`) as the subject (measured). Inferring `-v` from the block git
-writes under its cut line is a content guess at a state the hook cannot see, and
-it fails three ways: git translates the explanation lines (measured under
-`LANG=de_DE.UTF-8`: `# Ändern oder entfernen Sie nicht die obige Zeile.`), `git
-commit -v --allow-empty` writes the cut line and no diff (measured), and the
-author may delete the block. And the flags themselves are visible only in the
-parent process's argv (measured with `ps`: `-v`, an alias's expansion, the
+**Three measured ways to close the editor and `--no-verbose` cells are not
+taken.** Judging the uncut text whenever the cut leaves nothing closes every
+cell where the typed cut line opens the message — since under `-v` git aborts an
+empty message anyway — but each repair needs an author to type git's 53-byte cut
+line at column 0 as the message's first line, while its cost lands on every
+`git commit -v` saved empty to abort: the refusal would quote the diff
+(`diff --git a/… b/…`) as the subject (measured). Inferring `-v` from the block
+git writes under its cut line is a content guess at a state the hook cannot see,
+and it fails three ways: git translates the explanation lines (measured under
+`LANG=de_DE.UTF-8`: `# Ändern oder entfernen Sie nicht die obige Zeile.`),
+`git commit -v --allow-empty` writes the cut line and no diff (measured), and
+the author may delete the block. And the flags themselves are visible only in
+the parent process's argv (measured with `ps`: `-v`, an alias's expansion, the
 abbreviation `--verb`), where reading them means re-implementing git's
 parse-options — abbreviations, bundled short options, `--no-` forms — an
 approximation of git of exactly the kind this section refuses.
@@ -976,90 +999,92 @@ setting under another name — git reads both through one handler, so the last
 definition under either name wins (measured in both orders, in one file and
 across `-c`), which is why the read is one `git config --get-regexp` in git's
 order (`gitsource.ConfigLastOf`) rather than one `--get` per name (mutation row
-`cleanup-ignores-core-commentstring.patch`). The prefix
-may be several bytes and is matched literally; the scissors line under it is
-the prefix, a space and git's dashes (`TestApplyMatchesGitStripspace`,
-`TestScissorsUnderACommentPrefixMatchesGit`, `TestCutLineIsTheOneGitWrites`,
-and the commentChar rows of `TestHookVerdictMatchesWhatGitRecords`; mutation
-row `cleanup-strips-hash-under-any-comment-char.patch`).
+`cleanup-ignores-core-commentstring.patch`). The prefix may be several bytes and
+is matched literally; the scissors line under it is the prefix, a space and
+git's dashes (`TestApplyMatchesGitStripspace`,
+`TestScissorsUnderACommentPrefixMatchesGit`, `TestCutLineIsTheOneGitWrites`, and
+the commentChar rows of `TestHookVerdictMatchesWhatGitRecords`; mutation row
+`cleanup-strips-hash-under-any-comment-char.patch`).
 
-`core.commentChar=auto` is read as `#`, and that is a boundary, not a port. git
-picks the character per commit from what the message already holds, and
-nothing a hook reads names the pick: the config says `auto`, and the file it is
-handed already carries the template in the chosen character, beside whatever
-lines the author opened with it. Measured on git 2.54.0 (nix and Apple
-Git-157, 2026-11-24), an amend parts from a fresh editor commit only at line 1
-of the recorded message. A `#` line typed during the amend fares as in a fresh
-editor commit: a `#` template, and git drops the line as the hook does (so `#`
-agrees). So does a recorded `#` line anywhere else — line 2, or after a blank
-line: a `#` template, the line dropped, hook and git agreeing. Only a recorded
-message whose line 1 opens with `#` gets a `;` template; git keeps that line
-in the subject while the hook drops it as a `#` comment (hook 0, CI 3), and
-that case is the class that follows. What `#` misjudges is a class: a message git is handed **before** its
+**`core.commentChar=auto` is read as `#`: a boundary, not a port.** git picks
+the character per commit from what the message already holds, and nothing a hook
+reads names the pick: the config says `auto`, and the file it is handed already
+carries the template in the chosen character, beside whatever lines the author
+opened with it. Measured on git 2.54.0 (nix and Apple Git-157, 2026-11-24), an
+amend parts from a fresh editor commit only at line 1 of the recorded message. A
+`#` line typed during the amend fares as in a fresh editor commit: a `#`
+template, and git drops the line as the hook does (so `#` agrees). So does a
+recorded `#` line anywhere else — line 2, or after a blank line: a `#` template,
+the line dropped, hook and git agreeing. Only a recorded message whose line 1
+opens with `#` gets a `;` template; git keeps that line in the subject while the
+hook drops it as a `#` comment (hook 0, CI 3), and that case is the class that
+follows. What `#` misjudges is a class: a message git is handed **before** its
 cleanup (measured with `-F`) whose line 1 opens with `#`, in a mode that strips
-comments. git then picks another character, keeps that line and records
-it as the subject; the hook drops it as a `#` comment and judges line 2, the
-lenient direction (hook 0, CI 3). Two measured instances: `-F` under
+comments. git then picks another character, keeps that line and records it as
+the subject; the hook drops it as a `#` comment and judges line 2, the lenient
+direction (hook 0, CI 3). Two measured instances: `-F` under
 `commit.cleanup=strip`, and `git commit -F <file> -e` with no cleanup config at
 all — git writes the template in `;`, strips it and records `# note`, and the
-same with `--cleanup=strip -e` (both measured with `# note` above a valid subject;
-mutation row `cleanup-reads-comment-char-auto-literally.patch` guards the
-fallback itself). git deprecates `auto` for Git 3.0 and warns on every commit
-made under it.
+same with `--cleanup=strip -e` (both measured with `# note` above a valid
+subject; mutation row `cleanup-reads-comment-char-auto-literally.patch` guards
+the fallback itself). git deprecates `auto` for Git 3.0 and warns on every
+commit made under it.
 
 ### The gemoji dictionary (`glyph emoji`, t-0c0m)
 
 v2 dissolved the embedded gitmoji table because it made the emoji decide the
-version. What went with it was the one thing the table was also doing:
-telling the writer of a subject **which** code to write. Measured 2026-09-08
-over 46 fleet clones, 52 distinct codes head the fleet's subjects, and the
-tail is the symptom — `:green_heart:` beside `:construction_worker:`,
-`:bookmark:` beside `:rocket:` beside `:package:` for the same act, `:art:`
-and `:recycle:` and `:broom:` and `:bulb:` for the same tidy. Ratified
-(user, 2026-09-08):
+version. What went with it was the one thing the table was also doing: telling
+the writer of a subject **which** code to write. Measured 2026-09-08 over 46
+fleet clones, 52 distinct codes head the fleet's subjects, and the tail is the
+symptom — `:green_heart:` beside `:construction_worker:`, `:bookmark:` beside
+`:rocket:` beside `:package:` for the same act, `:art:` and `:recycle:` and
+`:broom:` and `:bulb:` for the same tidy. Ratified (user, 2026-09-08):
 
-- **A dictionary, not a grammar.** `glyph emoji --help` says what the command
-  prints; nothing in the engine reads it: lint accepts whatever the
-  repository's pattern accepts, listed or not, and the sigil alone decides the
-  version. The dictionary carries **no semver field** for that reason; putting
-  one back is the v1 mistake in a new file. The binary is the one home (each
-  repository defines nothing).
-- **One meaning, one emoji.** Every entry's `name` is the kind of change, one
-  word, unique across the table (`TestOneMeaningOneEmoji`). Where gitmoji
-  offers neighbours — `:art:` / `:recycle:` / `:lipstick:`, `:fire:` /
-  `:coffin:` / `:wastebasket:` — the description draws the border and the
-  losing codes are listed under `absorbs`, so a reader arriving with gitmoji
-  habits can look their old code up. Severity is not a kind (`:ambulance:`,
-  `:adhesive_bandage:` fold into `:bug:`); direction is not a kind
-  (`:arrow_down:`, `:pushpin:` fold into `:arrow_up:`); scale is not a kind
-  (`:building_construction:` folds into `:recycle:`).
-- **Ordered, first fit wins** — the same reading rule as `[[patterns]]`, so
-  the specific kinds (`:page_facing_up:` license, `:see_no_evil:` ignore)
-  sit above the broad ones (`:bug:`, `:sparkles:`) and location beats kind
-  for the file-shaped entries: a fix inside a workflow is `ci`, a fix inside
-  check.sh is `tooling`, a fix to a test is `tests`.
-- **Deliberately absent**, with the reason each time, so nobody re-adds them
-  as an oversight: `:boom:` — breaking is the sigil's job, and a `:boom:`
-  prefix repeats `!` while hiding the kind (a removal that breaks is
-  `:fire:!`, a feature that breaks is `:sparkles:!`; README's example moved
-  accordingly); `:globe_with_meridians:` — the fleet is English only with
-  no stored translations (doc-consistency-policy); `:twisted_rightwards_arrows:`
-  — the presets skip merge commits, so nothing is ever written with it;
-  `:rotating_light:` as a kind of its own — a warning fix is polish. The
-  rest of gitmoji's 75 that the fleet never used (`:poop:`, `:beers:`,
-  `:egg:` …) are neither entries nor absorbed: absence is the whole
-  statement.
-- **Renderability has an oracle**, because the one failure that matters —
-  a listed code GitHub draws as literal text — is invisible to every local
-  check. `internal/emoji/testdata/gemoji.tsv` is `GET /emojis` as GitHub
-  answered it on the date in its header, and
-  `TestEveryCodeRendersOnGitHub` holds every entry and every absorbed code
-  to it, emoji field included: the `emoji` value is exactly the code points
-  the API maps the key to, with no variation selector added, because the API
-  is the oracle and a font is not (CLAUDE.md has the refresh procedure).
-  `doctor` was considered for this and
-  rejected — doctor diagnoses a repository, and the dictionary is a property
-  of the binary.
+**`glyph emoji` is a dictionary, not a grammar; the binary is its one home.**
+`glyph emoji --help` says what the command prints; nothing in the engine reads
+it: lint accepts whatever the repository's pattern accepts, listed or not, and
+the sigil alone decides the version. The dictionary carries **no semver field**
+for that reason; putting one back is the v1 mistake in a new file. The binary is
+the one home (each repository defines nothing).
+
+**Each dictionary entry is one meaning, one emoji.** Every entry's `name` is the
+kind of change, one word, unique across the table (`TestOneMeaningOneEmoji`).
+Where gitmoji offers neighbours — `:art:` / `:recycle:` / `:lipstick:`, `:fire:`
+/ `:coffin:` / `:wastebasket:` — the description draws the border and the losing
+codes are listed under `absorbs`, so a reader arriving with gitmoji habits can
+look their old code up. Severity is not a kind (`:ambulance:`,
+`:adhesive_bandage:` fold into `:bug:`); direction is not a kind
+(`:arrow_down:`, `:pushpin:` fold into `:arrow_up:`); scale is not a kind
+(`:building_construction:` folds into `:recycle:`).
+
+**The dictionary is ordered, and the first fit wins.** Ordered first fit is the
+same reading rule as `[[patterns]]`, so the specific kinds (`:page_facing_up:`
+license, `:see_no_evil:` ignore) sit above the broad ones (`:bug:`,
+`:sparkles:`) and location beats kind for the file-shaped entries: a fix inside
+a workflow is `ci`, a fix inside check.sh is `tooling`, a fix to a test is
+`tests`.
+
+**The codes the dictionary leaves out are deliberately absent.** They are listed
+with the reason each time, so nobody re-adds them as an oversight: `:boom:` —
+breaking is the sigil's job, and a `:boom:` prefix repeats `!` while hiding the
+kind (a removal that breaks is `:fire:!`, a feature that breaks is
+`:sparkles:!`; README's example moved accordingly); `:globe_with_meridians:` —
+the fleet is English only with no stored translations (doc-consistency-policy);
+`:twisted_rightwards_arrows:` — the presets skip merge commits, so nothing is
+ever written with it; `:rotating_light:` as a kind of its own — a warning fix is
+polish. The rest of gitmoji's 75 that the fleet never used (`:poop:`, `:beers:`,
+`:egg:` …) are neither entries nor absorbed: absence is the whole statement.
+
+**The dictionary's renderability has an oracle: GitHub's `GET /emojis` answer.**
+Renderability has an oracle, because the one failure that matters — a listed
+code GitHub draws as literal text — is invisible to every local check.
+`internal/emoji/testdata/gemoji.tsv` is `GET /emojis` as GitHub answered it on
+the date in its header, and `TestEveryCodeRendersOnGitHub` holds every entry and
+every absorbed code to it, emoji field included: the `emoji` value is exactly
+the code points the API maps the key to, with no variation selector added,
+because the API is the oracle and a font is not (CLAUDE.md has the refresh
+procedure). `doctor` was considered for this and rejected — doctor diagnoses a
+repository, and the dictionary is a property of the binary.
 
 ## 3. Sigils → semver
 
