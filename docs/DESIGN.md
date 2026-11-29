@@ -12,27 +12,29 @@ commits besides merge commits lands the PR title (§6) and erases the per-commit
 reads — and the field comparison that places glyph against release-drafter,
 release-please, semantic-release and the rest (which tools are fooled, which
 hop is prior art, the two differentiators) live in README "Why it exists";
-the cited detail is the t-q5e1 task body (a 2026-07-17 survey). glyph derives
-the bump and the notes from the **individual commits inside the pull**. In v1
-gitmoji was the type driver; since v2 the driver is the repository's own
-pattern file and its `semver_sigil` (§2), and the gitmoji prefix is visual
-convention the patterns may or may not require. The problem, and the
-PR-resolution hop, are unchanged.
+the cited detail is the t-q5e1 task body (a 2026-07-17 survey).
 
-Two inversions from the prior house convention:
+**glyph derives the bump and the notes from the individual commits inside the
+pull.** In v1 gitmoji was the type driver; since v2 the driver is the
+repository's own pattern file and its `semver_sigil` (§2), and the gitmoji
+prefix is visual convention the patterns may or may not require. The problem,
+and the PR-resolution hop, are unchanged.
 
-- **gitmoji drives classification/semver** *(v1 — superseded by §2's sigil)*.
-  Previously the Conventional type
-  decided the bump and the gitmoji was stripped before parsing. In v1 the
-  leading `:code:` *was* the type; in v2 the sigil beside it is.
-- **The bump is computed from the PR's individual commits at merge time**, not
-  from `main`'s post-squash history — the one thing a post-squash history
-  reader structurally cannot do, and the reason a self-built tool is justified.
+**The sigil beside the leading `:code:` is the type, not the gitmoji.** The rule
+that gitmoji drives classification/semver was the first of two inversions from
+the prior house convention *(v1 — superseded by §2's sigil)*: previously the
+Conventional type decided the bump and the gitmoji was stripped before parsing.
+In v1 the leading `:code:` *was* the type; in v2 the sigil beside it is.
 
-Only permitted external dependencies: cobra (the CLI frame, per house pattern;
-its flag package pflag rides along as a direct require) and go-toml (the
-`glyph.toml` decoder). The v1 gitmoji spec dataset left with
-the embedded table.
+**The bump is computed from the PR's individual commits at merge time, not from
+`main`'s post-squash history.** That computation is the second inversion from
+the prior house convention, the one thing a post-squash history reader
+structurally cannot do, and the reason a self-built tool is justified.
+
+**The only permitted external dependencies are cobra and go-toml.** Only
+permitted external dependencies: cobra (the CLI frame, per house pattern; its
+flag package pflag rides along as a direct require) and go-toml (the
+`glyph.toml` decoder). The v1 gitmoji spec dataset left with the embedded table.
 
 ## 2. Commit format
 
@@ -5464,227 +5466,243 @@ post-processor linked it anyway, long after CommonMark had decoded the entity).
 ## 6. Distribution (summary)
 
 The engine ships inside the binary; the grammar is the repository's own
-`glyph.toml` (see below — v2 dissolved the embedded table). glyph ships its own reusable workflows (`lint.yml`,
-`release.yml`, `pr-verdict.yml` — the merge preview: one sticky PR comment
-predicting the next release from the PR's individual commits folded with what
-is already pending on main; it is fleet-distributable because it names no
-draft (the arithmetic holds whether the next release is a draft or a hand-cut
-tag) and skips its only unbounded input, the pending walk, on a repo with no
-v* tag) that install the pinned binary with checksum + attestation verify;
-family repos consume them at a concrete `@vX.Y.Z` (never a moving tag — binary
-and workflow ship from one repo at one tag). glyph's OWN tag-driven GoReleaser
-workflow is `goreleaser.yml` — also the attestation signer identity from v0.3.0
-on. Beside the install action ships a second composite action,
-`.github/actions/release-notes` (below): the tag-time notes rule, which
-`goreleaser.yml` runs over the binary it built and a hand-tagged repository
-runs over the installed one. The fleet left git-cliff canary-first (`chord`)
-and flipped DIRECTLY — ratified Q16 (v1 — the reasoning predates the table's
-removal, the stance stands): no shadow parallel-run (a policy-honest
-comparison against the type-driven git-cliff is impossible once glyph
-legitimately reclassifies single commits, and migration scaffolding is debt).
-The safety net is structural: writes are draft-only, a human publishes, the
-published floor guards the tag space, and `--dry-run` previews any verdict.
-Everything still open is tracked in the `projects` furrow board, which is the
-single home for it (§8 keeps no copy).
+`glyph.toml` (see below — v2 dissolved the embedded table).
 
-`pr-verdict.yml` is advisory and not meant to be a required check:
-convention enforcement is `lint.yml`'s. A pull carrying a commit the lint
+**Family repos consume glyph's reusable workflows at a concrete `@vX.Y.Z`, never
+a moving tag.** glyph ships its own reusable workflows (`lint.yml`,
+`release.yml`, `pr-verdict.yml`) that install the pinned binary with checksum +
+attestation verify; family repos consume them at a concrete `@vX.Y.Z` (never a
+moving tag — binary and workflow ship from one repo at one tag).
+
+**The merge preview is fleet-distributable.** `pr-verdict.yml` is the merge
+preview: one sticky PR comment predicting the next release from the PR's
+individual commits folded with what is already pending on main. It is
+fleet-distributable because it names no draft (the arithmetic holds whether the
+next release is a draft or a hand-cut tag) and skips its only unbounded input,
+the pending walk, on a repo with no v* tag.
+
+**`goreleaser.yml` is glyph's own tag-driven release workflow and attestation
+signer.** glyph's OWN tag-driven GoReleaser workflow is `goreleaser.yml` — also
+the attestation signer identity from v0.3.0 on. Beside the install action ships
+a second composite action, `.github/actions/release-notes` (below): the tag-time
+notes rule, which `goreleaser.yml` runs over the binary it built and a
+hand-tagged repository runs over the installed one.
+
+**The fleet flipped off git-cliff with no shadow parallel-run; the safety net is
+structural.** The fleet left git-cliff canary-first (`chord`) and flipped
+DIRECTLY — ratified Q16 (v1 — the reasoning predates the table's removal, the
+stance stands): no shadow parallel-run (a policy-honest comparison against the
+type-driven git-cliff is impossible once glyph legitimately reclassifies single
+commits, and migration scaffolding is debt). The safety net is structural:
+writes are draft-only, a human publishes, the published floor guards the tag
+space, and `--dry-run` previews any verdict.
+
+**Everything still open is tracked in the `projects` furrow board, which is the
+single home for it.** §8 keeps no copy.
+
+**`pr-verdict.yml` is advisory and not meant to be a required check.**
+Convention enforcement is `lint.yml`'s. A pull carrying a commit the lint
 rejects fails the verdict job too — the walk refuses an unclassifiable commit
 (§3) — and the job goes red with one `::error::` per refused commit — preview
 writes them and the compose step replays its stderr, adding its own headline
 only for an error glyph did not annotate (an API failure, a refusal with no
 commit rows) — while commit-lint stays the one authoritative signal, the verdict
-job being advisory. Its comment is
-refreshed on every push, a red one included: when the compose step does not
-succeed (preview exiting non-zero, or a step before it failed), the upsert still
-runs (`if: ${{ !cancelled() }}`) and replaces the comment with the workflow's
-own short body — no verdict at this head, the head's sha, a pointer at
-commit-lint and at the run's log. Before, the upsert was skipped with the
-failed step, and the comment a previous green push posted kept that push's
-verdict beside a red head (glyph-test run 37306205001, 2026-10-05: compose
-`failure`, upsert `skipped`). The outcome decides, not whether `body.md`
-exists — the compose step writes it before reading the verdict fields — and
-the fallback quotes no glyph output, so nothing author-supplied reaches it.
-`!cancelled()` rather than `always()`: a run cancelled by a newer push must
-not write over that push's comment. Executed by
-`TestPRVerdictCommentNeverOutlivesARedPush`, wired by
+job being advisory.
+
+**The verdict comment is refreshed on every push, a red one included.**
+(executed by `TestPRVerdictCommentNeverOutlivesARedPush`, wired by
 `TestPRVerdictUpsertRunsAfterAFailedCompose`; mutation rows
 `pr-verdict-upsert-skipped-after-a-failed-compose`,
 `pr-verdict-cancelled-run-overwrites-the-newer-comment`,
 `pr-verdict-red-push-keeps-the-previous-verdict` and
-`pr-verdict-fallback-keyed-on-a-leftover-body`.
+`pr-verdict-fallback-keyed-on-a-leftover-body`) When the compose step does not
+succeed (preview exiting non-zero, or a step before it failed), the upsert still
+runs (`if: ${{ !cancelled() }}`) and replaces the comment with the workflow's
+own short body — no verdict at this head, the head's sha, a pointer at
+commit-lint and at the run's log. The outcome decides, not whether `body.md`
+exists — the compose step writes it before reading the verdict fields — and the
+fallback quotes no glyph output, so nothing author-supplied reaches it.
+`!cancelled()` rather than `always()`: a run cancelled by a newer push must not
+write over that push's comment. Before, the upsert was skipped with the failed
+step, and the comment a previous green push posted kept that push's verdict
+beside a red head (glyph-test run 37306205001, 2026-10-05: compose `failure`,
+upsert `skipped`).
 
-The upsert finds its comment by the marker on a comment a bot wrote, the first
-across every page, and hands that one id to one write. Anyone who can comment can
-type the marker, and the job's token edits what they wrote: the v6.1.0 reusable
-replaced a person's marker comment with its verdict (glyph-test-2 #12, run
-41816989920). `gh api --paginate --jq` runs its filter once per page, so markers on
-two pages answer two lines, and gh refuses the PATCH URL they make; `--paginate`
-asks for 100 a page, so that is a pull past 100 comments (glyph-test-2 #11 at 104,
-one push: the v6.1.0 step died on run 41817273095, this one edited its sticky on
-run 41817272657 and left three person-typed markers alone). gh refuses `--slurp`
-beside `--jq`, hence the pipe into `jq`, and refuses it without `--paginate`; the
-step's `pipefail` is what keeps a refused connection from reading as "no comment
-yet": gh prints `[]` and exits 1, and jq answers empty and exits 0. The listing is
-the pull's issue comments, `issues/{n}/comments` — `pulls/{n}/comments` is its
-review comments, none of which is the sticky. The job's own `if:` is the only
-guard on the event: a push-triggered caller reports the job skipped with no step
-run (glyph-test-2 run 41809789871), so nothing inside the job can refuse one.
-Executed by `TestPRVerdictStickyLookupAnswersOneBotComment` against a double of
-gh keyed on the endpoint and flags the step hands it, the condition pinned by
-`TestPRVerdictJobRunsOnlyOnASameRepoPull`; mutation rows
+**The verdict upsert writes the first marker comment a bot wrote, across every
+page.** (executed by `TestPRVerdictStickyLookupAnswersOneBotComment` against a
+double of gh keyed on the endpoint and flags the step hands it; mutation rows
 `pr-verdict-sticky-overwrites-a-persons-comment`,
 `pr-verdict-sticky-lookup-answers-once-per-page`,
 `pr-verdict-sticky-lookup-answers-every-marker`,
 `pr-verdict-failed-lookup-posts-a-second-sticky`,
-`pr-verdict-sticky-lookup-drops-paginate`,
-`pr-verdict-sticky-lookup-reads-review-comments` and
-`pr-verdict-job-runs-outside-a-same-repo-pull`.
+`pr-verdict-sticky-lookup-drops-paginate` and
+`pr-verdict-sticky-lookup-reads-review-comments`) The upsert finds its comment
+by the marker on a comment a bot wrote, the first across every page, and hands
+that one id to one write. Anyone who can comment can type the marker, and the
+job's token edits what they wrote: the v6.1.0 reusable replaced a person's
+marker comment with its verdict (glyph-test-2 #12, run 41816989920).
+`gh api --paginate --jq` runs its filter once per page, so markers on two pages
+answer two lines, and gh refuses the PATCH URL they make; `--paginate` asks for
+100 a page, so that is a pull past 100 comments (glyph-test-2 #11 at 104, one
+push: the v6.1.0 step died on run 41817273095, this one edited its sticky on run
+41817272657 and left three person-typed markers alone). gh refuses `--slurp`
+beside `--jq`, hence the pipe into `jq`, and refuses it without `--paginate`;
+the step's `pipefail` is what keeps a refused connection from reading as "no
+comment yet": gh prints `[]` and exits 1, and jq answers empty and exits 0. The
+listing is the pull's issue comments, `issues/{n}/comments` —
+`pulls/{n}/comments` is its review comments, none of which is the sticky.
 
-`lint.yml`'s two steps judge one pull together. The title step runs behind a red
-range step (`if: ${{ !cancelled() && github.event_name == 'pull_request' }}`), so a
-pull failing both carries both findings in one red run, §3's rule for a range, and
-the job is red when either step is: on glyph-test-2 both red, range red beside a
-green title and range green beside a red title all conclude `failure`, both green
-`success` (#8 through #11, 2026-11-04). A push has no title to judge, and the step
-reports skipped (run 41816914586). Skipped behind a red range, the title's finding
-waited for the commits to go green (run 41809643056). Pinned by
+**The verdict job's own `if:` is the only guard on the event.** (the condition
+pinned by `TestPRVerdictJobRunsOnlyOnASameRepoPull`; mutation row
+`pr-verdict-job-runs-outside-a-same-repo-pull`) A push-triggered caller reports
+the job skipped with no step run (glyph-test-2 run 41809789871), so nothing
+inside the job can refuse one.
+
+**`lint.yml`'s two steps judge one pull together.** (pinned by
 `TestLintGateAlsoJudgesTheSquashTitle`, the step's exit executed by
 `TestLintTitleStepExitsGlyphsVerdict`; mutation rows
 `squash-title-step-skipped-behind-a-red-range`,
 `squash-title-step-refuses-every-direct-push`,
-`squash-title-step-allowed-to-fail` and `squash-title-step-swallows-the-verdict`.
+`squash-title-step-allowed-to-fail` and
+`squash-title-step-swallows-the-verdict`) The title step runs behind a red range
+step (`if: ${{ !cancelled() && github.event_name == 'pull_request' }}`), so a
+pull failing both carries both findings in one red run, §3's rule for a range,
+and the job is red when either step is: on glyph-test-2 both red, range red
+beside a green title and range green beside a red title all conclude `failure`,
+both green `success` (#8 through #11, 2026-11-04). A push has no title to judge,
+and the step reports skipped (run 41816914586). Skipped behind a red range, the
+title's finding waited for the commits to go green (run 41809643056).
 
-The title goes unjudged only where it is measured not to land.
-`COMMIT_OR_PR_TITLE` lands the commit's own subject on a one-commit pull, so
-`lint --pr` lists the pull's commits over the API it reads the title from, and
-when exactly one of them is not a merge commit (more than one parent) it exits
-0 with a notice and no title verdict, because the subject that lands is a
-commit the range step judged. At every other count the title is judged: two or
-more land the title, and for none — an empty listing, or merge commits only —
-nothing is measured, so the exemption, which rests on a measurement, does not
-reach it; nor can a listing of 250 commits, where GitHub truncates it, establish
-exactly one, so there the title is judged at any count and its refusal claims no
-count. The pull's own count is not that
-number: on glyph-test-2 #27 (2026-11-24) one authored commit plus the
-`Merge branch 'main'` that update-branch added landed the commit's subject,
-while `gh pr view --json commits` and REST `.commits` both said 2; #28, the
-same pull rebased by update-branch to one commit, landed its subject too. A
+**The pull title goes unjudged only where it is measured not to land.** (pinned
+by `TestLintPRTitle`; mutation rows `lint-pr-title-counts-merge-commits` and
+`lint-pr-title-unjudged-on-a-truncated-listing`) `COMMIT_OR_PR_TITLE` lands the
+commit's own subject on a one-commit pull, so `lint --pr` lists the pull's
+commits over the API it reads the title from, and when exactly one of them is
+not a merge commit (more than one parent) it exits 0 with a notice and no title
+verdict, because the subject that lands is a commit the range step judged. At
+every other count the title is judged: two or more land the title, and for none
+— an empty listing, or merge commits only — nothing is measured, so the
+exemption, which rests on a measurement, does not reach it; nor can a listing of
+250 commits, where GitHub truncates it, establish exactly one, so there the
+title is judged at any count and its refusal claims no count. The pull's own
+count is not that number: on glyph-test-2 #27 (2026-11-24) one authored commit
+plus the `Merge branch 'main'` that update-branch added landed the commit's
+subject, while `gh pr view --json commits` and REST `.commits` both said 2; #28,
+the same pull rebased by update-branch to one commit, landed its subject too. A
 merge commit whose second parent is not the base is unmeasured and left out by
 the same rule. The step re-fires when the count moves: a second commit pushed
 (#29) and a force-push back to one (#30) each re-ran the workflow. Judging every
 title instead was rejected: it reds a single-commit pull over a title that never
-lands, §7's reason against failing over what the fleet cannot act on. Pinned by
-`TestLintPRTitle`; mutation rows `lint-pr-title-counts-merge-commits` and
-`lint-pr-title-unjudged-on-a-truncated-listing`.
+lands, §7's reason against failing over what the fleet cannot act on.
 
-Two behaviours of the shipped workflows are contract, not implementation
-detail. `lint.yml` carries a second, annotate-only arm (#140): a caller may add
+**`lint.yml` swallows exit 3 on its annotate-only push arm alone.** Two
+behaviours of the shipped workflows are contract, not implementation detail.
+`lint.yml` carries a second, annotate-only arm (#140): a caller may add
 `push: branches: [main]` and the same rules run over each direct push to the
 default branch, but exit 3 is swallowed on that arm alone — that history is
 immutable, so a red verdict there could never be made green again, and a
-permanently red check trains a fleet to stop reading its own gate. And
-`release.yml` hands its verdict back as `workflow_call` outputs — `level`,
-`next`, `current`, `action`, where empty means NOT COMPUTED, never "none", so a
-caller gates fail-safe on `""` (#155). The draft's URL is deliberately
-withheld: with the API handle in hand, auto-publishing the draft is a two-line
-caller step, and the human act of publishing — the safety net everything above
-rests on — stays structurally out of a caller's reach.
+permanently red check trains a fleet to stop reading its own gate.
 
-An `assets` input — files a caller built elsewhere in the run, attached by the
-reusable — was requested (zmk-hid-host, 2026-09-10: a Zephyr firmware build
-that fits neither `app` nor `binary`) and declined; the shape for it is the
-follow-up job README "Getting started" shows, over the `next` output. Three
-reasons. The reusable upserts BEFORE it builds, on purpose: a red build leaves
-the draft's asset one merge stale and its notes current, and nothing ships
-without a human anyway; an input fed by a `needs:` build job inverts that — a
-red build means the release job never runs, so the notes go stale with the
-asset. An asset name that cites the version (`<shield>-vX.Y.Z.uf2`) exists
-only after the verdict, which is exactly what `next` hands the caller and what
-a pre-verdict artefact cannot carry. And the premise the request rested on —
-that an unpublished draft cannot be found by tag, so a caller needs the
-release id — is false in gh: the REST `releases/tags/<tag>` lookup 404s on a
-draft, and gh falls back to the listing. Measured on glyph-test's `v2.0.0`
-draft, 2026-09-10: upload, `--clobber` replace and `gh release delete-asset`
-each resolved the draft by tag. A `release-id` output is the withheld URL by
-another name and is refused for the same reason
-(`TestReleaseOutputsNeverExposeTheDraftURL`).
+**`release.yml` hands its verdict back as outputs and withholds the draft's
+URL.** The second contract behaviour is that `release.yml` hands its verdict
+back as `workflow_call` outputs — `level`, `next`, `current`, `action`, where
+empty means NOT COMPUTED, never "none", so a caller gates fail-safe on `""`
+(#155). The draft's URL is deliberately withheld: with the API handle in hand,
+auto-publishing the draft is a two-line caller step, and the human act of
+publishing — the safety net everything above rests on — stays structurally out
+of a caller's reach.
 
-**The grammar is the repository's file (v2, superseding the 2026-08-16
-flag-not-file ratification):** v1 refused per-repo config because a synced
-TABLE could drift from the pinned binary. v2's config is a different object —
-not a copy of anything glyph owns, but the repository's OWN grammar, versioned
-in its own history and read by whatever binary its pins name. The drift the
-v1 stance guarded against (two copies of one truth) has no second copy left
-to drift. The reusables therefore take no grammar input at all: the binary
-finds `glyph.toml` at the checkout root, the same file the hook and a
-developer's shell read.
+**`release.yml` declines an `assets` input and a `release-id` output.** An
+`assets` input — files a caller built elsewhere in the run, attached by the
+reusable — was requested (zmk-hid-host, 2026-09-10: a Zephyr firmware build that
+fits neither `app` nor `binary`) and declined; the shape for it is the follow-up
+job README "Getting started" shows, over the `next` output. Three reasons. The
+reusable upserts BEFORE it builds, on purpose: a red build leaves the draft's
+asset one merge stale and its notes current, and nothing ships without a human
+anyway; an input fed by a `needs:` build job inverts that — a red build means
+the release job never runs, so the notes go stale with the asset. An asset name
+that cites the version (`<shield>-vX.Y.Z.uf2`) exists only after the verdict,
+which is exactly what `next` hands the caller and what a pre-verdict artefact
+cannot carry. And the premise the request rested on — that an unpublished draft
+cannot be found by tag, so a caller needs the release id — is false in gh: the
+REST `releases/tags/<tag>` lookup 404s on a draft, and gh falls back to the
+listing. Measured on glyph-test's `v2.0.0` draft, 2026-09-10: upload,
+`--clobber` replace and `gh release delete-asset` each resolved the draft by
+tag. A `release-id` output is the withheld URL by another name and is refused
+for the same reason (`TestReleaseOutputsNeverExposeTheDraftURL`).
 
-The install itself — download the pinned tarball, verify it against the
-release's `checksums.txt` AND its build provenance (`gh attestation verify`,
-fail-closed, bounded retry), add it to `PATH` — lives in ONE composite action,
+**The grammar is the repository's file, so the reusables take no grammar
+input.** (v2, superseding the 2026-08-16 flag-not-file ratification) The
+reusables therefore take no grammar input at all: the binary finds `glyph.toml`
+at the checkout root, the same file the hook and a developer's shell read. v1
+refused per-repo config because a synced TABLE could drift from the pinned
+binary. v2's config is a different object — not a copy of anything glyph owns,
+but the repository's OWN grammar, versioned in its own history and read by
+whatever binary its pins name. The drift the v1 stance guarded against (two
+copies of one truth) has no second copy left to drift.
+
+**The install lives in ONE composite action, `.github/actions/install`.** The
+install itself — download the pinned tarball, verify it against the release's
+`checksums.txt` AND its build provenance (`gh attestation verify`, fail-closed,
+bounded retry), add it to `PATH` — lives in ONE composite action,
 `.github/actions/install`, auto-detecting the runner's OS/arch (it serves the
 Linux lint/preview jobs and the macOS release job from one file; the inline
 copies it replaced had already drifted — two `linux_amd64` + `sha256sum`, one
-`darwin_arm64` + `shasum`). glyph's own three reusables reach it by GitHub's
+`darwin_arm64` + `shasum`).
+
+**glyph's own reusables reach the install action by the self-repository
+reference `$/`.** glyph's own three reusables reach the action by GitHub's
 self-repository reference, `uses: $/.github/actions/install` — NOT the full
 `owner/repo/path@tag` form, and NOT a workspace-relative `./…`. Inside a
 reusable workflow `$/` resolves to the repository the WORKFLOW FILE lives in,
 glyph, at the commit the caller pinned, with no checkout (GitHub changelog
-2026-07-30; runner 2.336.0+; measured on glyph-test #135, 2026-10-27: the verdict
-job downloaded `akira-toriyama/glyph@<the pinned sha>` and ran the action from
-it). A `./…` resolves against the CALLER's workspace instead, never the
-reusable's own repo, which is why the reusables once checked glyph's tree out at
-runtime (`actions/checkout` of `job.workflow_repository` at `job.workflow_sha`
-into `.glyph-action`) before a `./.glyph-action/…` could find the action — and
-zizmor 1.30+ reports every such `./…` as `self-repository`; the checkout goes
-with it. Two tools gate the
-form: zizmor below 1.29 cannot parse `$/` at all (the hub's pin moved to 1.29
-first, t-fzhx), and actionlint 1.7.12 reports it as a `uses:` with no ref, so
+2026-07-30; runner 2.336.0+; measured on glyph-test #135, 2026-10-27: the
+verdict job downloaded `akira-toriyama/glyph@<the pinned sha>` and ran the
+action from it). A `./…` resolves against the CALLER's workspace instead, never
+the reusable's own repo, which is why the reusables once checked glyph's tree
+out at runtime (`actions/checkout` of `job.workflow_repository` at
+`job.workflow_sha` into `.glyph-action`) before a `./.glyph-action/…` could find
+the action — and zizmor 1.30+ reports every such `./…` as `self-repository`; the
+checkout goes with it.
+
+**Two tools gate the `$/` form: zizmor's version and an actionlint waiver.**
+zizmor below 1.29 cannot parse `$/` at all (the hub's pin moved to 1.29 first,
+t-fzhx), and actionlint 1.7.12 reports it as a `uses:` with no ref, so
 `.github/actionlint.yaml` waives exactly that message
 (`TestNoWorkspaceRelativeUses` holds the waiver to the message and the tree to
-`$/`). The binary version is derived from `job.workflow_ref` (the tag the caller pinned),
-so it cannot drift from the workflow revision — replacing a hand-bumped
+`$/`).
+
+**The installed binary's version is derived from the caller's pin.** The binary
+version is derived from `job.workflow_ref` (the tag the caller pinned), so it
+cannot drift from the workflow revision — replacing a hand-bumped
 `glyph-version` default that did drift once (lint.yml sat at v0.4.0 through the
 v0.5.0 tag while callers pinned @v0.5.0); `internal/workflows` tests guard both
 the single-source install and the derived version.
 
-The tag-time notes rule (§4, the escape tag's own release) lives in a second
-composite action, `.github/actions/release-notes`, for the same reason
-(t-4fpn). `goreleaser.yml` runs it over the binary it just built
-(`uses: $/.github/actions/release-notes`, the same self-repository reference —
-which costs actionlint's check of the step's `with:` keys against the action's
-inputs, read for `./` only; `TestGoreleaserRendersItsNotesThroughTheAction`
-pins the keys on both sides instead); a repository that cuts tags by hand runs it over the
-binary the install action verified, by full path at a release tag. When t-4fpn
-measured the fleet (2026-10-26, against the v6.0.0 asset), six such repositories
-— cifail, furrow, mergeprobe, pare, prq, rundiff — each carried their own copy
-of the step: every copy resolved the predecessor with `git describe --tags
---abbrev=0 HEAD^`, an ancestry walk to the nearest tag that takes a release
-candidate as the base (v3.3.0-rc.2 for v3.3.0, where `below:` walks from
-v3.2.0; furrow's `--exclude '*-*'` variant matches `below:`), and every copy
-failed the job on `3`, leaving an escape tag with no release assets, while #306
-had fixed glyph's own copy alone on the premise that it was the only one. The
-action is built to replace them; each adopts it by a request task.
-`internal/workflows` runs the action's step over a stub glyph for every exit,
-and holds `goreleaser.yml` to running the action rather than a walk of its own.
+**The tag-time notes rule lives in the composite action
+`.github/actions/release-notes`.** The tag-time notes rule (§4, the escape tag's
+own release) lives in a second composite action,
+`.github/actions/release-notes`, for the same reason (t-4fpn). `goreleaser.yml`
+runs it over the binary it just built (`uses: $/.github/actions/release-notes`,
+the same self-repository reference — which costs actionlint's check of the
+step's `with:` keys against the action's inputs, read for `./` only;
+`TestGoreleaserRendersItsNotesThroughTheAction` pins the keys on both sides
+instead); a repository that cuts tags by hand runs it over the binary the
+install action verified, by full path at a release tag. `internal/workflows`
+runs the action's step over a stub glyph for every exit, and holds
+`goreleaser.yml` to running the action rather than a walk of its own. When
+t-4fpn measured the fleet (2026-10-26, against the v6.0.0 asset), six such
+repositories — cifail, furrow, mergeprobe, pare, prq, rundiff — each carried
+their own copy of the step: every copy resolved the predecessor with
+`git describe --tags --abbrev=0 HEAD^`, an ancestry walk to the nearest tag that
+takes a release candidate as the base (v3.3.0-rc.2 for v3.3.0, where `below:`
+walks from v3.2.0; furrow's `--exclude '*-*'` variant matches `below:`), and
+every copy failed the job on `3`, leaving an escape tag with no release assets,
+while #306 had fixed glyph's own copy alone on the premise that it was the only
+one. The action is built to replace them; each adopts it by a request task.
 
-Two checks bracket the download (t-vw55). Before it, the `version` input must
-be a release tag — `vX.Y.Z`, or `vX.Y.Z-<pre-release>`, since the reusables
-install release candidates by design — so `latest`, a v-less `1.0.0` or a typo
-is refused as the input it is instead of surfacing as a curl 404 on a URL
-nobody published. After the checksum and provenance gates, the binary is
-extracted to a staging directory and asked `version --json`, and only one
-reporting the requested tag reaches `PATH`: checksums and provenance prove who
-built the tarball, not which version it is, and Go's `-X` ignores a stale
-symbol in silence, so a release whose stamp missed would install a binary
-reporting `dev` at exit 0. The compare also accepts the tag without its `v`.
-Every release through v5.0.0 was stamped with GoReleaser's `{{.Version}}`,
-which strips it — the v5.0.0 asset reports `5.0.0` (measured 2026-10-11) —
-and those releases stay installable: a reusable pinned at a SHA or branch
-names one through `glyph-version`. `.goreleaser.yaml` stamps `{{.Tag}}`
-(`TestLdflagsNameTheRealVersionSymbols`), so build.sh, `go install` and the
-release asset agree on `vX.Y.Z`. Both checks run in
+**Two checks bracket the install's download: a release-tag input and the
+reported version.** (t-vw55; both checks run in
 `TestInstallActionInstallsOnlyWhatItVerified`; mutation rows
 `install-fetches-a-version-that-is-no-release-tag`,
 `install-refuses-a-release-candidate`,
@@ -5693,13 +5711,29 @@ release asset agree on `vX.Y.Z`. Both checks run in
 `install-version-input-reopens-a-workflow-command`,
 `install-version-refusal-leaves-the-binary-on-path`,
 `install-compare-takes-a-same-prefix-stamp` and
-`release-binary-reports-its-version-without-the-v`.
+`release-binary-reports-its-version-without-the-v`) Before the download, the
+`version` input must be a release tag — `vX.Y.Z`, or `vX.Y.Z-<pre-release>`,
+since the reusables install release candidates by design — so `latest`, a v-less
+`1.0.0` or a typo is refused as the input it is instead of surfacing as a curl
+404 on a URL nobody published. After the checksum and provenance gates, the
+binary is extracted to a staging directory and asked `version --json`, and only
+one reporting the requested tag reaches `PATH`: checksums and provenance prove
+who built the tarball, not which version it is, and Go's `-X` ignores a stale
+symbol in silence, so a release whose stamp missed would install a binary
+reporting `dev` at exit 0. `.goreleaser.yaml` stamps `{{.Tag}}`
+(`TestLdflagsNameTheRealVersionSymbols`), so build.sh, `go install` and the
+release asset agree on `vX.Y.Z`. The compare also accepts the tag without its
+`v`. Every release through v5.0.0 was stamped with GoReleaser's `{{.Version}}`,
+which strips it — the v5.0.0 asset reports `5.0.0` (measured 2026-10-11) — and
+those releases stay installable: a reusable pinned at a SHA or branch names one
+through `glyph-version`.
 
-A CONSUMER that just wants the glyph CLI on a laptop-in-CI (e.g. a macOS
+**A consumer that wants only the CLI references the install action by full
+path.** A CONSUMER that just wants the glyph CLI on a laptop-in-CI (e.g. a macOS
 `swift package diagnose-api-breaking-changes` gate that also reads
-`glyph bump --range "$BASE..HEAD" --json | jq -r .level` — the same rules,
-no gate reimplementing the convention) references the action the ordinary way,
-by full path pinned to a release tag:
+`glyph bump --range "$BASE..HEAD" --json | jq -r .level` — the same rules, no
+gate reimplementing the convention) references the action the ordinary way, by
+full path pinned to a release tag:
 
 ```yaml
 - uses: akira-toriyama/glyph/.github/actions/install@vX.Y.Z
