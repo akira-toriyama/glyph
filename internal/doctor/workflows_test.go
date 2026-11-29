@@ -208,6 +208,7 @@ func TestScanUsesReadsEverySpellingActionsRuns(t *testing.T) {
 // only lists glyph paths is not a reference at all.
 func TestScanUsesSaysWhatItCannotRead(t *testing.T) {
 	const ref = "akira-toriyama/glyph/.github/workflows/lint.yml@v0.10.1"
+	const action = "akira-toriyama/glyph/.github/actions/install@main"
 	tests := []struct {
 		name, body string
 		unread     int
@@ -229,6 +230,14 @@ func TestScanUsesSaysWhatItCannotRead(t *testing.T) {
 		{"a whole-line comment among steps", "jobs:\n  a:\n    steps:\n      # uses: " + ref + "\n      - run: echo hi\n", 0},
 		{"a comment behind a run: value, no quote before it", "jobs:\n  a:\n    steps:\n      - run: echo hi # " + ref + "\n", 0},
 		{"h5 a comment behind a keyless quoted item", "jobs:\n  a:\n    steps:\n      - \"x\" # " + ref + "\n", 1},
+		// The scanner misjudges a quote behind a tag or after a colon; arm (c)
+		// accounts for no line that spells a uses key, so each is unread.
+		{"w06 a tagged quote whose brace and # the scanner takes for the close and a comment", "jobs:\n  a:\n    steps:\n      - {name: !!str 'x} #y', uses: " + action + "}\n", 1},
+		{"w08 the same at job level", "jobs:\n  call: {name: !!str 'x} #y', uses: akira-toriyama/glyph/.github/workflows/lint.yml@main}\n", 1},
+		{"w01 a tagged quote closed on the next line, read there as a key", "jobs:\n  a:\n    steps:\n      - {name: !!str 'a}\n          b', uses: " + action + "}\n", 1},
+		{"w03 a tagged quote, then an id: key line holding the uses entry", "jobs:\n  a:\n    steps:\n      - {name: !!str 'a}',\n          id: x, uses: " + action + "}\n", 1},
+		{"w11 a quote opened after a colon in a plain scalar swallows the uses entry", "jobs:\n  a:\n    steps:\n      - {name: a:'b, uses: " + action + ", id: x'y}\n", 1},
+		{"x1 a uses key a double-quoted escape assembles, its reference on the line", "jobs:\n  a:\n    steps:\n      - {\"us\\x65s\": " + action + "}\n", 1},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

@@ -309,10 +309,12 @@ const (
 // refused; the one refusal (a step holding both uses: and run:, 2026-11-24)
 // never runs.
 //
-// Every other glyph reference in the file is accounted for or unread, by one
-// rule and no list of spellings (DESIGN §7 states it; what Actions was
-// measured running, glyph-test-2 PRs #33 to #35, are its examples and not its
-// definition). A reference is a refToken outside a comment. It is accounted
+// The reader works on lines and is not a YAML parser. Past the spellings
+// above it applies one rule and no list of spellings (DESIGN §7): could-not-run
+// for the unread spellings measured (glyph-test-2 PRs #33 to #35) and in this
+// package's table tests; for any other spelling its aim is could-not-run over
+// zero, claimed only for the rows measured. A reference is a refToken outside
+// a comment. It is accounted
 // for when it is (a) a uses: value read as above, or one an arm below reports
 // unread itself — an anchor (`&a`) or a tag (`!!str`) on the uses: value, an
 // explicit `? uses` key with its value on the `:` line, a block or flow value
@@ -323,8 +325,9 @@ const (
 // anchored one is no line of the workflow either: each reference in it is left
 // to the last loop; (c) on a
 // `key: value` line, or in an entry of a one-line flat flow mapping, whose
-// key is not uses and whose value carries no anchor (carriesAnchor). Any
-// other is unread, quoting its line: the last loop, which names no spelling.
+// key is not uses and whose value carries no anchor (carriesAnchor), on a
+// line that spells no uses key (spellsUsesKey). Any other is unread, quoting
+// its line: the last loop, which names no spelling.
 // An alias (`*a`) is neither resolved nor inspected — a reference it hands to
 // a uses: has its text at the anchor, and that line is the one reported.
 func scanUses(file, body string) (refs []pinRef, unread []unreadUse) {
@@ -401,7 +404,7 @@ func scanUses(file, body string) (refs []pinRef, unread []unreadUse) {
 					heldAt, heldText = i, value
 				case namesGlyphUses(value):
 					notRead(i, i, value, "a flow value that is not one flat `{ … }` mapping")
-				case key != "" && !uses && !carriesAnchor(value):
+				case key != "" && !uses && !carriesAnchor(value) && !spellsUsesKey(line):
 					account(i, i)
 				}
 				continue
@@ -440,12 +443,13 @@ func scanUses(file, body string) (refs []pinRef, unread []unreadUse) {
 			}
 			refs = append(refs, found...)
 			// One entry holding a reference nothing above accounts for
-			// leaves the whole line to the last loop.
-			accounted[i] = !open
+			// leaves the whole line to the last loop, and so does a line
+			// that read no glyph uses: and spells a uses key: arm (c).
+			accounted[i] = !open && (accounted[i] || len(found) > 0 || !spellsUsesKey(line))
 		case !uses:
 			if indent, opens := blockScalarKey(line); opens && !carriesAnchor(value) {
 				account(i, blockLast(lines, i, indent))
-			} else if !carriesAnchor(value) {
+			} else if !carriesAnchor(value) && !spellsUsesKey(line) {
 				account(i, i)
 			}
 		default:
@@ -475,13 +479,28 @@ func scanUses(file, body string) (refs []pinRef, unread []unreadUse) {
 	return refs, unread
 }
 
+// usesKeyText is a uses key spelled anywhere on a line: the word, bare or in
+// one pair of quotes, then optional spaces and a colon.
+var usesKeyText = regexp.MustCompile(`(?:^|[^\w-])(?:uses|"uses"|'uses')[ \t]*:`)
+
+// spellsUsesKey reports whether line, as beforeCertainComment cuts it, spells
+// a uses key. Arm (c) accounts for no such line: whether that key sits in a
+// value or in a flow entry the scanner hid is decided by flowSyntax, which
+// misjudges a quote behind a tag or an anchor or after a colon (rows w01 to
+// w12). A `uses:` inside a one-line value (`run: echo "uses: …@main"`) is
+// therefore could-not-run although Actions runs nothing there.
+func spellsUsesKey(line string) bool {
+	return usesKeyText.MatchString(beforeCertainComment(line))
+}
+
 // beforeCertainComment cuts line only where a comment is certain: at a `#`
 // that starts it or follows whitespace with no quote character before it on
-// the line. It is the last loop's cut, and withoutComment's is not: that one
-// trusts flowSyntax to know where a scalar begins, and a quote behind a tag,
-// an anchor or a colon inside a plain scalar it misjudges, cutting inside a
-// real scalar and hiding the reference behind it. So the loop reports a line
-// whose `#` follows a quote character, comment or not.
+// the line. It is the cut the last loop searches and spellsUsesKey tests, and
+// withoutComment's is not: that one trusts flowSyntax to know where a scalar
+// begins, and a quote behind a tag, an anchor or a colon inside a plain scalar
+// it misjudges, cutting inside a real scalar and hiding the reference behind
+// it. So the loop reports a line whose `#` follows a quote character, comment
+// or not.
 func beforeCertainComment(line string) string {
 	for i := 0; i < len(line); i++ {
 		switch c := line[i]; {
