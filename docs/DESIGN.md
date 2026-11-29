@@ -4960,10 +4960,14 @@ another package (above).
 
 ## 5. Architecture (Go, house pattern)
 
-Binary `glyph`, module `github.com/akira-toriyama/glyph/vN` (go.mod spells the
-major) — the major suffix is part of the path from v2 on, and a tag alone does
-not supply it: without it the proxy answers `go install …@latest` with the last unsuffixed version (v1.0.0)
-forever. Cutting v7 means editing this path, and `goreleaser.yml`'s first step
+**The module path spells the major from v2 on; a tag alone does not supply
+it.** Binary `glyph`, module `github.com/akira-toriyama/glyph/vN` (go.mod spells
+the major) — the major suffix is part of the path from v2 on, and a tag alone
+does not supply it: without it the proxy answers `go install …@latest` with the
+last unsuffixed version (v1.0.0) forever.
+
+**The release refuses a tag whose major the module path does not carry.**
+Cutting v7 means editing the module path, and `goreleaser.yml`'s first step
 holds the edit to the tag: a tag whose major the path does not carry is refused
 before any asset is built
 (`TestReleaseRefusesATagWhoseMajorTheModulePathDoesNotCarry`, mutation row
@@ -4974,13 +4978,20 @@ rejects `/v6@v6.0.0` and serves v5.1.0 for `/v5/@latest`) — since
 `TestModulePathCarriesTheMajorAndReadmeSpellsIt` reads no tag, and the tag job
 is the one place that holds both the tag and the tree. Rejected: a `doctor`
 check (t-nag8, 2026-09-15 — glyph reads no manifest, §4.1, and no workflow in
-the fleet runs `doctor`). Subcommands: everything `glyph --help` prints except
-cobra's own `completion` and `help`, which glyph keeps but guards, `completion`
-with its own `noArgs` and `help` by handing the words after its topic to that
-topic's own Args (`glyph completion zshh` and `glyph help nosuch` are usage, 2,
-as `glyph nosuch` is) — not retyped here, because the retyped
-list rotted once (t-0cqs, §8); the tree below is held to `internal/` by
-`TestDesignTreeNamesEveryInternalPackage`.
+the fleet runs `doctor`).
+
+**The subcommands are what `glyph --help` prints, not retyped here.**
+Subcommands: everything `glyph --help` prints except cobra's own `completion`
+and `help` — not retyped here, because the retyped list rotted once (t-0cqs,
+§8).
+
+**glyph keeps cobra's `completion` and `help`, but guards them.** `completion`
+is guarded with its own `noArgs`, and `help` by handing the words after its
+topic to that topic's own Args (`glyph completion zshh` and `glyph help nosuch`
+are usage, 2, as `glyph nosuch` is).
+
+**The package tree below is held to `internal/` by
+`TestDesignTreeNamesEveryInternalPackage`.**
 
 ```
 cmd/glyph/main.go        os.Exit(cli.Execute()) — thin process boundary only
@@ -5005,133 +5016,162 @@ internal/testutil        the fixtures two or more packages' tests share — the 
 internal/workflows       no runtime code — tests pinning CI-YAML invariants
 ```
 
-**Why these six boundaries exist** — the tree says what each package
-holds, and each package's doc comment argues its own internals; what belongs
-here is only why it is a package at all, and what depends on it:
+**Six package boundaries are argued here only for why each is a package at
+all.** Why these six boundaries exist: the tree says what each package holds,
+and each package's doc comment argues its own internals; what belongs here is
+only why it is a package at all, and what depends on it.
 
-- `internal/markdown` — one owner for the escaping ORDER (flatten per field,
-  then escape and fence over the assembled line), because both renderers,
-  `notes` and `preview`, have to run it the same way round and a copy in each is
-  a copy that drifts.
-- `internal/preview` — the merge comment is computed in the binary rather than
-  in `pr-verdict.yml`'s jq, where the fold was a second rank table living on
-  the fleet's side of the pin. The fold the reusable reads (`.level` /
-  `.next`) is `bump.Decision.Merge`, called from `internal/cli`'s preview
-  (`foldDecision`); `internal/preview` holds the comment's arithmetic — the
-  headline's rank comparisons — and its prose, over the two verdicts
-  `internal/cli` hands it.
-- `internal/walk` — the walk is the §4 policy, and from its first week
-  (2026-07-16) until 2026-10-18 it sat
-  in `internal/cli` under a package doc that disowned it, so its rules could
-  be driven only through cobra and every walk test was a command test
-  (t-gr7f). It declares what it reads — `Git`, `Pulls`, `Reporter` — and
-  `internal/cli` composes them: `gitsource.Checkout` at the working
-  directory, the API client, and its own stderr writers, which is how §5's
-  stream order holds for the walk's warnings without the walk knowing a
-  stream. The data types stay where they are read from
-  (`gitsource.RawCommit`, github's `PullRef` and `Commit`); the ports are the
-  behaviour boundary, not a second copy of the shapes.
-- `internal/hook` — the generated hooks, commit-msg and pre-push, are
-  consumers of the exit-code contract that glyph WRITES, so their gate code is
-  interpolated from `core.CodeLint` (below) instead of typed as a shell
-  literal. It also owns the read of an installed hook and its four-state
-  classification (`Kind.Read` →
-  `Installed{State}`: absent, current, stale, foreign), so no caller compares
-  bytes itself. Each command reads a hook once through it — `hook install`
-  in `Install`'s plan, the drift notice and doctor's `Input` in
-  `internal/cli` — and `internal/doctor` judges on `State`, importing the
-  embedded bytes only for its diff summary of a stale hook (#81).
-- `internal/workflows` — the one package whose subject is a directory rather
-  than a type (`.github/`), hence no runtime code, no importers, and nothing in
-  it that ships.
-- `internal/testutil` — one home for the hermetic git fixture, because its
-  environment pin is an incident-bearing block and verbatim copies quietly
-  lose incidents (a partial copy in the hook tests had already lost the
-  maintenance pin). The rule: test-only, importable by any package's tests,
-  importing nothing above `internal/config`, and holding a fixture exactly
-  when two packages' tests share it — the git fixture, since t-gr7f the
-  loaded gemoji config (`Config`) that `internal/cli`'s and `internal/walk`'s
-  tests both start from, and the shapes other than a regular file
-  (`NotAFileShapes`) that `internal/cli`'s and `internal/doctor`'s tests both
-  stage at a glyph.toml path. Nothing shipping depends on it.
+**`internal/markdown` owns the escaping order once, for both renderers.**
+`internal/markdown` is one owner for the escaping ORDER (flatten per field, then
+escape and fence over the assembled line), because both renderers, `notes` and
+`preview`, have to run it the same way round and a copy in each is a copy that
+drifts.
+
+**`internal/preview` computes the merge comment in the binary, not in
+`pr-verdict.yml`'s jq.** The merge comment is computed in the binary rather than
+in `pr-verdict.yml`'s jq, where the fold was a second rank table living on the
+fleet's side of the pin. The fold the reusable reads (`.level` / `.next`) is
+`bump.Decision.Merge`, called from `internal/cli`'s preview (`foldDecision`);
+`internal/preview` holds the comment's arithmetic — the headline's rank
+comparisons — and its prose, over the two verdicts `internal/cli` hands it.
+
+**`internal/walk` holds the §4 policy and declares the ports it reads.** The
+walk is the §4 policy. `internal/walk` declares what it reads — `Git`, `Pulls`,
+`Reporter` — and `internal/cli` composes them: `gitsource.Checkout` at the
+working directory, the API client, and its own stderr writers, which is how
+§5's stream order holds for the walk's warnings without the walk knowing a
+stream. The data types stay where they are read from (`gitsource.RawCommit`,
+github's `PullRef` and `Commit`); the ports are the behaviour boundary, not a
+second copy of the shapes. From its first week (2026-07-16) until 2026-10-18
+the walk sat in `internal/cli` under a package doc that disowned it, so its
+rules could be driven only through cobra and every walk test was a command test
+(t-gr7f).
+
+**`internal/hook` interpolates the generated hooks' gate code from
+`core.CodeLint`.** The generated hooks, commit-msg and pre-push, are consumers
+of the exit-code contract that glyph WRITES, so their gate code is interpolated
+from `core.CodeLint` (below) instead of typed as a shell literal.
+
+**`internal/hook` owns the read of an installed hook and its four states.**
+`internal/hook` also owns the read of an installed hook and its four-state
+classification (`Kind.Read` → `Installed{State}`: absent, current, stale,
+foreign), so no caller compares bytes itself. Each command reads a hook once
+through it — `hook install` in `Install`'s plan, the drift notice and doctor's
+`Input` in `internal/cli` — and `internal/doctor` judges on `State`, importing
+the embedded bytes only for its diff summary of a stale hook (#81).
+
+**`internal/workflows` is the one package whose subject is a directory.**
+`internal/workflows` is the one package whose subject is a directory rather than
+a type (`.github/`), hence no runtime code, no importers, and nothing in it that
+ships.
+
+**`internal/testutil` holds a test fixture exactly when two packages' tests
+share it.** `internal/testutil` is one home for the hermetic git fixture,
+because its environment pin is an incident-bearing block and verbatim copies
+quietly lose incidents (a partial copy in the hook tests had already lost the
+maintenance pin). The rule: test-only, importable by any package's tests,
+importing nothing above `internal/config`, and holding a fixture exactly when
+two packages' tests share it — the git fixture, since t-gr7f the loaded gemoji
+config (`Config`) that `internal/cli`'s and `internal/walk`'s tests both start
+from, and the shapes other than a regular file (`NotAFileShapes`) that
+`internal/cli`'s and `internal/doctor`'s tests both stage at a glyph.toml path.
+Nothing shipping depends on it.
 
 **Exit-code contract** (`internal/core`): `0` ok · `1` no release · `2` usage ·
 `3` convention violation · `4` no trustworthy answer — a failure to reach git,
 the API or the filesystem, or a refusal to hand down a verdict glyph will not
 stand behind (`core.CodeAPI`'s doc lists the refusals) · `130` interrupted.
 
-Errors are classified at the source into `*core.Error`; `ExitCode` funnels
-everything (unclassified ⇒ API, never usage). The CLI's funnel holds the same
-default — cobra's parse errors are made usage where cobra raises them, not by
-elimination, save the MinimumNArgs(1) of the `__complete` and
+**Errors are classified at the source; an unclassified one is API, never
+usage.** Errors are classified at the source into `*core.Error`; `ExitCode`
+funnels everything (unclassified ⇒ API, never usage). The CLI's funnel holds the
+same default — cobra's parse errors are made usage where cobra raises them, not
+by elimination, save the MinimumNArgs(1) of the `__complete` and
 `__completeNoDesc` commands cobra builds during execution, which leaves a bare
 `glyph __complete` at `4` because no completion script reaches it (zsh, bash
-and fish each pass a word) — and a stdout write that returns an error is `4` on
-every command, the payload a caller reads being what went missing; a write into a
-pipe whose reader has gone never returns, because Go ends the process by SIGPIPE
-(`141` in a shell). A run the user interrupted is
-`130` whatever other code its command reached, because a read that takes no
-context (a plain file, stdin) carries no signal and lets the command run on to
-its own; one that finished with `0` keeps it, its verdict delivered. `3` is the *gate* code — what glyph was asked
-to judge does not conform: a commit message under `lint`, a repository's own
-configuration under `doctor`. Same class, different subject; no new integer.
+and fish each pass a word).
 
+**A stdout write that returns an error is `4` on every command.** The payload a
+caller reads is what went missing; a write into a pipe whose reader has gone
+never returns, because Go ends the process by SIGPIPE (`141` in a shell).
+
+**An interrupted run is `130`, unless its command finished with `0`.** A run the
+user interrupted is `130` whatever other code its command reached, because a
+read that takes no context (a plain file, stdin) carries no signal and lets the
+command run on to its own; one that finished with `0` keeps it, its verdict
+delivered.
+
+**`3` is the gate code, for `lint` and `doctor` alike.** `3` is the *gate* code
+— what glyph was asked to judge does not conform: a commit message under
+`lint`, a repository's own configuration under `doctor`. Same class, different
+subject; no new integer.
+
+**On a verdict command an unloadable `glyph.toml` is `4` or `2`, never `3`.**
 The converse is the part that had to be repaired rather than merely written
 down (t-c6r5): on a verdict command the config is the **yardstick**, so a
 `glyph.toml` that will not load is never `3` there — no commit was judged at
-all. Unreadable (permission denied, an I/O fault) is `4`, the code `doctor`
-and the hook installer already gave that same event; unparseable is `2`, the
-code a **missing** config already carries, since both leave a human editing a
-file. Three mechanisms depend on it. Two failed silently while the loader
-answered `3`: the installed commit-msg and pre-push hooks block on `3` alone, so
-a typo in `glyph.toml` rejected the very commit that would repair it, and
-`lint.yml`'s default-branch push arm swallows `3` alone, so an I/O failure
-returned a green gate having judged nothing. The third came later:
-the release-notes action's tag-time step (§6) publishes on `3` as the wedge
-escape's placeholder (§4, t-bcdz), so a config the loader answered `3` would
-ship a release whose body blames a commit nobody judged.
+all. Unreadable (permission denied, an I/O fault) is `4`, the code `doctor` and
+the hook installer already gave that same event; unparseable is `2`, the code
+a **missing** config already carries, since both leave a human editing a file.
+Three mechanisms depend on it. Two failed silently while the loader answered
+`3`: the installed commit-msg and pre-push hooks block on `3` alone, so a typo
+in `glyph.toml` rejected the very commit that would repair it, and `lint.yml`'s
+default-branch push arm swallows `3` alone, so an I/O failure returned a green
+gate having judged nothing. The third came later: the release-notes action's
+tag-time step (§6) publishes on `3` as the wedge escape's placeholder (§4,
+t-bcdz), so a config the loader answered `3` would ship a release whose body
+blames a commit nobody judged.
 
-The `2`/`4` line is drawn on what was observed, as `doctor`'s severities are
-(§7): a `glyph.toml` path holding something other than a regular file — a
-directory, a named pipe, a socket, a device, or a symbolic link that resolves
-to no file — is `2` with the missing file, because what is there was observed
-and the remedy is a human's (remove it, then `glyph init`). `config.StatFile`
-is the one classification of the path, and nothing opens a non-regular one
-(`*config.NotAFileError`): open(2) on a named pipe blocks until a writer
-appears, so before the stat a FIFO named `glyph.toml` hung `lint --stdin`,
-`bump`, `notes`, `preview`, `release` and `doctor`, and a directory answered `4`
-through the read-error arm with its path printed twice (t-zvax, measured
-2026-10-20 at `ec53ed3`; `TestVerdictCommandsRefuseAGlyphTomlThatIsNotAFile`,
+**The `2`/`4` line is drawn on what was observed.** The `2`/`4` line is drawn
+on what was observed, as `doctor`'s severities are (§7): a `glyph.toml` path
+holding something other than a regular file — a directory, a named pipe, a
+socket, a device, or a symbolic link that resolves to no file — is `2` with the
+missing file, because what is there was observed and the remedy is a human's
+(remove it, then `glyph init`).
+
+**`config.StatFile` is the one classification of a `glyph.toml` path; nothing
+opens a non-regular one.** `config.StatFile` is the one classification of the
+path, and nothing opens a non-regular one (`*config.NotAFileError`): open(2) on
+a named pipe blocks until a writer appears, so before the stat a FIFO named
+`glyph.toml` hung `lint --stdin`, `bump`, `notes`, `preview`, `release` and
+`doctor`, and a directory answered `4` through the read-error arm with its path
+printed twice (t-zvax, measured 2026-10-20 at `ec53ed3`;
+`TestVerdictCommandsRefuseAGlyphTomlThatIsNotAFile`,
 `TestLoadFileRefusesWhatIsNotARegularFile`, mutation rows
 `verdict-commands-answer-a-non-file-glyph-toml-as-unreadable`,
 `verdict-commands-refuse-a-non-file-glyph-toml-with-no-remedy` and
-`config-load-opens-what-is-not-a-regular-file`). Every read error printed its
-path twice then: the loader re-wrapped `os.ReadFile`'s error, which already
-names it, and now hands it over as it is
+`config-load-opens-what-is-not-a-regular-file`).
+
+**A path error goes out as it is, naming its path once.** The loader hands
+`os.ReadFile`'s error, which already names the path, over as it is
 (`TestLoadFileNamesAnUnreadablePathOnce`, mutation row
-`config-load-names-the-path-twice`), as `config.StatFile` hands over a stat
-the filesystem refused (`TestLoadFileKeepsALinkItMayNotFollowUnreadable`,
-mutation row `config-stat-names-the-path-twice`). So do `glyph init`'s write,
-the hook installer's read, write, directory creation and chmod, doctor's reads
-of a hook, the workflows directory and the workflow and action files, and
+`config-load-names-the-path-twice`), as `config.StatFile` hands over a stat the
+filesystem refused (`TestLoadFileKeepsALinkItMayNotFollowUnreadable`, mutation
+row `config-stat-names-the-path-twice`). So do `glyph init`'s write, the hook
+installer's read, write, directory creation and chmod, doctor's reads of a
+hook, the workflows directory and the workflow and action files, and
 `release --footer-file`: each `*fs.PathError` goes out as it is, with what did
 not happen beside it, and the hooks directory is named as well only when its
 creation failed on an ancestor (`TestInitNamesAnUnwritablePathOnce`,
 `TestInstallNamesARefusedPathOnce`, mutation rows
 `init-write-names-the-path-twice` and `hook-install-names-the-path-twice`; no
 test stages a refused chmod — on Linux, where the ledger runs, it takes a file
-another user owns, which a test cannot make without root). `--footer-file` is
-a path the caller typed to be READ, and is classified by
-`config.StatReadable`, `StatFile`'s twin over the same stat: a regular file, a
-named pipe or a character device is read — `<(…)` and a piped `/dev/stdin`
-name a pipe, `/dev/null` a character device, and a pipe with no writer is the
-caller's own doing, not a state a repository reaches — while a directory, a
-socket, a broken link, and a path to nothing (missing, through a regular file,
-too long to exist, a loop: `config.PathsOwnFault`) are what was observed, the
-caller's input at 2; a stat or a read the filesystem refused is 4 (t-f5x9;
-measured at 86eab14, a mode-000 footer answered 2; measured 2026-11-08,
-`ok.md/` and a 300-byte name answered 4 before a path's own fault was told
-from a refused stat, and `<(…)` was refused at 2 as a named pipe while
+another user owns, which a test cannot make without root). Before the stat,
+every read error printed its path twice: the loader re-wrapped the error it now
+hands over as it is.
+
+**`config.StatReadable` classifies `--footer-file`: read, caller's input at 2,
+or refused at 4.** `--footer-file` is a path the caller typed to be READ, and is
+classified by `config.StatReadable`, `StatFile`'s twin over the same stat: a
+regular file, a named pipe or a character device is read — `<(…)` and a piped
+`/dev/stdin` name a pipe, `/dev/null` a character device, and a pipe with no
+writer is the caller's own doing, not a state a repository reaches — while a
+directory, a socket, a broken link, and a path to nothing (missing, through a
+regular file, too long to exist, a loop: `config.PathsOwnFault`) are what was
+observed, the caller's input at 2; a stat or a read the filesystem refused is 4
+(t-f5x9; measured at 86eab14, a mode-000 footer answered 2; measured
+2026-11-08, `ok.md/` and a 300-byte name answered 4 before a path's own fault
+was told from a refused stat, and `<(…)` was refused at 2 as a named pipe while
 `StatFile` was asked — mutation rows
 `footer-file-path-to-nothing-is-the-no-answer-code` and
 `footer-file-pipe-refused` hold the two;
@@ -5139,57 +5179,69 @@ from a refused stat, and `<(…)` was refused at 2 as a named pipe while
 `TestReleaseFooterFileReadsAPipe`,
 `TestReleaseFooterFileReadsACharacterDevice`, mutation rows
 `footer-file-read-refusal-is-usage` and
-`footer-file-character-device-refused`). Every reader of the
-hooks directory — the installer planning its write, `lint --stdin`'s
-stale-hook check — would block on a named pipe at a hook's path, and nothing
-guards it: a hooks directory holding a pipe is sabotage, not a state a
-repository reaches, and git will not even stage one (ruled 2026-10-21,
-t-zvax). A link `os.Stat` cannot
-follow by its own fault — one to nothing, one that loops, one through a
-regular file, one to a name too long to exist (`os.Lstat` resolved the path
-itself, so the over-long name can only be the target's) — is the link itself,
-observed by `os.Lstat`. Read through `os.Stat` alone, a link to nothing takes
-the missing arm, whose remedy `glyph init` refuses as "already exists", and a
-loop, a link through a file or one to an over-long name takes the read-error
-arm at `4` with "fix the file permissions" — the state mutation row
+`footer-file-character-device-refused`).
+
+**Nothing guards a named pipe at a hook's path.** Every reader of the hooks
+directory — the installer planning its write, `lint --stdin`'s stale-hook check
+— would block on a named pipe at a hook's path, and nothing guards it: a hooks
+directory holding a pipe is sabotage, not a state a repository reaches, and git
+will not even stage one (ruled 2026-10-21, t-zvax).
+
+**A link `os.Stat` cannot follow is the link itself only when the fault is its
+own.** A link `os.Stat` cannot follow by its own fault — one to nothing, one
+that loops, one through a regular file, one to a name too long to exist
+(`os.Lstat` resolved the path itself, so the over-long name can only be the
+target's) — is the link itself, observed by `os.Lstat`. Read through `os.Stat`
+alone, a link to nothing takes the missing arm, whose remedy `glyph init`
+refuses as "already exists", and a loop, a link through a file or one to an
+over-long name takes the read-error arm at `4` with "fix the file permissions"
+— the state mutation row
 `config-stat-reads-a-broken-link-as-missing-or-unreadable` restores, and the
 link cases of `TestLoadFileRefusesWhatIsNotARegularFile` and
-`TestVerdictCommandsRefuseAGlyphTomlThatIsNotAFile` kill. A link it could
-not follow for a permission or an I/O fault stays `4`, since where it leads was
+`TestVerdictCommandsRefuseAGlyphTomlThatIsNotAFile` kill. A link it could not
+follow for a permission or an I/O fault stays `4`, since where it leads was
 never observed (`TestLoadFileKeepsALinkItMayNotFollowUnreadable`, mutation row
 `config-stat-calls-a-link-it-may-not-follow-broken`).
 
-`glyph init` asks `config.StatFile` the same question before it writes, so it
-classifies one path as the verdict commands do, and it replaces only a regular
-file: anything else at the path is refused at `2`, `--force` or not, naming
-what is there, and never opened. When it asked `os.Lstat` only whether
-something existed, `init` answered each such path "already exists — edit it in
-place, or pass --force", and `--force` then exited `4` over a directory, a
-looping link, one through a file or one to an over-long name, hung over a named
-pipe in `os.WriteFile`'s open, and wrote through a link to nothing, creating its
-target (measured 2026-10-21 at `9ff9cca`; `TestInitRefusesWhatIsNotARegularFile`,
-mutation row `init-force-opens-what-is-not-a-regular-file`). A regular file
-keeps its answer — refused without `--force`, replaced with it
-(`TestInitRefusesToOverwrite`) — and a stat the filesystem refused is `4` with
-nothing written, `--force` or not, as it is for the loader: a link into a
-mode-000 directory, "already exists" at `2` before (measured 2026-10-21 at
-`ec53ed3` and `9ff9cca`), now names the refused stat at `4`
-(`TestInitOverALinkItMayNotFollowIsTheNoAnswerCode`, mutation row
-`init-calls-a-refused-stat-already-existing`).
+**`glyph init` replaces only a regular file at the path.** `glyph init` asks
+`config.StatFile` the same question before it writes, so it classifies one path
+as the verdict commands do, and it replaces only a regular file: anything else
+at the path is refused at `2`, `--force` or not, naming what is there, and never
+opened. A regular file keeps its answer — refused without `--force`, replaced
+with it (`TestInitRefusesToOverwrite`). When `init` asked `os.Lstat` only
+whether something existed, `init` answered each such path "already exists —
+edit it in place, or pass --force", and `--force` then exited `4` over a
+directory, a looping link, one through a file or one to an over-long name, hung
+over a named pipe in `os.WriteFile`'s open, and wrote through a link to
+nothing, creating its target (measured 2026-10-21 at `9ff9cca`;
+`TestInitRefusesWhatIsNotARegularFile`, mutation row
+`init-force-opens-what-is-not-a-regular-file`).
 
-One command sits deliberately off the `1` rung: for `preview`, `none` is a real
-answer to the question asked — *what would merging this do?* — so a none verdict
-exits `0` there. `core.CodeNoRelease` is constructed in `cmd_bump.go`,
-`cmd_notes.go` and `cmd_release.go` (`releaseExit` — §4.1: `1` only when every
-line folds to none, the bare line being the one line), and nowhere else.
-Outside Go the integers are branched on in several places —
+**`glyph init` answers a stat the filesystem refused at `4`, `--force` or
+not.** A stat the filesystem refused is `4` with nothing written, `--force` or
+not, as it is for the loader: a link into a mode-000 directory, "already exists"
+at `2` before (measured 2026-10-21 at `ec53ed3` and `9ff9cca`), now names the
+refused stat at `4` (`TestInitOverALinkItMayNotFollowIsTheNoAnswerCode`,
+mutation row `init-calls-a-refused-stat-already-existing`).
+
+**`preview` exits `0` on a none verdict, off the `1` rung.** One command sits
+deliberately off the `1` rung: for `preview`, `none` is a real answer to the
+question asked — *what would merging this do?* — so a none verdict exits `0`
+there.
+
+**`core.CodeNoRelease` is constructed in three files and nowhere else.**
+`core.CodeNoRelease` is constructed in `cmd_bump.go`, `cmd_notes.go` and
+`cmd_release.go` (`releaseExit` — §4.1: `1` only when every line folds to none,
+the bare line being the one line), and nowhere else.
+
+**Every out-of-Go consumer is inventoried; the hooks glyph writes interpolate
+`core.CodeLint`.** Outside Go the integers are branched on in several places —
 `TestOutOfGoConsumersBranchOnTheContractIntegers` inventories every such
 consumer, the release-notes action's `3` (§4, the escape tag's own release)
-among them — but the generated commit-msg and
-pre-push hooks are the two such consumers glyph WRITES, so their gate code is
-interpolated from `core.CodeLint` rather than typed as a shell literal; each
-forwards `3` and only `3` and exits `0` on every other failure (`internal/hook`,
-above).
+among them — but the generated commit-msg and pre-push hooks are the two such
+consumers glyph WRITES, so their gate code is interpolated from `core.CodeLint`
+rather than typed as a shell literal; each forwards `3` and only `3` and exits
+`0` on every other failure (`internal/hook`, above).
 
 **Stream contract:** stdout carries the payload, stderr the diagnostics — and
 stderr has a *shape*, because two machine-readable things share it. Every line
@@ -5207,97 +5259,110 @@ first newline — JSON-escaping the newlines keeps the *bytes* valid while the
 *value* still loses everything past the first line, which is how this stayed
 invisible.
 
-The same incident settled who *renders* a finding: the binary that computed it.
-`lint --range` writes one `::error::` per violation onto the stream before the
-envelope, and a `bump`, `notes`, `preview` or `release` refusal writes the same
-line, through the same function (`annotateFindings`), for each commit row in its
-details, whatever the input; so a consumer's whole job is `cat` — replay the
-stream verbatim and frame only the summary (`.error.message`), and only where the binary annotated
-nothing: a refusal's message opens on its first refused commit, so pr-verdict.yml frames it only
-when the stream carries no `::error::` of glyph's (`TestVerdictReusablesAnnotateEachRefusedCommitOnce`).
-Rebuilding the per-finding lines out
-of `.error.details` in a caller's jq is exactly the reconstruction that vanished
-under `|| true`, on the fleet's side of the pin where no test here could see it,
-so `internal/workflows` bans the read itself
-(`TestNoWorkflowRebuildsPerFindingAnnotations`) and the mutation ledger holds the
-producer half (`lint-findings-lose-their-annotations`,
+**The binary that computed a finding renders it; a consumer replays the
+stream.** The same incident settled who *renders* a finding: the binary that
+computed it. `lint --range` writes one `::error::` per violation onto the stream
+before the envelope, and a `bump`, `notes`, `preview` or `release` refusal
+writes the same line, through the same function (`annotateFindings`), for each
+commit row in its details, whatever the input; so a consumer's whole job is
+`cat` — replay the stream verbatim and frame only the summary
+(`.error.message`), and only where the binary annotated nothing: a refusal's
+message opens on its first refused commit, so pr-verdict.yml frames it only when
+the stream carries no `::error::` of glyph's
+(`TestVerdictReusablesAnnotateEachRefusedCommitOnce`). Rebuilding the
+per-finding lines out of `.error.details` in a caller's jq is exactly the
+reconstruction that vanished under `|| true`, on the fleet's side of the pin
+where no test here could see it, so `internal/workflows` bans the read itself
+(`TestNoWorkflowRebuildsPerFindingAnnotations`) and the mutation ledger holds
+the producer half (`lint-findings-lose-their-annotations`,
 `verdict-refusals-annotate-only-their-first-commit`).
 
-**What stderr warns about, stdout carries** (t-xr9d). A walk's API-lag
-`::warning::` lines — the ones saying a commit `is not known to GitHub yet`
-(§4: a commit GitHub has not indexed yet is the one soft arm) — once named
-their commits on stderr only, so a consumer reading
-`bump --since-tag --json` saw a `v0.1.1` and nothing saying a weaker copy of an
-unseen pull decided it. `bump`, `notes`, `release` and `preview` `--json` now
-carry `unknown: [{sha, arm}]` — exactly the commits those warnings name
+**What stderr warns about, stdout carries.** (t-xr9d) `bump`, `notes`, `release`
+and `preview` `--json` carry `unknown: [{sha, arm}]` — exactly the commits a
+walk's API-lag `::warning::` lines name, the ones saying a commit `is not known
+to GitHub yet` (§4: a commit GitHub has not indexed yet is the one soft arm)
 (`walk.Facts.Unknown`), in walk order, by full sha — and, like the other
-optional fields, leave it out when the walk met none (a `--range` verdict
-never has one). The direct-push warning,
-`has no merged pull request (a direct push, or the API lagging)`, names lag
-only as a possible cause of an empty pull listing and is none of them: its
-commit is never in `unknown`. `arm` is what the fallback did with the commit: `message`,
-read from its own message, which a pattern claims — the only arm that counted
-anything; `unclaimed`, no pattern claims its message, so it counted none and,
-unlike a commit GitHub knows, does not refuse the range; `merge`, a merge
-commit whose pull could not be resolved, so nothing was counted from it;
-`excluded`, an `exclude_authors` author's commit whose pull could not be
-resolved, so nothing was counted from it. The field reports and never gates:
-`release` refuses a walk left short (`merge`, `unclaimed`) at 4 through
-`Facts.Complete`, not by reading it
-(`json-loses-a-lagging-commit-read-from-its-message`).
+optional fields, leave it out when the walk met none (a `--range` verdict never
+has one) (`json-loses-a-lagging-commit-read-from-its-message`). The direct-push
+warning, `has no merged pull request (a direct push, or the API lagging)`, names
+lag only as a possible cause of an empty pull listing and is none of them: its
+commit is never in `unknown`. The API-lag warnings once named their commits on
+stderr only, so a consumer reading `bump --since-tag --json` saw a `v0.1.1` and
+nothing saying a weaker copy of an unseen pull decided it.
 
-**One channel, sieved** (t-sa7p). The obvious cure for a sieve copied into
-every consumer — a native hand-off: a root `--error-file <path>` that
-`renderError` also writes, the envelope on fd 3, a path in the environment —
-was weighed and rejected, because it could only ever be added, never swapped
-in. The stderr copy is permanent on its own account: both installed hooks hand
-glyph's stderr straight to the committing developer (`internal/hook`), and when
-`lint --stdin` refuses a message the envelope is the only diagnostic that
-reaches them (measured). And a consumer whose one probe is fired at more than
-one revision — side by side in the preflight, one dispatch per ref in the
-live-fire harnesses of glyph-test and glyph-monorepo-test, which keep older
-releases as controls — can speak only the channel every such revision shares.
-No revision has ever carried the flag (`git log --all -S error-file -- '*.go'`
-finds no commit): each refuses it as unknown at exit `2`, and the sieve
-recovers exactly one envelope from each (measured 2026-09-29 on v0.12.0,
-v2.0.0, v3.0.0-rc.3 and v4.2.0; the sieve has been the contract since
-v0.11.1). So the preflight would file every lint gate as unanswered on the
-baseline side of the release that introduced the flag, the harnesses' sharp
-controls would go red for the flag instead of for the defect each exists to
-name, and the sieve would outlive the flag in every harness — two machine
-channels for one document. The quieter shapes fail worse: a binary with no
-fd-3 or environment surface ignores it, exit code unchanged and the file empty
-or never created (measured), which is t-sws7's silent loss of the `::error::`
-heading, reached by version skew instead of by `jq`; moving the annotations
-off stderr meets the same skew, with stdout already taken by the payload.
+**`arm` is what the fallback did with an `unknown` commit.** `arm` is what the
+fallback did with the commit: `message`, read from its own message, which a
+pattern claims — the only arm that counted anything; `unclaimed`, no pattern
+claims its message, so it counted none and, unlike a commit GitHub knows, does
+not refuse the range; `merge`, a merge commit whose pull could not be resolved,
+so nothing was counted from it; `excluded`, an `exclude_authors` author's commit
+whose pull could not be resolved, so nothing was counted from it.
 
-Against that, the sieve has no failing input. glyph's own code writes stderr
-in four places — `warnf`, `errorf`, `noticef`, and `renderError`, whose one
-caller is `finish` — and the first three prefix `::` and fold through
-`oneLine`; git's stderr lands in a buffer and the doctor's hook probe's in the
-null device. Short of a crash, the one other writer is cobra's hidden
-`__complete` command — its directive, and a `[Debug] [Error]` line when the
-command line being completed names a flag it cannot parse — which prints at
-exit `0` and never beside an envelope (measured). A subject, a `warn` string
-and an `unlandable` reason each spelled `{"error":{"code":0,…}}` (the last two
-across embedded newlines) still leave one `{`-opening line, the envelope's
-(measured). The reusables' half is `internal/workflows`'
-`TestReusablesSieveTheEnvelopeBeforeJQ`, and mutation row
-`lint-summary-jq-reads-the-unsieved-stream` re-breaks it the way t-sws7
-shipped it: `jq` over the annotated stream exits 5 behind the step's
+**The `unknown` field reports and never gates.** `release` refuses a walk left
+short (`merge`, `unclaimed`) at 4 through `Facts.Complete`, not by reading it.
+
+**The error envelope keeps one channel, stderr, with a sieve in every
+consumer.** (t-sa7p) The obvious cure for a sieve copied into every consumer — a
+native hand-off: a root `--error-file <path>` that `renderError` also writes,
+the envelope on fd 3, a path in the environment — was weighed and rejected,
+because it could only ever be added, never swapped in. The stderr copy is
+permanent on its own account: both installed hooks hand glyph's stderr straight
+to the committing developer (`internal/hook`), and when `lint --stdin` refuses
+a message the envelope is the only diagnostic that reaches them (measured). And
+a consumer whose one probe is fired at more than one revision — side by side in
+the preflight, one dispatch per ref in the live-fire harnesses of glyph-test and
+glyph-monorepo-test, which keep older releases as controls — can speak only the
+channel every such revision shares. No revision has ever carried the flag
+(`git log --all -S error-file -- '*.go'` finds no commit): each refuses it as
+unknown at exit `2`, and the sieve recovers exactly one envelope from each
+(measured 2026-09-29 on v0.12.0, v2.0.0, v3.0.0-rc.3 and v4.2.0; the sieve has
+been the contract since v0.11.1). So the preflight would file every lint gate as
+unanswered on the baseline side of the release that introduced the flag, the
+harnesses' sharp controls would go red for the flag instead of for the defect
+each exists to name, and the sieve would outlive the flag in every harness — two
+machine channels for one document. The quieter shapes fail worse: a binary with
+no fd-3 or environment surface ignores it, exit code unchanged and the file
+empty or never created (measured), which is t-sws7's silent loss of the
+`::error::` heading, reached by version skew instead of by `jq`; moving the
+annotations off stderr meets the same skew, with stdout already taken by the
+payload.
+
+**The envelope sieve has no failing input.** glyph's own code writes stderr in
+four places — `warnf`, `errorf`, `noticef`, and `renderError`, whose one caller
+is `finish` — and the first three prefix `::` and fold through `oneLine`; git's
+stderr lands in a buffer and the doctor's hook probe's in the null device. Short
+of a crash, the one other writer is cobra's hidden `__complete` command — its
+directive, and a `[Debug] [Error]` line when the command line being completed
+names a flag it cannot parse — which prints at exit `0` and never beside an
+envelope (measured). A subject, a `warn` string and an `unlandable` reason each
+spelled `{"error":{"code":0,…}}` (the last two across embedded newlines) still
+leave one `{`-opening line, the envelope's (measured).
+
+**The reusables sieve the envelope out before `jq`.** The reusables' half is
+`internal/workflows`' `TestReusablesSieveTheEnvelopeBeforeJQ`, and mutation row
+`lint-summary-jq-reads-the-unsieved-stream` re-breaks it the way t-sws7 shipped
+it: `jq` over the annotated stream exits 5 behind the step's
 `>/dev/null 2>&1`, and every convention failure the range step reports loses
-its summary heading. The preflight's two sieves sit outside that guard — they
+its summary heading.
+
+**The preflight's two sieves sit outside the reusables' guard.** The two sieves
 take the stream through a positional parameter and a captured variable, which
-its sink rule cannot follow; pointed at the script with both sieves deleted,
-it reports neither (measured). The preflight answers for `probe_lint`'s
-itself: two lint signatures it cannot read are an unanswered gate on its ✓
-line, never agreement. They used to compare equal — hiding a move exactly as
-the exit-code comparison #103 replaced had — and a machine without `jq`
-produced them with no edit at all (measured 2026-09-29: one finding against
-two, reported as no move). Nothing answers for `why`'s: it only words the
-reasons on skip and lost-answer lines, and broken, every reason whose stream
-carries an annotation ahead of the envelope reads `no error envelope`, the ✓
-line and the exit code unchanged (measured 2026-10-04). The script refuses to
+the guard's sink rule cannot follow; pointed at the script with both sieves
+deleted, the guard reports neither (measured).
+
+**The preflight answers for `probe_lint`'s sieve itself.** Two lint signatures
+the preflight cannot read are an unanswered gate on its ✓ line, never
+agreement. They used to compare equal — hiding a move exactly as the exit-code
+comparison #103 replaced had — and a machine without `jq` produced them with no
+edit at all (measured 2026-09-29: one finding against two, reported as no move).
+
+**Nothing answers for the preflight's `why` sieve.** `why` only words the
+reasons on skip and lost-answer lines, and with its sieve broken, every reason
+whose stream carries an annotation ahead of the envelope reads
+`no error envelope`, the ✓ line and the exit code unchanged (measured
+2026-10-04).
+
+**The preflight script refuses to start without `jq`.** The script refuses to
 start without `jq` for the gate that has no such answer: without it both sides
 of every release body read as empty, so a re-render reports as none under an
 answered body gate (measured 2026-10-04, the refusal removed).
@@ -5305,77 +5370,95 @@ answered body gate (measured 2026-10-04, the refusal removed).
 **Repository resolution** (`resolveRepo`, one function for every API-side
 command — `lint --pr`, `bump`/`notes` `--pr`/`--since-tag`, `preview`,
 `release`, `doctor`): an explicit `--repo` wins, else `$GITHUB_REPOSITORY`,
-else the clone's `origin` remote (t-ygmv, mutation row
-`origin-fallback-ignores-the-host.patch`). The environment sits above origin
+else the clone's `origin` remote (t-ygmv). The environment sits above origin
 because in Actions the variable is the authority and origin is whatever
 `actions/checkout` wrote; outside Actions the variable is unset, so origin
-answers only where nobody else did — measured before the fallback: `glyph
-doctor` inside a clone exited 2 asking for `--repo`, the one input the clone
-already held. Only the remote named `origin` is read (a second remote is a
-choice the caller makes with `--repo`), and its URL must be on the host the
-API client will query — `github.com`, or `$GITHUB_API_URL`'s hostname — or the
-entrance refuses at exit 2 naming both hosts: silently asking `api.github.com`
-about a GitLab clone would come back as a 404 wearing the API code, telling the
-caller to retry an input no retry can fix. An origin with no owner/name to give
-(a local path) is the same usage error as no origin at all, never a guess.
+answers only where nobody else did — measured before the fallback:
+`glyph doctor` inside a clone exited 2 asking for `--repo`, the one input the
+clone already held.
 
-**Machine-output flag:** one spelling, `--json`, on every command that has one —
-`bump`, `notes`, `preview`, `release`, `doctor`, `version` and
-`hook install` (`lint` speaks only in exit codes and the error envelope, so it
-has none). It was
-`--ndjson` on two of them until v1.0.0, which was wrong twice: the flag named a
+**Only the remote named `origin` is read.** A second remote is a choice the
+caller makes with `--repo`.
+
+**An `origin` off the API's host, or with no owner/name, is a usage error.**
+origin's URL must be on the host the API client will query — `github.com`, or
+`$GITHUB_API_URL`'s hostname — or the entrance refuses at exit 2 naming both
+hosts (mutation row `origin-fallback-ignores-the-host.patch`): silently asking
+`api.github.com` about a GitLab clone would come back as a 404 wearing the API
+code, telling the caller to retry an input no retry can fix. An origin with no
+owner/name to give (a local path) is the same usage error as no origin at all,
+never a guess.
+
+**The machine-output flag has one spelling, `--json`.** The machine-output flag
+is `--json` on every command that has one — `bump`, `notes`, `preview`,
+`release`, `doctor`, `version` and `hook install` (`lint` speaks only in exit
+codes and the error envelope, so it has none). The spelling is enumerated from
+the command tree at run time by `internal/cli`'s
+`TestMachineOutputFlagHasOneSpelling`, so a new command that invents a third
+spelling fails there rather than in a caller's shell. The flag was `--ndjson` on
+two of those commands until v1.0.0, which was wrong twice: the flag named a
 format glyph has never emitted (`printCompact` writes ONE object, not a stream)
 and it split the surface, so a caller had to remember which subcommand took
 which — measured before the rename, `version --json` and `bump --ndjson` *both*
-exited 2 with `unknown flag`. The flag is read by VALUE and not by `Changed`, so
-an explicit `--json=false` selects a real output — the human line at exit `0` —
-rather than nothing. Enumerated from the command tree at run time by
-`internal/cli`'s `TestMachineOutputFlagHasOneSpelling`, so a new command that
-invents a third spelling fails there rather than in a caller's shell.
+exited 2 with `unknown flag`.
 
-**Preset embedding:** `//go:embed presets/*.toml` and `presets/packages.snippet`
-inside `internal/config` — the preset files and the one commented
-`[[packages]]` paragraph every preset carries are the single source:
-`config.Preset` splices the paragraph above each preset's `[commit]` table,
-`glyph init` writes that composition byte for byte, and the config package's
-own tests load the same bytes, so the generated artifact and the loader cannot
-drift apart silently (`TestEveryPresetLoads`).
+**The `--json` flag is read by value, so `--json=false` selects the human
+line.** The flag is read by VALUE and not by `Changed`, so an explicit
+`--json=false` selects a real output — the human line at exit `0` — rather than
+nothing.
 
-**Testing** (stdlib only, no testify): table tests; goldens for the dry-run
-release body, single-line and per line
-(`internal/cli/testdata/release_dry_run*.golden.md`);
+**The embedded preset files are the single source `glyph init` writes and the
+tests load.** Preset embedding: `//go:embed presets/*.toml` and
+`presets/packages.snippet` inside `internal/config` — the preset files and the
+one commented `[[packages]]` paragraph every preset carries are the single
+source: `config.Preset` splices the paragraph above each preset's `[commit]`
+table, `glyph init` writes that composition byte for byte, and the config
+package's own tests load the same bytes, so the generated artifact and the
+loader cannot drift apart silently (`TestEveryPresetLoads`).
+
+**Tests use the stdlib only, no testify, and always run with `-race`.** Testing
+(stdlib only, no testify): table tests; goldens for the dry-run release body,
+single-line and per line (`internal/cli/testdata/release_dry_run*.golden.md`);
 `internal/workflows` pins what the CI YAML cannot state about itself; fuzz
-targets, of which `rg '^func Fuzz'` is the list. `FuzzNextPageOrigin`
-machine-checks a SECURITY invariant — no `Link:` header a server sends can move
-a token-bearing request off the configured origin — and spells the expected
-origin out literally rather than calling `sameOrigin`, so a bug inside the
-comparison cannot make the property agree with itself. Always `-race`.
+targets, of which `rg '^func Fuzz'` is the list. Always `-race`.
+
+**`FuzzNextPageOrigin` machine-checks a security invariant against a literal
+origin.** `FuzzNextPageOrigin` machine-checks a SECURITY invariant — no `Link:`
+header a server sends can move a token-bearing request off the configured origin
+— and spells the expected origin out literally rather than calling
+`sameOrigin`, so a bug inside the comparison cannot make the property agree with
+itself.
 
 **Anything that models an external system carries one test that asks the real
-system**, because a closed loop of glyph-against-glyph proves nothing about the
-thing being modelled. `internal/cleanup` ports git's `strbuf_stripspace` and
-`wt_status_locate_end` line for line, and five oracles hold the port to the
-real git: `TestCutLineIsTheOneGitWrites` drives a real `git commit -v` and
-asserts git still writes the exact scissors line the cut matches on,
+system.** The reason: a closed loop of glyph-against-glyph proves nothing about
+the thing being modelled. `internal/cleanup` ports git's `strbuf_stripspace` and
+`wt_status_locate_end` line for line, and five oracles hold the port to the real
+git: `TestCutLineIsTheOneGitWrites` drives a real `git commit -v` and asserts
+git still writes the exact scissors line the cut matches on,
 `TestApplyMatchesGitStripspace` compares the strip with `git stripspace` under
 five comment prefixes, `TestScissorsUnderACommentPrefixMatchesGit` compares the
-cut under a set prefix with a real commit, `internal/cli`'s `TestHookVerdictMatchesWhatGitRecords` commits through a real
-git and asserts the hook's verdict matches what git recorded, and
-`TestHookCutMatchesGit` asserts the hook's text is git's in the 32 of its 48
-cells the hook can tell apart and pins the other 16, §2.1's editor and `-v`
-residuals, in the direction §2.1 states them — all with
+cut under a set prefix with a real commit, `internal/cli`'s
+`TestHookVerdictMatchesWhatGitRecords` commits through a real git and asserts
+the hook's verdict matches what git recorded, and `TestHookCutMatchesGit`
+asserts the hook's text is git's in the 32 of its 48 cells the hook can tell
+apart and pins the other 16, §2.1's editor and `-v` residuals, in the direction
+§2.1 states them.
+
+**The real-git oracles run with git's global and system config pinned to
+`/dev/null`.** The five oracles all run with
 `GIT_CONFIG_GLOBAL`/`GIT_CONFIG_SYSTEM` pinned to `/dev/null` so a personal
-config cannot move the answer, the
-in-process git calls included (`internal/cli`'s and `internal/gitsource`'s
-`TestMain`): with only the fixtures' own git commands pinned, a personal
-`commit.cleanup=strip` failed the verdict oracle and `TestConfigGet`
-(measured). `internal/markdown`'s rules were
-measured against GitHub's own renderer (`gh api -X POST /markdown`, mode=gfm),
-each probe carrying the measurement that made it — a date, a task id or a
-commit — beside the code it pins; re-run them before changing a rule, because
-the one rule changed from reasoning alone was wrong (an at-sign written as `&#64;` renders
-back to `@` and GitHub's mention post-processor linked it anyway, long after
-CommonMark had decoded the entity).
+config cannot move the answer, the in-process git calls included
+(`internal/cli`'s and `internal/gitsource`'s `TestMain`): with only the
+fixtures' own git commands pinned, a personal `commit.cleanup=strip` failed the
+verdict oracle and `TestConfigGet` (measured).
+
+**`internal/markdown`'s probes are re-run before a rule changes.**
+`internal/markdown`'s rules were measured against GitHub's own renderer
+(`gh api -X POST /markdown`, mode=gfm), each probe carrying the measurement that
+made it — a date, a task id or a commit — beside the code it pins; re-run them
+before changing a rule, because the one rule changed from reasoning alone was
+wrong (an at-sign written as `&#64;` renders back to `@` and GitHub's mention
+post-processor linked it anyway, long after CommonMark had decoded the entity).
 
 ## 6. Distribution (summary)
 
