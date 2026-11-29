@@ -582,11 +582,12 @@ func (w *walk) fallback(raw gitsource.RawCommit, lag bool) {
 		// authoring's, and this commit is on the released branch, where
 		// the only way out is a base at or past it — the wedge's refusal,
 		// with the escape at the commit itself (DESIGN §4).
-		if row, ok := unclaimed(w.cfg, raw); ok && w.judges(raw.SHA) {
-			w.refuse(row, 0, "", raw.SHA)
+		m, u := bump.Judge(w.cfg, raw.SHA, raw.Message)
+		if u != nil && w.judges(raw.SHA) {
+			w.refuse(u.Row, 0, "", raw.SHA)
 			return
 		}
-		if m, merr := w.cfg.Match(raw.Message); merr != nil || !m.Matched || !m.Skip {
+		if u != nil || !m.Skip {
 			// A skip-pattern commit (a local git merge under the presets)
 			// is passed over in silence; every other fallback announces
 			// that a message, not a pull request, is the evidence.
