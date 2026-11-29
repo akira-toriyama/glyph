@@ -209,10 +209,10 @@ by the same test's merged cases; mutation row
 `skip` pattern is a load error (a skipped commit is outside every verdict, so
 the warning would fire for nobody), and so is an empty `warn`.
 
-**The window is retired.** (t-j4c5, ships as v4.0.0; ratified 2026-09-16,
-reaffirmed 2026-09-24: zero migration debt, breaking changes accepted)
-`init --v1-window`, the embedded snippet and glyph's own window block are gone —
-`glyph.toml` here is the bare gemoji preset, byte for byte
+**The v1-acceptance window is retired.** (t-j4c5, ships as v4.0.0; ratified
+2026-09-16, reaffirmed 2026-09-24: zero migration debt, breaking changes
+accepted) `init --v1-window`, the embedded snippet and glyph's own window
+block are gone — `glyph.toml` here is the bare gemoji preset, byte for byte
 (`TestGlyphOwnConfigIsTheGemojiPreset`), and a sigil-less subject is a violation
 under the shipped grammar (mutation row
 `gemoji-preset-grows-an-acceptance-window.patch`). A repository still carrying
@@ -248,9 +248,10 @@ refuses that shape and already checks `exclude_authors` first, so one that never
 reads the reason still fails closed, where a matched shape would have handed the
 fold a zero sigil — a silent none — wherever a consumer missed the new arm.
 
-**An unlandable claim beside `skip`, `warn` or a fixed sigil is a load error.**
-It contradicts `skip`, `warn` and a fixed `semver_sigil`, each of which would
-give the match a second answer, and an empty reason: all load errors.
+**An unlandable claim beside `skip`, `warn` or a fixed sigil, or with an empty
+reason, is a load error.** It contradicts `skip`, `warn` and a fixed
+`semver_sigil`, each of which would give the match a second answer, and an
+empty reason: all load errors.
 
 **Skipping `amend!` drops the only commit carrying the new sigil.** The key was
 made for git's `amend!` subject, the first case where a skip's safety property
@@ -313,37 +314,37 @@ placed — placement moves no version (the excluded-author analog: a bot's
 handing a `fixup!` its target's sigil — a second implementation of autosquash's
 target search inside the fold, where attribution is per commit.
 
-**The hook passes a `fixup!` with a reason that names both ways out.** The hook
-still passes git's subject, with a reason that names both ways out: run
-`git rebase --autosquash` before the history is pushed or merged, or reword the
-commit with a sigil of its own when autosquash leaves it as it is, its target
-outside the commits being rebased.
-
-**The reword's condition is what autosquash did, not where the target lives.**
-The first wording, "when its target is already merged or released", named no
-escape for the stacked branch, whose target is neither (mutation row
-`presets-fixup-reword-conditioned-on-place.patch`). Measured: the installed hook
+**The hook passes a `fixup!` or `squash!` with a reason that names both ways
+out.** The hook still passes git's subject, with a reason that names both ways
+out: run `git rebase --autosquash` before the history is pushed or merged, or
+reword the commit with a sigil of its own when autosquash leaves it as it is,
+its target outside the commits being rebased. Measured: the installed hook
 passes the `--fixup` with the reason; on the packages history, the released
 target, the topic branch and the stacked branch alike, lint and bump refuse at
 3; the autosquashed packages history lints 0 with both lines at minor; and the
 reworded commit lints 0 and bumps patch.
+
+**The `fixup!` reason's reword condition is what autosquash did, not where the
+target lives.** The first wording, "when its target is already merged or
+released", named no escape for the stacked branch, whose target is neither
+(mutation row `presets-fixup-reword-conditioned-on-place.patch`).
 
 **`skip` keeps one meaning in the presets.** `skip` so keeps one meaning in the
 presets — merge commits, whose diff is never read — and the binary still knows
 no git spelling: a repository that skips the pair in its own file keeps that
 decision.
 
-**The price is paid in the safe case too.** A `fixup!` whose target sits in the
-same unreleased fold is refused until autosquash runs (the one-line `fixup!` in
-`TestLintRange` is such a commit), in glyph itself and in every file generated
-from here on, a fixture a harness generates at the ref it tests included
-(glyph-test's `e2e-v2` arm (c) commits a `fixup!` into an `init --gemoji`
-fixture built at its `glyph-ref`, `main` by default, and asserted it skipped, so
-it moves when this reaches `main`, not at a release) — no file already written
-moves (below) — and the hook's pass and the reason's first escape keep that
-price to one rebase.
+**The price of refusing a `fixup!` is paid in the safe case too.** A `fixup!`
+whose target sits in the same unreleased fold is refused until autosquash runs
+(the one-line `fixup!` in `TestLintRange` is such a commit), in glyph itself and
+in every file generated from here on, a fixture a harness generates at the ref
+it tests included (glyph-test's `e2e-v2` arm (c) commits a `fixup!` into an
+`init --gemoji` fixture built at its `glyph-ref`, `main` by default, and
+asserted it skipped, so it moves when this reaches `main`, not at a release) —
+no file already written moves (below) — and the hook's pass and the reason's
+first escape keep that price to one rebase.
 
-**The claim reads the body, not the subject.** (mutation row
+**The `amend!` claim reads the body, not the subject.** (mutation row
 `presets-claim-any-amend-body.patch`) The body is what autosquash lands, so the
 presets claim an `amend!` only when its body opens the way their first pattern's
 subject does, and leave every other body unmatched — refused at the hook too.
@@ -378,7 +379,7 @@ exactly the ones the patterns do not describe. Whether such a commit appears in
 the notes is `[[note.sections]]`'s decision alone (§3), and under `[[packages]]`
 which lines' notes is its files' (§4.1).
 
-**An empty entry is refused at load.** An **empty entry is refused at load**:
+**An empty `exclude_authors` entry is refused at load.**
 `lint --message` has no commit and judges under an empty author, and so does the
 commit-msg hook under `git merge`, the one path that exports no
 `GIT_AUTHOR_NAME` to it. Every `git commit` — `--amend`, `--author=`, `-C`, a
@@ -409,26 +410,26 @@ parents field alone still passed the same name with an empty email or a 40-hex
 one (the record then carried the author's address after the name; it carries
 none since t-v784, because nothing may read one — §3).
 
-**`git log` runs with `--no-show-signature`.** Because the check refuses any
-byte git writes outside a record, `git log` runs with `--no-show-signature`:
-under `log.showSignature` git prints each signature's verdict ahead of the
+**`git log` runs with `--no-show-signature`.** Because the check that a
+record's SHA and parents are full object names refuses any byte git writes
+outside a record, `git log` runs with `--no-show-signature`: under
+`log.showSignature` git prints each signature's verdict ahead of the
 commit's record even under `--format`, and every history read of a developer who
 signs failed at 4 — which the installed pre-push hook lets through (measured;
 `gitsource-log-shows-signatures.patch`).
 
-**Two more display settings are held out of the parsers.** Two more display
-settings reached a parser the same way and are held out the same way (t-esm5,
-measured 2026-10-05 on git 2.54). `i18n.logOutputEncoding` re-encodes what
-`git log` prints and `diff-tree`'s `%P` header with it: under UTF-16 every
-history read failed at 4, and under ISO-8859-1 `notes` wrote a subject's Latin-1
-bytes into the release body, so both reads name `--encoding=UTF-8`. And
-`column.ui=always` columns `git tag --list` even into a pipe: a row of tags read
-as one name that parses as no version, so the step base fell to v0.0.0 —
-`bump --range` printed v0.0.1 with nothing said where the answer is v0.1.1, and
-a bare `--since-tag` warned that HEAD's history holds no version tag and walked
-the whole of it — and the listing runs with `--no-column` (mutation rows
-`gitsource-log-reads-in-the-configured-output-encoding.patch`,
-`gitsource-diff-tree-header-reads-in-the-configured-output-encoding.patch`
+**`i18n.logOutputEncoding` and `column.ui=always` are held out of the parsers
+too.** Two more display settings reached a parser the same way and are held out
+the same way (t-esm5, measured 2026-10-05 on git 2.54). `i18n.logOutputEncoding`
+re-encodes what `git log` prints and `diff-tree`'s `%P` header with it: under
+UTF-16 every history read failed at 4, and under ISO-8859-1 `notes` wrote a
+subject's Latin-1 bytes into the release body, so both reads name
+`--encoding=UTF-8`. And `column.ui=always` columns `git tag --list` even into a
+pipe: a row of tags read as one name that parses as no version, so the step base
+fell to v0.0.0 — `bump --range` printed v0.0.1 with nothing said where the
+answer is v0.1.1, and a bare `--since-tag` warned that HEAD's history holds no
+version tag and walked the whole of it — and the listing runs with `--no-column`
+(mutation rows `gitsource-log-reads-in-the-configured-output-encoding.patch`,
 `gitsource-diff-tree-header-reads-in-the-configured-output-encoding.patch`,
 `gitsource-tag-listing-follows-column-config.patch`).
 
@@ -464,16 +465,16 @@ mechanism than the problem (`TestPresetFormNamesTheScopeAlphabet`, mutation row
 `presets-form-forgets-the-scope-alphabet`).
 
 **`[commit]` carries only `template`.** (t-85y9; ruled 2026-10-06 in epic
-e-13fj, a major) It named a grammar the patterns alone decide. The `style` label
-every preset wrote beside it through v5.1.0 (`"gemoji"`, `"conventional"`) left
-the schema and both presets because nothing ever read it: at every tag from
-v3.0.0 to v5.0.0 its only mentions in non-test Go code are the two struct fields
-it decoded into, and v5.0.0 built from its tag lints alike with the line deleted
-from the gemoji preset — 0 on a valid subject, 3 on a violation (both measured
-2026-10-21, `git grep` over the tags and `lint --stdin` in a throwaway
-repository). Nothing stands in for it — no special-case message, no shim, no
-schema bump: `schema = 1` stays, because no key a valid file needs changed its
-meaning.
+e-13fj, a major) The `style` label named a grammar the patterns alone decide.
+The `style` label every preset wrote beside it through v5.1.0 (`"gemoji"`,
+`"conventional"`) left the schema and both presets because nothing ever read it:
+at every tag from v3.0.0 to v5.0.0 its only mentions in non-test Go code are the
+two struct fields it decoded into, and v5.0.0 built from its tag lints alike
+with the line deleted from the gemoji preset — 0 on a valid subject, 3 on a
+violation (both measured 2026-10-21, `git grep` over the tags and `lint --stdin`
+in a throwaway repository). Nothing stands in for it — no special-case message,
+no shim, no schema bump: `schema = 1` stays, because no key a valid file needs
+changed its meaning.
 
 **The strict loader refuses `commit.style` as every undeclared key.** The strict
 loader refuses `commit.style` as it refuses every key the schema does not
@@ -489,8 +490,8 @@ does not load: every verdict command exits 2 naming the key
 `glyph-toml-loads` fails at 3 with the same error
 (`TestDoctorFailsAConfigStillCarryingCommitStyle`).
 
-**Deleting the line is the whole migration, and it precedes the pin.** A
-repository's file drops it before its pin moves to this major (t-85y9).
+**Deleting the `commit.style` line is the whole migration, and it precedes the
+pin.** A repository's file drops it before its pin moves to this major (t-85y9).
 
 **A captured group is the author's text, and it renders as prose — the scope
 included.** (ruled 2026-09-29, t-0j9r) `notes.renderLine` hands every
@@ -550,10 +551,11 @@ nothing: a paragraph's leading blanks do not render (mutation row
 `prose-keeps-its-indent-at-a-block-start.patch`).
 
 **A template's own opener stays the template's.** `## $subject` is its heading.
-A template with no bullet gets the same rule, setext underlines and table
-delimiter rows included, both live on a template's later line (`- a\n  ===`
-renders `<li><h1>`, `- release\n  ---:` a table with `release` as its header)
-(`TestBlockOpenerOwnership`; mutation row
+
+**With no bullet too, a template's own opener stays the template's.** Setext
+underlines and table delimiter rows are included: both live on a template's
+later line (`- a\n  ===` renders `<li><h1>`, `- release\n  ---:` a table with
+`release` as its header) (`TestBlockOpenerOwnership`; mutation row
 `table-delimiter-row-opens-a-table.patch`).
 
 **The block rule runs ahead of the span test.** The rule runs ahead of the span
@@ -647,9 +649,10 @@ generic map the same bytes decode to, where every key keeps its bytes, against
 the schema structs' tags, and refuses every key whose bytes are not a tag —
 naming it as written and the spelling to write, a miscased table's keys with it
 (`TestLoadRefusesAMiscasedKey`, `TestLintCannotLoadAMiscasedKey`; mutation row
-`config-folds-a-miscased-key-onto-the-schema`). go-toml binds a key to a field
-without case once no tag matches it exactly, and its strict mode reports only a
-key no field claims, so at 2f9428a `Skip = true` skipped the commit,
+`config-folds-a-miscased-key-onto-the-schema`). Exit 2 like every load failure,
+so the commit that fixes the file gets through the hooks. go-toml binds a key to
+a field without case once no tag matches it exactly, and its strict mode reports
+only a key no field claims, so at 2f9428a `Skip = true` skipped the commit,
 `[[Patterns]] PATTERN` was the grammar, `[Note] Line` rendered the body,
 `[[Packages]] PATH` declared a line, and `skip = false` followed by
 `Skip = true` read as skip while the reverse did not (measured 2026-11-04,
@@ -662,8 +665,7 @@ at U+0130 `İ`, which go-toml lowers to `i` and EqualFold does not match to it,
 so a walker that looked fields up through EqualFold and walked past a key it
 could not bind let `"skİp" = true` bind skip unrefused (measured 2026-11-08;
 U+212A KELVIN SIGN both reach; mutation row
-`config-key-walker-skips-a-key-its-own-fold-cannot-bind`). Exit 2 like every
-load failure, so the commit that fixes the file gets through the hooks.
+`config-key-walker-skips-a-key-its-own-fold-cannot-bind`).
 
 **Config resolution is one file per checkout.** Config resolution is one file
 per checkout: the `glyph.toml` at the top level of the working tree the command
