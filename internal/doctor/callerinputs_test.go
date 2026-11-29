@@ -272,7 +272,7 @@ func TestUnreadWithIsCouldNotRunInBothCallerChecks(t *testing.T) {
 		"    env: &w { binary: probe, install-notes: x }\n    with: *w\n")}
 	checks := map[string]Check{
 		"workflow-caller-inputs":   inputsAt(checkoutAt(t, files), true, "dev"),
-		"workflow-caller-artifact": artifactAt(checkoutAt(t, files), true, loaded(t, packagesConfig("camp"))),
+		"workflow-caller-artifact": artifactAt(checkoutAt(t, files), loaded(t, packagesConfig("camp"))),
 	}
 	observed := map[string]string{
 		"workflow-caller-inputs":   "1 caller(s) whose with: doctor does not read; no judged caller is short",
@@ -312,7 +312,7 @@ func TestCallerInputsAsksNothingOfWithWhereNothingIsRequired(t *testing.T) {
 	if c := inputsAt(checkoutAt(t, files), true, "dev"); c.Status != StatusPass {
 		t.Errorf("workflow-caller-inputs: status = %s, want pass — nothing is required (observed %q, details %v)", c.Status, c.Observed, c.Details)
 	}
-	if c := artifactAt(checkoutAt(t, files), true, loaded(t, packagesConfig("camp"))); c.Status != StatusUnknown {
+	if c := artifactAt(checkoutAt(t, files), loaded(t, packagesConfig("camp"))); c.Status != StatusUnknown {
 		t.Errorf("workflow-caller-artifact: status = %s, want unknown — it asks of with: (observed %q)", c.Status, c.Observed)
 	}
 }

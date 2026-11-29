@@ -8,6 +8,6 @@ index 0107119..fa76082 100644
  	}
 -	if held.open() {
 +	if false && held.open() {
- 		return notRead(heldAt, lines[heldAt])
+ 		return nil, notRead(heldAt, lines[heldAt])
  	}
  	return with, ""

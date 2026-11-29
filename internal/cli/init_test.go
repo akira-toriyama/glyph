@@ -391,6 +391,38 @@ func TestInitOutsideARepositoryReadsGitsAnswerPastItsTrace(t *testing.T) {
 	}
 }
 
+// TestInitOutsideARepositoryNamesTheAbsolutePath: init's line names the file
+// it wrote in one form, inside a checkout or not: the absolute path, since the
+// reader of the line (a CI log, a wrapper script) may not share the directory
+// init ran in. Joining "." printed the bare "wrote glyph.toml" outside a
+// repository while inside one git names the top level absolutely (measured
+// 2026-11-29).
+func TestInitOutsideARepositoryNamesTheAbsolutePath(t *testing.T) {
+	testutil.RequireGit(t)
+	cwd := t.TempDir()
+	t.Chdir(cwd)
+
+	code, stdout, stderr := runGlyph(t, "init", "--gemoji")
+	if code != 0 {
+		t.Fatalf("init outside a repository exited %d, want 0\nstderr: %s", code, stderr)
+	}
+	path, ok := strings.CutSuffix(strings.TrimPrefix(stdout, "wrote "), " (gemoji preset)\n")
+	if !ok || !filepath.IsAbs(path) {
+		t.Fatalf("stdout = %q, want the absolute path written", stdout)
+	}
+	got, err := os.Stat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want, err := os.Stat(filepath.Join(cwd, "glyph.toml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !os.SameFile(got, want) {
+		t.Errorf("stdout names %s, not the glyph.toml init wrote in %s", path, cwd)
+	}
+}
+
 // TestInitInterruptDuringTopLevelReadWritesNothing: init asks git for the top
 // level before it writes, and a signal landing while that question is in
 // flight is the user's abort — not git saying "no checkout here", the one

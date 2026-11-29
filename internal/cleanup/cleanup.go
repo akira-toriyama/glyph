@@ -11,13 +11,11 @@ import (
 //
 // Matched EXACTLY — column 0, that dash count, newline-terminated — because git
 // matches it exactly (wt_status_locate_end does strstr on "\n", the prefix and
-// this).
-// The loose regex that stood here (`^\s*#\s*-+\s*>8\s*-+\s*$`) cut on a line git
-// would have KEPT: an indented one is not even a comment to git, so the text
-// below it is recorded, and glyph threw it away — the hook judged a message git
-// does not record (under v1's footer rule, a `NON-BREAKING:` footer below such a
-// line made the hook refuse a commit CI then accepted). Being exact fails in
-// the other direction if a future git changes the line, so the constant is not
+// this). A looser match cuts on a line git keeps: an indented one is not even a
+// comment to git, so git records the text below it, and the hook would judge a
+// message git does not record (TestCleanup's "an INDENTED scissors line is not a
+// cut and not a comment" row). Being exact fails in the other direction if a
+// future git changes the line, so the constant is not
 // trusted on faith: TestCutLineIsTheOneGitWrites drives a real `git commit -v`
 // under several comment prefixes and asserts git still writes the prefix and
 // THIS string.
@@ -180,9 +178,10 @@ func ResolveMode(configured string, edited bool, verbose Verbose) (mode Mode, kn
 //	git commit -F msg   with "# reminder" as line 1
 //	    git records it verbatim (no editor ⇒ whitespace ⇒ comments are content)
 //	    glyph dropped it as a comment and linted line 2 ⇒ hook 0, CI 3
-//	git commit -F msg   with an indented "  # why:" line above NON-BREAKING:
-//	    git records the line; glyph dropped it, closing the gap that made the
-//	    footer a trailer ⇒ hook 0, CI 3 (v1's undeclared-removal footer rule)
+//	git commit -F msg   with an indented "  # why:" line in a body paragraph
+//	    git records the line (only column 0 marks a comment); dropping it lints
+//	    a message git does not record, in which the rest of that paragraph can
+//	    read as a trailer block
 //
 // Everything below the mode is a port of git's strbuf_stripspace (strbuf.c) and
 // wt_status_locate_end (wt-status.c) rather than an approximation of them,

@@ -535,14 +535,14 @@ jobs:
           if [ "$PACKAGES_MODE" = "true" ]; then
             # One draft per line: every line the run wrote, by its own tag.
             # A line that folded to none has no url and is not a draft to publish.
-            jq -r '.packages[] | select(.url // "" != "") | "::notice::Draft release \(.tag) upserted (unpublished, no tag yet). Review & Publish manually: \(.url)"' "$RUNNER_TEMP/verdict.json"
+            jq -r '.packages[] | select((.url // "") != "") | "::notice::Draft release \(.tag) upserted (unpublished, no tag yet). Review & Publish manually: \(.url)"' "$RUNNER_TEMP/verdict.json"
             {
               echo "## Draft releases upserted (unpublished), one per line"
               echo
               echo "Merging more to main grows each draft. Review and Publish"
               echo "manually, per line (the tag is created at Publish time):"
               echo
-              jq -r '.packages[] | select(.url // "" != "") | "- \(.tag) (\(.action)): \(.url)"' "$RUNNER_TEMP/verdict.json"
+              jq -r '.packages[] | select((.url // "") != "") | "- \(.tag) (\(.action)): \(.url)"' "$RUNNER_TEMP/verdict.json"
             } >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi

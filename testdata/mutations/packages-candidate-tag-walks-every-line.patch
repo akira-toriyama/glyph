@@ -1,9 +1,9 @@
 diff --git a/internal/walk/lines.go b/internal/walk/lines.go
-index 7f899a2..c88fabd 100644
+index 175611d..12f6ff6 100644
 --- a/internal/walk/lines.go
 +++ b/internal/walk/lines.go
-@@ -114,7 +114,8 @@ func (w Walker) resolveLinesScoped(ctx context.Context, cfg *config.Config, tagF
- 		l.bound = rest
+@@ -115,7 +115,8 @@ func (w Walker) resolveLinesScoped(ctx context.Context, cfg *config.Config, tagF
+ 		l.bound = bound
  		lines = []Line{l}
  	default:
 -		if prefix, shape, perr := bump.ParseBaseTag(tag); perr == nil {

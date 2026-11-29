@@ -47,10 +47,10 @@ func useActionsRunNoPayload(t *testing.T, ref string) {
 // JSON body; an empty string answers `status` with no body, so a test can
 // separate "GitHub said the repository has no default branch" from "GitHub
 // never answered".
-func repoObjectServer(t *testing.T, walk map[string]string, releases string, writes *[]apiWrite, object string, status int) (*httptest.Server, *int) {
+func repoObjectServer(t *testing.T, walk map[string]string, writes *[]apiWrite, object string, status int) (*httptest.Server, *int) {
 	t.Helper()
 	hits := 0
-	rest := releaseHandler(t, walk, releases, writes)
+	rest := releaseHandler(t, walk, `[]`, writes)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == http.MethodGet && r.URL.Path == "/repos/akira-toriyama/glyph" {
 			hits++
@@ -236,7 +236,7 @@ func TestReleaseRefGuardArmsOnEitherHalfOfTheRunContext(t *testing.T) {
 	t.Run("a ref with no readable boundary refuses", func(t *testing.T) {
 		var writes []apiWrite
 		walk := oneFixWalk(t)
-		srv, hits := repoObjectServer(t, walk, `[]`, &writes, "", http.StatusInternalServerError)
+		srv, hits := repoObjectServer(t, walk, &writes, "", http.StatusInternalServerError)
 		usePR(t, srv)
 		useActionsRunNoPayload(t, "refs/heads/main")
 
@@ -269,7 +269,7 @@ func TestReleaseRefGuardFallsBackToTheRepositoryObject(t *testing.T) {
 	t.Run("the API's answer allows the matching ref", func(t *testing.T) {
 		var writes []apiWrite
 		walk := oneFixWalk(t)
-		srv, hits := repoObjectServer(t, walk, `[]`, &writes, object, http.StatusOK)
+		srv, hits := repoObjectServer(t, walk, &writes, object, http.StatusOK)
 		usePR(t, srv)
 		useActionsRunNoPayload(t, "refs/heads/trunk")
 
@@ -288,7 +288,7 @@ func TestReleaseRefGuardFallsBackToTheRepositoryObject(t *testing.T) {
 	t.Run("the API's answer refuses the other ref", func(t *testing.T) {
 		var writes []apiWrite
 		walk := oneFixWalk(t)
-		srv, _ := repoObjectServer(t, walk, `[]`, &writes, object, http.StatusOK)
+		srv, _ := repoObjectServer(t, walk, &writes, object, http.StatusOK)
 		usePR(t, srv)
 		useActionsRunNoPayload(t, "refs/heads/main")
 
@@ -321,7 +321,7 @@ func TestReleaseRefGuardFailsClosedOnAnUnreadableBoundary(t *testing.T) {
 			var writes []apiWrite
 			walk := oneFixWalk(t)
 			// A 404 is the caller's input, which the client does not retry.
-			srv, hits := repoObjectServer(t, walk, `[]`, &writes, "", http.StatusNotFound)
+			srv, hits := repoObjectServer(t, walk, &writes, "", http.StatusNotFound)
 			usePR(t, srv)
 			useActionsRunRaw(t, "refs/heads/main", c.payload)
 
@@ -350,7 +350,7 @@ func TestReleaseRefGuardFailsClosedOnAnUnreadableBoundary(t *testing.T) {
 func TestReleaseRefGuardRefusesWhenNoSourceNamesTheDefaultBranch(t *testing.T) {
 	var writes []apiWrite
 	walk := oneFixWalk(t)
-	srv, hits := repoObjectServer(t, walk, `[]`, &writes, `{"full_name":"akira-toriyama/glyph"}`, http.StatusOK)
+	srv, hits := repoObjectServer(t, walk, &writes, `{"full_name":"akira-toriyama/glyph"}`, http.StatusOK)
 	usePR(t, srv)
 	useActionsRunNoPayload(t, "refs/heads/main")
 
@@ -382,7 +382,7 @@ func TestReleaseRefGuardPrefersTheEventPayloadOverTheAPI(t *testing.T) {
 	walk := oneFixWalk(t)
 	// The object would ALLOW a ref the payload refuses, so a test that passes
 	// here cannot be passing by agreement between the two sources.
-	srv, hits := repoObjectServer(t, walk, `[]`, &writes, `{"default_branch":"topic"}`, http.StatusOK)
+	srv, hits := repoObjectServer(t, walk, &writes, `{"default_branch":"topic"}`, http.StatusOK)
 	usePR(t, srv)
 	useActionsRun(t, "refs/heads/topic", "main")
 

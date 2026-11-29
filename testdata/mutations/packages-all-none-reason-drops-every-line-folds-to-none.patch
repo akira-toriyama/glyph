@@ -1,13 +1,12 @@
 diff --git a/internal/cli/cmd_bump.go b/internal/cli/cmd_bump.go
 --- a/internal/cli/cmd_bump.go
 +++ b/internal/cli/cmd_bump.go
-@@ -300,9 +300,6 @@
+@@ -300,8 +300,5 @@
  		reasons = append(reasons, path+": "+reason)
  	}
  	joined := strings.Join(reasons, "; ")
 -	if moving == 0 {
--		return everyLineNone(joined)
+-		return "no release: every line folds to none (" + joined + ")"
 -	}
  	return joined
  }
- 

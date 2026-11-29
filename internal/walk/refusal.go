@@ -92,6 +92,11 @@ func placeEscape(owner, repo string, number int, mergePoint, offending string) e
 // two cannot drift (walkRefusal's doc has why the sentence exists).
 const unmergedReword = "On a branch that has not merged, reword each refused commit there instead — these escapes are for commits already merged or pushed to the released branch."
 
+// lineWedges is how both walk refusals say which releases a commit on a
+// published branch wedges under [[packages]], walkRefusal's and
+// attributionWedge's: one string, so the two cannot drift.
+const lineWedges = "every release of a line whose range holds it wedges here until that line's walk starts past it"
+
 // walkRefusal is the walk's one refusal, built once the whole range is
 // walked: the first refused commit's sentence and where it sits, the count
 // of the rest, every refused commit in details, and every distinct escape —
@@ -157,7 +162,7 @@ func (w *walk) walkRefusal(attributed []placementRefusal) error {
 	wedges := "every release wedges here until the walk starts past it"
 	cut := fmt.Sprintf("Cut a release tag %s by hand, or name such a tag with an explicit --since-tag=TAG (DESIGN §4)", there)
 	if w.ranges.holds != nil {
-		wedges = "every release of a line whose range holds it wedges here until that line's walk starts past it"
+		wedges = lineWedges
 		cut = fmt.Sprintf("Cut %s by hand, or name such a tag with --since-tag=<prefix>vX.Y.Z (DESIGN §4.1)", lineTags(w.ranges.lines, held))
 	}
 	return core.Lintf(

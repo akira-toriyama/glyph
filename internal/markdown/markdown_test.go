@@ -560,10 +560,10 @@ func linkableAtSigns(s string) []atSign {
 // An underscore deliberately does NOT count, however it is surrounded. GFM
 // deletes an underscore run that takes part in emphasis, and whether a given run
 // does cannot be decided from its neighbours alone — the opener may be anywhere
-// earlier in the inline context. This oracle previously mirrored the
-// implementation's opener-only test and was therefore blind to exactly the leak
-// the implementation had (an underscore run that CLOSES emphasis); stating the
-// conservative rule here instead is what lets the fuzz target falsify the
+// earlier in the inline context. An oracle that mirrors the implementation's
+// opener-only test is blind to exactly the leak the implementation had (an
+// underscore run that CLOSES emphasis); stating the conservative rule here is
+// what lets the fuzz target falsify the
 // escaper rather than agree with it.
 //
 // The backtick is NOT a word character here: it shields, but the oracle has to

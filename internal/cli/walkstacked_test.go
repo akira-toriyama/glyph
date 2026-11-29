@@ -789,7 +789,7 @@ func TestSinceTagReadBackDropsAMergeCommitTheBaseListed(t *testing.T) {
 // proves it bites.
 func TestSinceTagLandingOutsideTheRangeAsksNothing(t *testing.T) {
 	dir, root := testutil.NewTaggedRepo(t)
-	mp := mergePR(t, dir, "akira-toriyama", 1, ":boom:! break the api")
+	mp := mergePR(t, dir, 1, ":boom:! break the api")
 	testutil.Git(t, dir, "akira-toriyama", "tag", "v1.0.0")
 	testutil.Commit(t, dir, "akira-toriyama", ":bug:~ fix the follow-up")
 	b1Landed := testutil.Git(t, dir, "akira-toriyama", "rev-parse", "HEAD")

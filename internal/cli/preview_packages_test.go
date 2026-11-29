@@ -45,9 +45,9 @@ type previewVerdictLines struct {
 // listing carries a ^ under haiku/, a ~ under curry/ and a shared-only =,
 // each commit's files served on its own commits/{sha} route (the commits
 // exist on the pull's branch only, so the API is where preview reads them).
-func crossLinePull(number int) map[string]string {
+func crossLinePull() map[string]string {
 	return map[string]string{
-		pullCommitsPath(number): `[` +
+		pullCommitsPath(9): `[` +
 			apiCommit("h1", "akira-toriyama", ":sparkles:(haiku)^ add a season") + `,` +
 			apiCommit("c1", "akira-toriyama", ":bug:~ swap an ingredient") + `,` +
 			apiCommit("s1", "akira-toriyama", ":memo:= document the lines") + `]`,
@@ -76,7 +76,7 @@ func TestPreviewPackagesOneVerdictPerTouchedLine(t *testing.T) {
 	testutil.Git(t, dir, "akira-toriyama", "commit", "-q", "-m", ":tada:= declare a third line")
 	declared := testutil.Git(t, dir, "akira-toriyama", "rev-parse", "HEAD")
 	testutil.Git(t, dir, "akira-toriyama", "tag", "fish/v0.1.0")
-	routes := crossLinePull(9)
+	routes := crossLinePull()
 	routes[commitPullsPath(declared)] = `[]`
 	_ = base
 	usePR(t, walkServer(t, routes))
@@ -127,7 +127,7 @@ func TestPreviewPackagesOneVerdictPerTouchedLine(t *testing.T) {
 func TestPreviewPackagesFoldsEachLinesPendingSide(t *testing.T) {
 	dir, _ := packagesRepo(t)
 	merged := testutil.Touch(t, dir, "akira-toriyama", ":sparkles:^ add an ingredient", "curry/curry.go")
-	routes := crossLinePull(9)
+	routes := crossLinePull()
 	routes[commitPullsPath(merged)] = `[]`
 	usePR(t, walkServer(t, routes))
 	t.Chdir(dir)
@@ -156,7 +156,7 @@ func TestPreviewPackagesUntaggedLinesSkipTheWalk(t *testing.T) {
 	dir, _ := packagesRepo(t)
 	testutil.Git(t, dir, "akira-toriyama", "tag", "-d", "haiku/v0.1.0")
 	testutil.Git(t, dir, "akira-toriyama", "tag", "-d", "curry/v0.1.0")
-	usePR(t, walkServer(t, crossLinePull(9)))
+	usePR(t, walkServer(t, crossLinePull()))
 	t.Chdir(dir)
 
 	code, stdout, stderr := runGlyph(t, "preview", "--pr", "9", "--json")
@@ -245,7 +245,7 @@ func TestPreviewPackagesCountsWhatTheFoldReads(t *testing.T) {
 		pushingAgain = " Pushing more commits updates this comment.\n"
 	)
 	shared := apiCommit("s1", "akira-toriyama", ":memo:= document the lines")
-	merge := apiMergeCommit("m1", "akira-toriyama", "Merge branch 'main' into topic")
+	merge := apiMergeCommit("m1", "Merge branch 'main' into topic")
 	bot := apiCommit("d1", "dependabot[bot]", "Bump golang.org/x/net from 0.1.0 to 0.2.0")
 	season := apiCommit("h1", "akira-toriyama", ":sparkles:(haiku)^ add a season")
 	for _, tc := range []struct {
@@ -490,7 +490,7 @@ func TestPreviewPackagesSharedOnlyBumpIsRefused(t *testing.T) {
 func TestPreviewPackagesRefusesAClaimedMergeInItsOwnWords(t *testing.T) {
 	dir, _ := packagesRepo(t)
 	usePR(t, walkServer(t, map[string]string{
-		pullCommitsPath(9): `[` + apiMergeCommit("m1", "akira-toriyama", ":twisted_rightwards_arrows:~ merge main into the branch") + `]`,
+		pullCommitsPath(9): `[` + apiMergeCommit("m1", ":twisted_rightwards_arrows:~ merge main into the branch") + `]`,
 	}))
 	t.Chdir(dir)
 
@@ -697,7 +697,7 @@ func TestPreviewPackagesRefusesGrammarAndTreeAtOnce(t *testing.T) {
 // touched line into the block, under the line's own heading.
 func TestPreviewPackagesNotesPerLine(t *testing.T) {
 	dir, _ := packagesRepo(t)
-	usePR(t, walkServer(t, crossLinePull(9)))
+	usePR(t, walkServer(t, crossLinePull()))
 	t.Chdir(dir)
 
 	code, stdout, stderr := runGlyph(t, "preview", "--pr", "9", "--notes")
@@ -817,7 +817,7 @@ func TestPreviewPackagesCapRefusalNamesPreviewsOwnRemedy(t *testing.T) {
 	for i := range 201 {
 		testutil.Commit(t, dir, "akira-toriyama", fmt.Sprintf(":memo:= note %d", i))
 	}
-	usePR(t, walkServer(t, crossLinePull(9)))
+	usePR(t, walkServer(t, crossLinePull()))
 	t.Chdir(dir)
 
 	code, stdout, stderr := runGlyph(t, "preview", "--pr", "9", "--json")
@@ -848,7 +848,7 @@ func TestPreviewPackagesUntaggedTouchedLineAgreesWithItsVerdict(t *testing.T) {
 	dir, _ := packagesRepo(t)
 	testutil.Git(t, dir, "akira-toriyama", "tag", "-d", "curry/v0.1.0")
 	testutil.Touch(t, dir, "akira-toriyama", ":sparkles:^ add an ingredient", "curry/curry.go")
-	routes := crossLinePull(9)
+	routes := crossLinePull()
 	// curry has no tag, so the union is the whole history: every commit in it
 	// is asked about, and walkServer fails on any route missing.
 	for sha := range strings.FieldsSeq(testutil.Git(t, dir, "akira-toriyama", "rev-list", "HEAD")) {
@@ -943,7 +943,7 @@ func TestPreviewPackagesUnlistedFilesAreCaveated(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			dir, _ := packagesRepo(t)
-			routes := crossLinePull(9)
+			routes := crossLinePull()
 			routes[pullCommitsPath(9)] = `[` +
 				apiCommit("h1", "akira-toriyama", ":sparkles:(haiku)^ add a season") + `,` +
 				apiCommit("c1", "akira-toriyama", tc.message) + `]`
@@ -1008,7 +1008,7 @@ func TestPreviewPackagesUnlistedFilesAreCaveated(t *testing.T) {
 
 	t.Run("the pending walk meets it", func(t *testing.T) {
 		dir, _ := packagesRepo(t)
-		_, routes := squashAcrossLines(t, dir, 7)
+		_, routes := squashAcrossLines(t, dir)
 		routes[commitFilesPath("c1")] = apiUnknownSHA
 		routes[pullCommitsPath(9)] = `[` + apiCommit("p1", "akira-toriyama", ":sparkles:(haiku)^ add a verse") + `]`
 		routes[commitFilesPath("p1")] = apiFiles("haiku/verse.go")

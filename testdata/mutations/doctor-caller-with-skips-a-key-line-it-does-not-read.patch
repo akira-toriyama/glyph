@@ -6,7 +6,7 @@ index dad5bae..7b9f76f 100644
  		}
  		k, v, ok := withEntry(trimmed)
  		if !ok {
--			return notRead(i, line)
+-			return nil, notRead(i, line)
 +			continue
  		}
  		last = k

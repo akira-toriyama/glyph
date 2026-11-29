@@ -1611,9 +1611,10 @@ func TestDoctorPackagePathsAgreeWithAttribution(t *testing.T) {
 // and the text here is not glyph's own. A proxy or gateway behind an enterprise
 // GITHUB_API_URL answers with an HTML page, which interpolated raw would push
 // the expected/fix text the annotation exists to deliver onto lines the job
-// summary never shows.
+// summary never shows. A bare carriage return in the body folds the same way:
+// a terminal overprints the annotation's start with the text after it.
 func TestDoctorAnnotationsStayOnOneLine(t *testing.T) {
-	failingAPI(t, http.StatusNotFound, "<html>\r\n<head><title>404 Not Found</title></head>\n<body>\n<center>nginx</center>\n</body>\n</html>", nil)
+	failingAPI(t, http.StatusNotFound, "<html>\r\n<head><title>404 Not Found</title></head>\n<body>\r<center>nginx</center>\n</body>\n</html>", nil)
 
 	code, _, stderr := runGlyph(t, "doctor", "--json")
 	if code != 3 {
@@ -1623,6 +1624,9 @@ func TestDoctorAnnotationsStayOnOneLine(t *testing.T) {
 		if !strings.HasPrefix(line, "::") {
 			t.Fatalf("a remote error body broke the annotation onto its own line %q; whole stream:\n%s", line, stderr)
 		}
+	}
+	if strings.Contains(stderr, "\r") {
+		t.Errorf("a carriage return in the remote body reached the annotation stream: %q", stderr)
 	}
 	if !strings.Contains(stderr, "</html>") || !strings.Contains(stderr, "fix:") && !strings.Contains(stderr, "GITHUB_TOKEN") {
 		t.Errorf("the folded annotation must still carry the whole error and the fix:\n%s", stderr)

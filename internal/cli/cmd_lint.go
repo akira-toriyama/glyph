@@ -195,7 +195,6 @@ func lintStdinRun(ctx context.Context) error {
 	return lintOne(cleanup.Apply(string(b), hookCleanupMode(ctx, in)), os.Getenv("GIT_AUTHOR_NAME"), cfg)
 }
 
-// lintMessageRun lints the one message --message names, at authoring time.
 func lintMessageRun(ctx context.Context, message string) error {
 	cfg, err := loadConfig(ctx)
 	if err != nil {

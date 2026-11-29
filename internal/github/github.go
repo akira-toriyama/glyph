@@ -518,7 +518,7 @@ func flatten(err error) error {
 // to an idempotent verb whose goal IS the resource's absence (DELETE); for every
 // other verb the resource was wanted, so its absence stays a failure. Kept
 // unexported and opt-in for that reason: a future endpoint that deletes
-// something whose absence is NOT the goal simply does not ask.
+// something whose absence is NOT the goal does not ask.
 func goneOnRetry(err error) bool {
 	se, ok := errors.AsType[*statusError](err)
 	return ok && se.retried && se.status == http.StatusNotFound
@@ -690,6 +690,14 @@ func noteAttempts(err error, attempts int) error {
 
 // maxSnippet bounds the error-body excerpt carried into a message.
 const maxSnippet = 200
+
+// maxErrorBody bounds how much of an error response each attempt reads. It is
+// there for a body that is no error envelope at all (a 10 MB answer read in full
+// on every attempt); every envelope GitHub sends, a validation error listing all
+// its fields included, parses whole under it, so distill's JSON arm and
+// rateLimited see GitHub's own message. A body past it reaches distill cut,
+// fails to parse, and takes the snippet arm.
+const maxErrorBody = 1 << 20
 
 // clamp cuts s to maxSnippet on a RUNE boundary. A bare byte slice could split a
 // multi-byte character, and the invalid tail surfaces as U+FFFD garbage once the

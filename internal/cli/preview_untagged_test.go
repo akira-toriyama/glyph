@@ -111,7 +111,7 @@ func TestPreviewPackagesCapRefusalNamesAnEscapeForEveryUntaggedLine(t *testing.T
 		for i := range 201 {
 			testutil.Commit(t, dir, "akira-toriyama", fmt.Sprintf(":memo:= note %d", i))
 		}
-		usePR(t, walkServer(t, pullsRoutes(t, dir, crossLinePull(9))))
+		usePR(t, walkServer(t, pullsRoutes(t, dir, crossLinePull())))
 		t.Chdir(dir)
 
 		code, stdout, stderr := runGlyph(t, "preview", "--pr", "9", "--json")
@@ -300,9 +300,9 @@ func TestPreviewPackagesUntaggedLineSpeaksOfTheLine(t *testing.T) {
 // commit, eight notes, haiku/v0.1.0, one more note, cloned at --depth 3: the
 // clone holds haiku's tag and not curry's (asserted), so curry has a release
 // tag the clone cannot see.
-func shallowTwoLineClone(t *testing.T) (src, clone string) {
+func shallowTwoLineClone(t *testing.T) (clone string) {
 	t.Helper()
-	src = testutil.NewTwoLineRepo(t)
+	src := testutil.NewTwoLineRepo(t)
 	testutil.Git(t, src, "akira-toriyama", "tag", "curry/v0.1.0")
 	for i := range 8 {
 		testutil.Commit(t, src, "akira-toriyama", fmt.Sprintf(":memo:= note %d", i))
@@ -313,7 +313,7 @@ func shallowTwoLineClone(t *testing.T) (src, clone string) {
 	if tags := testutil.Git(t, clone, "akira-toriyama", "tag", "-l"); tags != "haiku/v0.1.0" {
 		t.Fatalf("control: the depth-3 clone must hold haiku/v0.1.0 alone, got %q", tags)
 	}
-	return src, clone
+	return clone
 }
 
 // TestPreviewOnAShallowCheckoutSpeaksPerLine: on a shallow checkout a line
@@ -336,7 +336,7 @@ func TestPreviewOnAShallowCheckoutSpeaksPerLine(t *testing.T) {
 	const lineReach = "no release tag on this line is within this shallow checkout's reach, so the release it lands in cannot be named here."
 	const caveat = "may be missing from what each headline says, and so may the release tag a line with none within reach would step from, so treat each as a floor rather than the answer."
 	t.Run("walk skipped: the one touched line has no tag within reach", func(t *testing.T) {
-		_, clone := shallowTwoLineClone(t)
+		clone := shallowTwoLineClone(t)
 		usePR(t, walkServer(t, map[string]string{
 			pullCommitsPath(9):    `[` + apiCommit("c1", "akira-toriyama", ":memo:(curry)= document the curry") + `]`,
 			commitFilesPath("c1"): apiFiles("curry/curry.go"),
@@ -364,8 +364,8 @@ func TestPreviewOnAShallowCheckoutSpeaksPerLine(t *testing.T) {
 	})
 
 	t.Run("walk run: a touched sibling's tag is within reach", func(t *testing.T) {
-		_, clone := shallowTwoLineClone(t)
-		usePR(t, walkServer(t, pullsRoutes(t, clone, crossLinePull(9))))
+		clone := shallowTwoLineClone(t)
+		usePR(t, walkServer(t, pullsRoutes(t, clone, crossLinePull())))
 		t.Chdir(clone)
 		code, stdout, stderr := runGlyph(t, "preview", "--pr", "9", "--json")
 		if code != 0 {
@@ -436,7 +436,7 @@ func TestPreviewOnAShallowCheckoutNamesNoFigure(t *testing.T) {
 // whose second commit's file listing GitHub answered 422 for). Mutation row
 // preview-pr-caveat-qualifies-a-figure-nobody-named.
 func TestPreviewOnAShallowCheckoutPRCaveatNamesNoFigure(t *testing.T) {
-	_, clone := shallowTwoLineClone(t)
+	clone := shallowTwoLineClone(t)
 	usePR(t, walkServer(t, map[string]string{
 		pullCommitsPath(9): `[` + apiCommit("c1", "akira-toriyama", ":bug:~ swap an ingredient") + `,` +
 			apiCommit("u1", "akira-toriyama", ":bug:~ fix what GitHub would not list") + `]`,

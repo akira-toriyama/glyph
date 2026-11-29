@@ -404,7 +404,7 @@ func TestRender(t *testing.T) {
 // TestGroupPromoteLandsInBreaking is the standing detector for the one
 // way a fifth level word could have been introduced without anything failing
 // to compile: a section filters on `semver = "major"`, and a promoting commit
-// that classified as anything else would simply not be written into the
+// that classified as anything else would not be written into the
 // release body — no error, no empty section, just a missing line in the notes
 // for the commit that decided the version.
 func TestGroupPromoteLandsInBreaking(t *testing.T) {

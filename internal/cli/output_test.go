@@ -91,3 +91,18 @@ func TestStderrCarriesAnnotationsThenOneSievableEnvelope(t *testing.T) {
 		})
 	}
 }
+
+// TestOneLineFoldsACarriageReturn: a bare carriage return breaks a line for a
+// terminal as a newline does (the text after it overprints the start), and an
+// API body or git's stderr can carry one, so it folds the same way.
+func TestOneLineFoldsACarriageReturn(t *testing.T) {
+	for in, want := range map[string]string{
+		"proxy error\rretry later":     "proxy error retry later",
+		"proxy error\r\nretry later\r": "proxy error retry later",
+		"a\n\r\nb":                     "a b",
+	} {
+		if got := oneLine(in); got != want {
+			t.Errorf("oneLine(%q) = %q, want %q", in, got, want)
+		}
+	}
+}

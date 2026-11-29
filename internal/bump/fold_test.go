@@ -313,7 +313,7 @@ func TestFoldPropagatesConfigBug(t *testing.T) {
 // surfaces each one. Silent here would mean a warned pattern's commits fold
 // as none with nothing said — the exact hole the warn key exists to keep
 // visible (measured under the fleet's retired v1-acceptance window as a
-// release that simply stopped).
+// release that stopped).
 func TestFoldCarriesTheWinningPatternsWarn(t *testing.T) {
 	cfg, err := config.Load([]byte(`schema = 1
 

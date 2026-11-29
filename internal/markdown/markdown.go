@@ -447,7 +447,9 @@ type backtickSearch struct {
 // (from being the position just past the opening run), and returns the index
 // just past it, or -1 when the opener has no partner. A run of another length
 // is skipped WHOLE: three backticks cannot close one, and neither can any
-// single backtick taken out of them.
+// single backtick taken out of them. n is at most maxBacktickRun, since
+// paragraphSpans spends a wider opener as literal text, so a wider run met
+// here closes nothing.
 func (b *backtickSearch) closer(p string, from, n int) int {
 	if b.exhausted && b.lastRun[n] <= from {
 		return -1
@@ -457,12 +459,6 @@ func (b *backtickSearch) closer(p string, from, n int) int {
 			continue
 		}
 		m := backtickRun(p, i)
-		if m > maxBacktickRun {
-			// Not registered by cmark either, so it can close nothing and is
-			// not a run a later opener may find in the memo.
-			i += m - 1
-			continue
-		}
 		b.lastRun[m] = i
 		if m == n {
 			return i + m

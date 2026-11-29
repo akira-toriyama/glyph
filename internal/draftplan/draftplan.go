@@ -109,7 +109,7 @@ func managed(l config.Line, releases []Draft) []Draft {
 // draft_on_none off is the residual arm: everything managed is stale and
 // the state converges on "no release is due". level none with the flag on
 // maintains the placeholder instead. A real level converges on the next
-// tag; a lingering placeholder is simply the first claimable draft and
+// tag; a lingering placeholder is the first claimable draft and
 // retags to the real version — which is the whole draft_on_none promise.
 //
 // Keep selection: prefer the draft already

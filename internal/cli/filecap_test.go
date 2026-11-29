@@ -272,7 +272,7 @@ func TestWalkAndPreviewWarnAnUnreadListingInOneSentence(t *testing.T) {
 // that a writing command refuses (the same gate truncated sits behind).
 func TestSinceTagPackagesFilesCapIsAnIncompleteWalk(t *testing.T) {
 	dir, _ := packagesRepo(t)
-	_, routes := squashAcrossLines(t, dir, 7)
+	_, routes := squashAcrossLines(t, dir)
 	routes[commitFilesPath("h1")] = listing(github.CommitFilesCap, underHaiku)
 	usePR(t, walkServer(t, routes))
 	t.Chdir(dir)
@@ -344,7 +344,7 @@ func TestSinceTagPackagesUnlistedFilesAreAnIncompleteWalk(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			dir, _ := packagesRepo(t)
-			merge, routes := squashAcrossLines(t, dir, 7)
+			merge, routes := squashAcrossLines(t, dir)
 			routes[pullCommitsPath(7)] = `[` +
 				apiCommit("h1", "akira-toriyama", ":sparkles:(haiku)^ add a season") + `,` +
 				apiCommit("c1", "akira-toriyama", tc.message) + `]`
@@ -448,7 +448,7 @@ func laterPage422Server(t *testing.T, routes map[string]string, sha, page1 strin
 // later-page-422-discards-the-listed-files).
 func TestSinceTagPackagesLaterPage422KeepsTheListedFiles(t *testing.T) {
 	dir, _ := packagesRepo(t)
-	merge, routes := squashAcrossLines(t, dir, 7)
+	merge, routes := squashAcrossLines(t, dir)
 	delete(routes, commitFilesPath("c1"))
 	var writes []apiWrite
 	usePR(t, laterPage422Server(t, routes, "c1", apiFiles("curry/curry.go"), &writes))

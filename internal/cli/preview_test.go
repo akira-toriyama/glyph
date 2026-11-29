@@ -511,8 +511,8 @@ func TestPreviewReleaseFloorWarningIsOneSentence(t *testing.T) {
 		want   string
 		count  int
 	}{
-		{"bare line", bare, crossLinePull(9), floorWarningBare, 1},
-		{"untagged lines", lines, crossLinePull(9), floorWarningLines, 1},
+		{"bare line", bare, crossLinePull(), floorWarningBare, 1},
+		{"untagged lines", lines, crossLinePull(), floorWarningLines, 1},
 		{"no line touched", lines, sharedOnly, floorWarningLines, 0},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -559,7 +559,7 @@ func TestPreviewReadsTheRepoItIsGiven(t *testing.T) {
 		{"lines: the listing, the files and the walk", func(t *testing.T) (string, map[string]string, []string) {
 			dir, _ := packagesRepo(t)
 			merged := testutil.Touch(t, dir, "akira-toriyama", ":sparkles:^ add an ingredient", "curry/curry.go")
-			routes := crossLinePull(9)
+			routes := crossLinePull()
 			routes[commitPullsPath(merged)] = `[]`
 			return dir, routes, []string{pullCommitsPath(9), commitFilesPath("h1"), commitFilesPath("c1"), commitFilesPath("s1"), commitPullsPath(merged)}
 		}},
@@ -615,7 +615,7 @@ func TestPreviewNotesCiteThePullUnderReview(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			citing(t, tc.dir)
 			t.Chdir(tc.dir)
-			usePR(t, walkServer(t, crossLinePull(9)))
+			usePR(t, walkServer(t, crossLinePull()))
 
 			code, stdout, stderr := runGlyph(t, "preview", "--pr", "9", "--notes")
 			if code != 0 {

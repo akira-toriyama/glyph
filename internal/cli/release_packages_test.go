@@ -48,7 +48,7 @@ type releaseVerdictLines struct {
 // action and URL.
 func TestReleasePackagesWritesOneDraftPerLine(t *testing.T) {
 	dir, _ := packagesRepo(t)
-	_, routes := squashAcrossLines(t, dir, 7)
+	_, routes := squashAcrossLines(t, dir)
 	var writes []apiWrite
 	usePR(t, releaseServer(t, routes, `[]`, &writes))
 	t.Chdir(dir)
@@ -108,7 +108,7 @@ func TestReleasePackagesWritesOneDraftPerLine(t *testing.T) {
 // call to it.
 func TestReleasePackagesCurrentOverTwoLinesIsUsage(t *testing.T) {
 	dir, _ := packagesRepo(t)
-	_, routes := squashAcrossLines(t, dir, 7)
+	_, routes := squashAcrossLines(t, dir)
 	var writes []apiWrite
 	usePR(t, releaseServer(t, routes, `[]`, &writes))
 	t.Chdir(dir)
@@ -130,7 +130,7 @@ func TestReleasePackagesRealRunNoticeNamesTheTarget(t *testing.T) {
 	realRunStderr := func(t *testing.T, args ...string) string {
 		t.Helper()
 		dir, _ := packagesRepo(t)
-		_, routes := squashAcrossLines(t, dir, 7)
+		_, routes := squashAcrossLines(t, dir)
 		var writes []apiWrite
 		usePR(t, releaseServer(t, routes, `[]`, &writes))
 		t.Chdir(dir)
@@ -170,7 +170,7 @@ func TestReleasePackagesRealRunNoticeNamesTheTarget(t *testing.T) {
 // draft is ever a stray of the other (no DELETE).
 func TestReleasePackagesUpdatesEachLinesOwnDraft(t *testing.T) {
 	dir, _ := packagesRepo(t)
-	_, routes := squashAcrossLines(t, dir, 7)
+	_, routes := squashAcrossLines(t, dir)
 	var writes []apiWrite
 	releases := `[` + draftJSONBody(41, "haiku/v0.2.0", "hand-written above\n"+wantMarker+"\n\nold machine text") + `,` + draftJSON(42, "curry/v0.1.0") + `]`
 	usePR(t, releaseServer(t, routes, releases, &writes))
@@ -228,7 +228,7 @@ func TestReleasePackagesNoneLineConvergesOnlyItsOwnDraft(t *testing.T) {
 func TestReleasePackagesBareResidueIsDeletedWithNotice(t *testing.T) {
 	t.Run("no root package: the residue goes", func(t *testing.T) {
 		dir, _ := packagesRepo(t)
-		_, routes := squashAcrossLines(t, dir, 7)
+		_, routes := squashAcrossLines(t, dir)
 		var writes []apiWrite
 		usePR(t, releaseServer(t, routes, `[`+draftJSON(61, "v0.9.0")+`]`, &writes))
 		t.Chdir(dir)
@@ -309,7 +309,7 @@ func TestReleasePackagesBareResidueNoticeWaitsForTheDelete(t *testing.T) {
 	serve := func(t *testing.T, fail func(*http.Request) int) (seq *[]string) {
 		t.Helper()
 		dir, _ := packagesRepo(t)
-		_, routes := squashAcrossLines(t, dir, 7)
+		_, routes := squashAcrossLines(t, dir)
 		seq = &[]string{}
 		usePR(t, failingReleaseServer(t, routes, residue, fail, seq))
 		t.Chdir(dir)
@@ -431,7 +431,7 @@ func TestReleasePackagesAllNoneExitsOne(t *testing.T) {
 // run heals the rest (mutation row release-packages-strays-go-despite-a-failed-upsert).
 func TestReleasePackagesSecondWriteFailureLeavesTheFirst(t *testing.T) {
 	dir, _ := packagesRepo(t)
-	_, routes := squashAcrossLines(t, dir, 7)
+	_, routes := squashAcrossLines(t, dir)
 	var writes []apiWrite
 	posts := 0
 	srv := httptest.NewServer(failingHandler(releaseHandler(t, routes, `[`+draftJSON(81, "v0.9.0")+`]`, &writes), func(r *http.Request) int {
@@ -720,7 +720,7 @@ func TestReleasePackagesFailedResidualStrandsNoOtherDelete(t *testing.T) {
 // (mutation row release-packages-selecting-tag-spares-the-residue).
 func TestReleasePackagesATagConvergesOneLineAlone(t *testing.T) {
 	dir, _ := packagesRepo(t)
-	_, routes := squashAcrossLines(t, dir, 7)
+	_, routes := squashAcrossLines(t, dir)
 	var writes []apiWrite
 	usePR(t, releaseServer(t, routes, `[`+draftJSON(91, "curry/v0.5.0")+`,`+draftJSON(61, "v0.9.0")+`]`, &writes))
 	t.Chdir(dir)
@@ -745,7 +745,7 @@ func TestReleasePackagesATagConvergesOneLineAlone(t *testing.T) {
 func TestReleasePackagesACandidateTagConvergesOneLineAlone(t *testing.T) {
 	dir, _ := packagesRepo(t)
 	testutil.Git(t, dir, "akira-toriyama", "tag", "haiku/v0.2.0-rc.1")
-	_, routes := squashAcrossLines(t, dir, 7)
+	_, routes := squashAcrossLines(t, dir)
 	var writes []apiWrite
 	usePR(t, releaseServer(t, routes, `[`+draftJSON(91, "curry/v0.5.0")+`]`, &writes))
 	t.Chdir(dir)
@@ -768,7 +768,7 @@ func TestReleasePackagesACandidateTagConvergesOneLineAlone(t *testing.T) {
 // Dependencies). Placed by its files, the bump is in haiku's draft alone.
 func TestReleasePackagesExcludedAuthorBumpStaysOnItsLine(t *testing.T) {
 	dir, _ := packagesRepo(t)
-	_, routes := squashAcrossLines(t, dir, 7)
+	_, routes := squashAcrossLines(t, dir)
 	routes[commitPullsPath(testutil.Touch(t, dir, "dependabot[bot]", ":arrow_up:(haiku)~ bump a haiku-only dependency", "haiku/poem.go"))] = `[]`
 	var writes []apiWrite
 	usePR(t, releaseServer(t, routes, `[]`, &writes))
@@ -807,7 +807,7 @@ func TestReleasePackagesDryRunGolden(t *testing.T) {
 		t.Fatal(werr)
 	}
 	dir, _ := packagesRepo(t)
-	_, routes := squashAcrossLines(t, dir, 7)
+	_, routes := squashAcrossLines(t, dir)
 	usePR(t, dryServer(t, routes))
 	t.Chdir(dir)
 

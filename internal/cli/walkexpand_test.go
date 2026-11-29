@@ -153,9 +153,9 @@ type mergePoint struct {
 // if the walk classified it (or skipped it for its two parents) instead of
 // resolving it, the tests below would fail, which is the t-7zt7 regression
 // being pinned.
-func mergePR(t *testing.T, dir, author string, number int, messages ...string) mergePoint {
+func mergePR(t *testing.T, dir string, number int, messages ...string) mergePoint {
 	t.Helper()
-	return mergeInto(t, dir, author, author, prTopic(number), prMergeSubject(number), messages...)
+	return mergeInto(t, dir, "akira-toriyama", "akira-toriyama", prTopic(number), prMergeSubject(number), messages...)
 }
 
 // prTopic / prMergeSubject name the branch and the subject GitHub writes for
@@ -399,7 +399,7 @@ func TestSinceTagRebaseMergedPRDoesNotDoubleCount(t *testing.T) {
 // of the fleet's 34 repositories.
 func TestSinceTagMergeCommitPRIsExpanded(t *testing.T) {
 	dir, _ := testutil.NewTaggedRepo(t)
-	mp := mergePR(t, dir, "akira-toriyama", 7, ":memo:= document the menu", ":sparkles:(ui)^ add a menu")
+	mp := mergePR(t, dir, 7, ":memo:= document the menu", ":sparkles:(ui)^ add a menu")
 	ref := `[` + apiPullRef(7, "2026-07-20T00:00:00Z", mp.Merge) + `]`
 	srv := walkServer(t, map[string]string{
 		// `git log` (no --first-parent) lists the merged commits beside the
@@ -531,7 +531,7 @@ func TestSinceTagCoveredByAPullOnAnotherBaseBranchStillCounts(t *testing.T) {
 // change lands in the verdict exactly once, whichever path reached it first.
 func TestSinceTagMergeCommitBranchCommitsCountOnce(t *testing.T) {
 	dir, _ := testutil.NewTaggedRepo(t)
-	mp := mergePR(t, dir, "akira-toriyama", 7, ":memo:= document the menu", ":sparkles:(ui)^ add a menu")
+	mp := mergePR(t, dir, 7, ":memo:= document the menu", ":sparkles:(ui)^ add a menu")
 	srv := walkServer(t, map[string]string{
 		commitPullsPath(mp.Branch[0]): `[]`, // not associated (yet)
 		commitPullsPath(mp.Branch[1]): `[]`,
@@ -669,7 +669,7 @@ func TestSinceTagAPIFailureMidWalkPassesThrough(t *testing.T) {
 // next release. A regression here answers v0.2.0 with no diagnostic at all.
 func TestSinceTagDoesNotRefoldReleasedMergeMergedCommits(t *testing.T) {
 	dir, _ := testutil.NewTaggedRepo(t)
-	mp := mergePR(t, dir, "akira-toriyama", 7, ":sparkles:(ui)^ add a menu", ":memo:= document the menu")
+	mp := mergePR(t, dir, 7, ":sparkles:(ui)^ add a menu", ":memo:= document the menu")
 	shipped, pending := mp.Branch[0], mp.Branch[1]
 	testutil.Git(t, dir, "akira-toriyama", "tag", "v0.1.1", shipped)
 	pr7 := `[` + apiPullRef(7, "2026-07-20T00:00:00Z", mp.Merge) + `]`
@@ -705,7 +705,7 @@ func TestSinceTagDoesNotRefoldReleasedMergeMergedCommits(t *testing.T) {
 // every commit of it is in range and the verdict must be untouched.
 func TestSinceTagRefoldControlWholePullInRange(t *testing.T) {
 	dir, _ := testutil.NewTaggedRepo(t)
-	mp := mergePR(t, dir, "akira-toriyama", 7, ":sparkles:(ui)^ add a menu", ":memo:= document the menu")
+	mp := mergePR(t, dir, 7, ":sparkles:(ui)^ add a menu", ":memo:= document the menu")
 	pr7 := `[` + apiPullRef(7, "2026-07-20T00:00:00Z", mp.Merge) + `]`
 	srv := walkServer(t, map[string]string{
 		commitPullsPath(mp.Branch[0]): pr7,
@@ -736,8 +736,7 @@ func TestSinceTagRefoldControlWholePullInRange(t *testing.T) {
 // `cat-file --batch-check` answers `missing` for it as for a sha the store
 // does not hold, and read as absent X has no landing site, the in-range merge
 // point governs it and the released ^ is counted again: v0.2.0 at exit 0 with
-// nothing said (measured on the tree before fix round 2 of this change,
-// 2026-11-08). The read fails at 4 instead, carrying git's own line from
+// nothing said (measured 2026-11-08 on a tree without the fix). The read fails at 4 instead, carrying git's own line from
 // `git cat-file`. A fresh CI clone is packed and does not reach this; a
 // long-lived local clone after a crash does.
 //
@@ -1016,7 +1015,7 @@ func TestSinceTagRebaseOverABaseMergeCommitStillAligns(t *testing.T) {
 		pullCommitsPath(7): `[` +
 			apiCommit("pre1aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "akira-toriyama", ":sparkles:(ui)^ add a menu") + `,` +
 			apiCommit("pre2bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "akira-toriyama", ":bug:(ui)~ fix the menu") + `,` +
-			apiMergeCommit("pre3cccccccccccccccccccccccccccccccccccc", "akira-toriyama", "Merge branch 'main' into topic-7") + `]`,
+			apiMergeCommit("pre3cccccccccccccccccccccccccccccccccccc", "Merge branch 'main' into topic-7") + `]`,
 	})
 	usePR(t, srv)
 	t.Chdir(dir)

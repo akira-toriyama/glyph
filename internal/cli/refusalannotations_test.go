@@ -14,8 +14,8 @@ import (
 // or release writes one ::error:: line per row in its details, in order, before
 // the envelope — the line lint --range writes for a finding. The envelope's
 // message names the first row only and pr-verdict.yml frames that message
-// alone, so before this every refused commit past the first reached no
-// workflow log. stdout is asserted empty: a refusal's stdout, --json included,
+// alone, so without these lines every refused commit past the first reaches
+// no workflow log. stdout is asserted empty: a refusal's stdout, --json included,
 // is what it was.
 func TestVerdictRefusalsAnnotateEachRefusedCommit(t *testing.T) {
 	dir, base := testutil.NewTaggedRepo(t)

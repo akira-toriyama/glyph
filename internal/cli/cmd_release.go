@@ -515,8 +515,8 @@ func carryOut(ctx context.Context, gh *github.Client, owner, repoName string, ru
 // line's verdict fills the scalars — its reason unprefixed, its tag bare; a
 // maintained none's reason is the none reason, as bump's and every packages
 // line's is. With packages declared the scalars stay empty, packages[]
-// carries one verdict per line, and the reason joins the lines', wrapped by
-// everyLineNone when none moves. target is reported exactly when a draft is
+// carries one verdict per line, and the reason is packagesReason's.
+// target is reported exactly when a draft is
 // upserted (drafted), single line and packages alike: the gate is the draft
 // count, never moving, because a draft_on_none placeholder is a draft that
 // points at target too.

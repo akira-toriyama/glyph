@@ -12,4 +12,4 @@ index 213fec2..85d19e9 100644
 +	return lintOne(cleanup.Apply(string(b), editorRan), os.Getenv("GIT_AUTHOR_NAME"), cfg)
  }
  
- // lintMessageRun lints the one message --message names, at authoring time.
+ func lintMessageRun(ctx context.Context, message string) error {

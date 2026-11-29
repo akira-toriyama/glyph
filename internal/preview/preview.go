@@ -160,10 +160,9 @@ func icon(b bump.Level) string {
 		return "🔼"
 	case bump.LevelMajor:
 		return "💥"
-	case bump.LevelNone:
+	default:
 		return "⏸️"
 	}
-	return "⏸️"
 }
 
 // headline is the one sentence a reviewer actually reads.

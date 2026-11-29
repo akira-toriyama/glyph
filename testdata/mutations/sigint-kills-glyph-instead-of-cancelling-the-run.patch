@@ -14,7 +14,7 @@ index 641931e..acd2fe2 100644
  	"github.com/akira-toriyama/glyph/v6/internal/version"
 @@ -43,7 +40,7 @@ import (
  // work (subprocesses and HTTP requests) rather than orphaning it; once cancelled
- // we restore the default signal disposition so a second Ctrl-C hard-kills.
+ // the default signal disposition is restored so a second Ctrl-C hard-kills.
  func Execute() int {
 -	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 +	ctx, stop := context.Background(), func() {}

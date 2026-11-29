@@ -610,7 +610,7 @@ func unreadableRepo(c Check, field string, readErr error) Check {
 	return c
 }
 
-// unreportedField marks a check whose field the API simply did not include.
+// unreportedField marks a check whose field the API did not include.
 // GitHub omits a repository's merge settings from the response it gives a
 // credential that may not see them, and the *bool/"" encoding in
 // internal/github keeps that absence distinguishable from a false — which is

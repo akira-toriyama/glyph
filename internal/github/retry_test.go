@@ -353,7 +353,7 @@ func TestCreateProbeMatchesOnlyItsOwnRequest(t *testing.T) {
 // round trip per failed POST, no backoff schedule of its own. A probe that
 // walked the client's schedule would multiply an outage's wall clock by the
 // schedule's length while hammering an API that is already answering 503; a
-// probe that cannot look is simply a miss, and the loop falls back to the
+// probe that cannot look is a miss, and the loop falls back to the
 // replay it would have sent anyway (the pre-probe behaviour, duplicates and
 // all, with the upsert's convergence still the backstop).
 func TestCreateProbeSpendsOneAttempt(t *testing.T) {
@@ -518,6 +518,72 @@ func TestRetriedDeleteAcceptsTheAlreadyGone404(t *testing.T) {
 			if got := int(hits.Load()); got != tc.wantHits {
 				t.Fatalf("server saw %d request(s), want %d", got, tc.wantHits)
 			}
+		})
+	}
+}
+
+type roundTripFunc func(*http.Request) (*http.Response, error)
+
+func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
+// countingBody is a response body that records how many bytes were read from it.
+type countingBody struct {
+	r io.Reader
+	n int
+}
+
+func (b *countingBody) Read(p []byte) (int, error) {
+	n, err := b.r.Read(p)
+	b.n += n
+	return n, err
+}
+
+func (b *countingBody) Close() error { return nil }
+
+// TestErrorBodyReadIsBounded: an error body is read up to maxErrorBody and no
+// further, on every attempt. A 10 MB answer that is no envelope yields only a
+// snippet, so reading it in full on each of four attempts buys nothing.
+func TestErrorBodyReadIsBounded(t *testing.T) {
+	big := strings.Repeat("x", 10<<20)
+	var bodies []*countingBody
+	c := New("", withHTTPClient(&http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+		b := &countingBody{r: strings.NewReader(big)}
+		bodies = append(bodies, b)
+		return &http.Response{StatusCode: http.StatusBadGateway, Header: http.Header{}, Body: b, Request: r}, nil
+	})}))
+	c.retryDelays = []time.Duration{0, 0, 0}
+
+	_, err := c.PullCommits(context.Background(), "o", "r", 1)
+	wantAPIError(t, err, "502 "+strings.Repeat("x", maxSnippet))
+	if len(bodies) != 4 {
+		t.Fatalf("transport saw %d request(s), want 4", len(bodies))
+	}
+	for i, b := range bodies {
+		if b.n > maxErrorBody {
+			t.Fatalf("attempt %d read %d bytes of a %d-byte error body; the read must stop at %d", i+1, b.n, len(big), maxErrorBody)
+		}
+	}
+}
+
+// TestLongErrorEnvelopeKeepsItsMessage: a 422 listing many invalid fields is an
+// envelope GitHub sends, far longer than the snippet. It must parse whole under
+// maxErrorBody, wherever its "message" sits, or the message falls to raw JSON
+// and rateLimited loses a "rate limit" message past the cut.
+func TestLongErrorEnvelopeKeepsItsMessage(t *testing.T) {
+	errorsOf := func(size int) string {
+		const item = `{"resource":"Release","code":"custom","field":"tag_name","message":"tag_name is not a valid tag"}`
+		return "[" + strings.TrimSuffix(strings.Repeat(item+",", size/(len(item)+1)+1), ",") + "]"
+	}
+	for name, body := range map[string]string{
+		"message first":        `{"message":"Validation Failed","errors":` + errorsOf(10_000) + `}`,
+		"message after errors": `{"errors":` + errorsOf(7_000) + `,"message":"Validation Failed"}`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			c := New("", withHTTPClient(&http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+				return &http.Response{StatusCode: http.StatusUnprocessableEntity, Header: http.Header{}, Body: io.NopCloser(strings.NewReader(body)), Request: r}, nil
+			})}))
+			_, err := c.PullCommits(context.Background(), "o", "r", 1)
+			wantAPIError(t, err, "422 Validation Failed")
 		})
 	}
 }

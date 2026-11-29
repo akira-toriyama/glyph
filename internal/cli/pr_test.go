@@ -48,10 +48,10 @@ func apiCommitBy(sha, login, name, message string) string {
 // real API: akira-toriyama/glyph-test#26 listed three, of which this was one),
 // and a rebase does not replay it, so it is the one listed shape that can have
 // no landing site at all.
-func apiMergeCommit(sha, author, message string) string {
+func apiMergeCommit(sha, message string) string {
 	m, _ := json.Marshal(message)
-	return fmt.Sprintf(`{"sha":%q,"commit":{"message":%s,"author":{"name":%q}},"parents":[{"sha":"p"},{"sha":"q"}]}`,
-		sha, m, author)
+	return fmt.Sprintf(`{"sha":%q,"commit":{"message":%s,"author":{"name":"akira-toriyama"}},"parents":[{"sha":"p"},{"sha":"q"}]}`,
+		sha, m)
 }
 
 // usePR points the CLI at the stand-in API and names the repository, exactly as

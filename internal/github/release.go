@@ -246,16 +246,12 @@ func (c *Client) sendRecovering(req *http.Request, recovered func() ([]byte, boo
 		req.Header.Set("Authorization", "Bearer "+c.token)
 	}
 	what := req.Method + " " + req.URL.Path
-	// A body can only be replayed through GetBody (http.NewRequest sets it for
-	// the in-memory readers every write here uses); without it a retry would
-	// send an empty body, which is worse than not retrying.
-	replayable := req.Body == nil || req.GetBody != nil
 	for attempt := 0; ; attempt++ {
 		body, header, err := c.attempt(req, what, attempt)
 		if err == nil {
 			return body, header, nil
 		}
-		if attempt >= len(c.retryDelays) || !replayable || !retryable(err) {
+		if attempt >= len(c.retryDelays) || !retryable(err) {
 			return nil, nil, noteAttempts(err, attempt+1)
 		}
 		if recovered != nil {
@@ -277,7 +273,9 @@ func (c *Client) sendRecovering(req *http.Request, recovered func() ([]byte, boo
 
 // attempt performs one wire round-trip. On a retry the consumed body is
 // rewound via GetBody onto a fresh clone; the standard headers set by send
-// ride along on the clone.
+// ride along on the clone. Every request with a body is built on a
+// bytes.Reader, which is what gives it a GetBody: one built on any other reader
+// would go out empty on a retry.
 func (c *Client) attempt(req *http.Request, what string, n int) ([]byte, http.Header, error) {
 	r := req
 	if n > 0 && req.GetBody != nil {
@@ -293,7 +291,11 @@ func (c *Client) attempt(req *http.Request, what string, n int) ([]byte, http.He
 		return nil, nil, failed(req.Context(), what, err)
 	}
 	defer func() { _ = resp.Body.Close() }()
-	body, err := io.ReadAll(resp.Body)
+	var src io.Reader = resp.Body
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		src = io.LimitReader(resp.Body, maxErrorBody)
+	}
+	body, err := io.ReadAll(src)
 	if err != nil {
 		return nil, nil, failed(req.Context(), "reading "+what, err)
 	}

@@ -4,7 +4,7 @@ index 5799249..7c9119f 100644
 +++ b/internal/doctor/callerinputs.go
 @@ -205,7 +205,7 @@ func jobWith(lines []string, usesLine int) (map[string]string, string) {
  			if !ok && !strings.HasPrefix(trimmed, "-") {
- 				return notRead(i, line)
+ 				return nil, notRead(i, line)
  			}
 -			isWith := ok && k == "with"
 +			isWith := ok && k == "with" && strings.HasPrefix(trimmed, k+":")

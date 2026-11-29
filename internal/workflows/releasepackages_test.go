@@ -30,7 +30,7 @@ var packagesEmit = regexp.MustCompile(`emit_packages\(\) \{ echo "packages=\$\(j
 // envelope, so the value is really there to withhold.
 func TestReleasePackagesOutputStripsBodyAndURL(t *testing.T) {
 	body := repoFile(t, filepath.Join(".github", "workflows", "release.yml"))
-	if !strings.Contains(body, `.packages[] | select(.url // "" != "")`) {
+	if !strings.Contains(body, `.packages[] | select((.url // "") != "")`) {
 		t.Fatal("release.yml no longer reads each line's url from the verdict envelope; this guard's " +
 			"premise (the per-line url exists and is deliberately not an output) needs re-deriving")
 	}

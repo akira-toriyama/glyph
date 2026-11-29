@@ -229,7 +229,7 @@ func TestCallerChecksNeverPassOverAnUnreadGlyphCall(t *testing.T) {
 	checks := map[string]func(string) Check{
 		idCallerPerms:    func(r string) Check { return permsAt(r, true, "dev") },
 		idCallerInputs:   func(r string) Check { return inputsAt(r, true, "dev") },
-		idCallerArtifact: func(r string) Check { return artifactAt(r, true, loaded(t, packagesConfig("camp"))) },
+		idCallerArtifact: func(r string) Check { return artifactAt(r, loaded(t, packagesConfig("camp"))) },
 	}
 	line := ".github/workflows/c.yml:5 holds a " + glyphRepo + " reference doctor does not read"
 	for id, check := range checks {
@@ -270,7 +270,7 @@ func TestCallerChecksNameTheUsesKeyWayOut(t *testing.T) {
 	checks := map[string]func(string) Check{
 		idCallerPerms:    func(r string) Check { return permsAt(r, true, "dev") },
 		idCallerInputs:   func(r string) Check { return inputsAt(r, true, "dev") },
-		idCallerArtifact: func(r string) Check { return artifactAt(r, true, loaded(t, packagesConfig("camp"))) },
+		idCallerArtifact: func(r string) Check { return artifactAt(r, loaded(t, packagesConfig("camp"))) },
 	}
 	for _, tt := range []struct{ name, body, fix string }{
 		{"z5", z5, callerKeyUnreadFix},
@@ -320,10 +320,10 @@ func TestCallerChecksNeverJudgeAFlowMappedJob(t *testing.T) {
 	t.Run(idCallerArtifact, func(t *testing.T) {
 		const release = "akira-toriyama/glyph/.github/workflows/release.yml@v4.2.0"
 		cfg := loaded(t, packagesConfig("camp"))
-		if c := artifactAt(checkoutAt(t, map[string]string{".github/workflows/r.yml": "on: push\njobs:\n  r:\n    uses: " + release + "\n"}), true, cfg); c.Status != StatusPass {
+		if c := artifactAt(checkoutAt(t, map[string]string{".github/workflows/r.yml": "on: push\njobs:\n  r:\n    uses: " + release + "\n"}), cfg); c.Status != StatusPass {
 			t.Fatalf("the block twin: status = %s, want %s (observed %q, details %v)", c.Status, StatusPass, c.Observed, c.Details)
 		}
-		c := artifactAt(checkoutAt(t, map[string]string{".github/workflows/r.yml": "on: push\njobs:\n  r: {uses: " + release + "}\n"}), true, cfg)
+		c := artifactAt(checkoutAt(t, map[string]string{".github/workflows/r.yml": "on: push\njobs:\n  r: {uses: " + release + "}\n"}), cfg)
 		assertFlowCall(t, "a release.yml call", c, ".github/workflows/r.yml:3 calls release.yml@v4.2.0 from a job written as a flow mapping")
 	})
 	moving := "on: push\njobs:\n  c: {uses: akira-toriyama/glyph/.github/workflows/lint.yml@main}\n"
@@ -382,7 +382,7 @@ func TestCallerChecksLeaveAnUnreadStepActionToThePinCheck(t *testing.T) {
 	checks := map[string]func(string) Check{
 		idCallerPerms:    func(r string) Check { return permsAt(r, true, "dev") },
 		idCallerInputs:   func(r string) Check { return inputsAt(r, true, "dev") },
-		idCallerArtifact: func(r string) Check { return artifactAt(r, true, cfg) },
+		idCallerArtifact: func(r string) Check { return artifactAt(r, cfg) },
 	}
 	for name, body := range map[string]string{
 		"a value below an empty uses:": steps + "      - uses:\n          akira-toriyama/glyph@main\n",
@@ -425,7 +425,7 @@ func TestUnresolvedUsesIsCouldNotRunNeverAbsent(t *testing.T) {
 	checks := map[string]func(string) Check{
 		idCallerPerms:    func(r string) Check { return permsAt(r, true, "dev") },
 		idCallerInputs:   func(r string) Check { return inputsAt(r, true, "dev") },
-		idCallerArtifact: func(r string) Check { return artifactAt(r, true, cfg) },
+		idCallerArtifact: func(r string) Check { return artifactAt(r, cfg) },
 	}
 	tests := []struct {
 		name, body string

@@ -100,19 +100,19 @@ func (w Walker) resolveLinesScoped(ctx context.Context, cfg *config.Config, tagF
 			lines = append(lines, l)
 		}
 	case strings.HasPrefix(tag, below):
-		rest, prefix, bound, perr := belowBound(strings.TrimPrefix(tag, below))
+		bound, prefix, under, perr := belowBound(strings.TrimPrefix(tag, below))
 		if perr != nil {
 			return nil, "", perr
 		}
-		p, ok := packageOnLine(cfg, prefix, bound.Major)
+		p, ok := packageOnLine(cfg, prefix, under.Major)
 		if !ok {
-			return nil, "", undeclaredLine(below+rest, prefix, cfg)
+			return nil, "", undeclaredLine(below+bound, prefix, cfg)
 		}
-		l, err := w.lineFromLatest(ctx, cfg, p, &bound)
+		l, err := w.lineFromLatest(ctx, cfg, p, &under)
 		if err != nil {
 			return nil, "", err
 		}
-		l.bound = rest
+		l.bound = bound
 		lines = []Line{l}
 	default:
 		if prefix, shape, perr := bump.ParseBaseTag(tag); perr == nil {

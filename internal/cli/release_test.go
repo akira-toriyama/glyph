@@ -1311,7 +1311,7 @@ func unreadWalk(t *testing.T) map[string]string {
 func lostPullWalk(t *testing.T, messages ...string) (map[string]string, string) {
 	t.Helper()
 	dir, _ := testutil.NewTaggedRepo(t)
-	mp := mergePR(t, dir, "akira-toriyama", 7, messages...)
+	mp := mergePR(t, dir, 7, messages...)
 	t.Chdir(dir)
 	ref := `[` + apiPullRef(7, "2026-07-20T00:00:00Z", mp.Merge) + `]`
 	routes := map[string]string{commitPullsPath(mp.Merge): apiUnknownSHA}

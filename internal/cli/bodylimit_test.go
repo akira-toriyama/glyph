@@ -320,7 +320,7 @@ func TestReleaseBodyCapCountsTheCompareLink(t *testing.T) {
 	t.Run("per line", func(t *testing.T) {
 		var writes []apiWrite
 		dir, _ := packagesRepo(t)
-		_, routes := squashAcrossLines(t, dir, 7)
+		_, routes := squashAcrossLines(t, dir)
 		usePR(t, releaseServer(t, routes, `[]`, &writes))
 		t.Chdir(dir)
 		refusedOverTheLink(t, &writes, func(args ...string) int {

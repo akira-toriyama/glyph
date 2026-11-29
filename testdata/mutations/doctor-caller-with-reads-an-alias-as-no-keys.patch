@@ -6,7 +6,7 @@ index dad5bae..da9a26f 100644
  				if rest = withoutComment(strings.TrimSpace(rest)); rest != "" {
  					entries, flow := flowEntries(rest)
  					if !flow {
--						return notRead(i, line)
+-						return nil, notRead(i, line)
 +						continue
  					}
  					for _, e := range entries {
