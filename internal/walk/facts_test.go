@@ -20,3 +20,13 @@ func TestShortfallNamesAnUnreadListingWithoutAPull(t *testing.T) {
 		t.Fatalf("a walk with a file listing GitHub answered 422 for reports itself complete")
 	}
 }
+
+// TestShortfallHedgesAnAllUnknownRangeForLag: a one-commit range GitHub has not
+// indexed yet is all-unknown as well, so the clause release refuses with and
+// preview quotes carries the hedge the walk's warning gives before it blames
+// --repo — without it a lagging push is told its configuration is wrong.
+func TestShortfallHedgesAnAllUnknownRangeForLag(t *testing.T) {
+	if s := (Facts{allUnknown: true}).Shortfall("o", "r"); !strings.Contains(s, "unless they were pushed moments ago, check that --repo") {
+		t.Fatalf("the all-unknown shortfall blames --repo without the lag hedge: %q", s)
+	}
+}

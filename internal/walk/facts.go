@@ -174,7 +174,7 @@ const ShallowShortfall = "this is a shallow checkout, so git cannot tell a commi
 func (f Facts) Shortfall(owner, repo string) string {
 	var parts []string
 	if f.allUnknown {
-		parts = append(parts, fmt.Sprintf("every commit in it was unknown to %s/%s (check that --repo/$GITHUB_REPOSITORY names the repository this checkout belongs to)", owner, repo))
+		parts = append(parts, fmt.Sprintf("every commit in it was unknown to %s/%s (unless they were pushed moments ago, check that --repo/$GITHUB_REPOSITORY names the repository this checkout belongs to)", owner, repo))
 	}
 	if f.shallow {
 		parts = append(parts, ShallowShortfall)
