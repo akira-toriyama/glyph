@@ -5833,8 +5833,8 @@ whole gate is down, at `3` like every other violated precondition. A file that
 exists but does not load is the same failure carrying the loader's own error
 (the loader rejects rather than repairs — no silent none).
 
-**A `glyph.toml` path that holds no regular file ⇒ fail, with the missing file's
-fix.** (t-zvax; `TestConfigNotARegularFileIsAFailure`, mutation rows
+**A non-file `glyph.toml` path ⇒ fail, with the missing file's fix behind a
+removal.** (t-zvax; `TestConfigNotARegularFileIsAFailure`, mutation rows
 `doctor-grades-a-non-file-glyph-toml-could-not-run` and
 `doctor-tells-a-non-file-glyph-toml-to-edit-its-keys`) A path that holds
 something other than a regular file — a directory, a named pipe, a socket, a
@@ -5923,9 +5923,9 @@ Whether the pin is the *latest* release is deliberately NOT checked:
 `glyph-pin-audit.yml` in `akira-toriyama/.github` already owns that question
 fleet-wide, and a second implementation would be a second source of truth.
 
-**The pin scan reads `uses:` only as a YAML key, skipping comments and block
-scalars.** Whole-line comments are dropped, block scalars are skipped by
-indentation, `uses:` is only recognised as a YAML key — the line's own, or an
+**The pin scan drops whole-line comments, skips block scalars and reads `uses:`
+only as a YAML key.** Whole-line comments are dropped, block scalars are skipped
+by indentation, `uses:` is only recognised as a YAML key — the line's own, or an
 entry of a one-line flow mapping — and its value is read as a plain scalar, a
 one-line block scalar or a flat flow-mapping entry, under the key plain or
 quoted (each a spelling GitHub Actions runs, at step and at job level:
@@ -5966,11 +5966,11 @@ r3j-ii at job level), unless an entry holds a reference behind an anchor
 (`name: &a '…@main'`, rows r3s-i and r3j-i: could-not-run); one on which none
 was read and that spells a `uses` key is not (row m7b).
 
-**A line (c) refuses for spelling a `uses` key is reported with both ways out.**
-A line (c) refuses for spelling a `uses` key is reported with that reason and
-both ways out: a reference a step or a job runs is written as a one-line `uses:`
-value, and text clears as the text of a block scalar under its key or, in a
-comment, as a whole-line comment.
+**A pin-scan line (c) refuses for spelling a `uses` key is reported with both
+ways out.** A line (c) refuses for spelling a `uses` key is reported with that
+reason and both ways out: a reference a step or a job runs is written as a
+one-line `uses:` value, and text clears as the text of a block scalar under its
+key or, in a comment, as a whole-line comment.
 
 **A pin-scan anchor is `&name` where a node starts.** An anchor is `&name` where
 a node starts (after the key's colon, a list dash, `[`, `{` or `,`, with at most
@@ -6088,12 +6088,12 @@ composite is code the checkout runs — the filesystem walk caught one under
 `.github/actions` that a single listing missed (the D2b review's measurement;
 the `action-files-skip-submodules` row re-breaks it).
 
-**An action-file listing git cannot give leaves the pin check `unknown`.** When
-git cannot list the action files the check is `unknown`, like any unread input;
-a sparse-checkout entry, tracked but never put on disk, is unread too, while a
-tracked file the working tree deleted is an observed absence, as the workflows
-directory's is under a git-named root (mutation rows
-`doctor-pin-scan-reads-a-deleted-action-as-unread` and
+**A failed action-file listing or a sparse entry is unread; a deleted tracked
+file is an observed absence.** When git cannot list the action files the check
+is `unknown`, like any unread input; a sparse-checkout entry, tracked but never
+put on disk, is unread too, while a tracked file the working tree deleted is an
+observed absence, as the workflows directory's is under a git-named root
+(mutation rows `doctor-pin-scan-reads-a-deleted-action-as-unread` and
 `doctor-pin-scan-reads-a-sparse-entry-as-deleted`).
 
 **A defect in a read action file outranks an unlistable workflows path.** A
@@ -6138,14 +6138,14 @@ the shipped reusables' `workflow_call.inputs`, held lockstep by test exactly as
 the permissions table is — empty since `install-notes` became optional after
 v6.1.0, so the check's judging is kept live by a fixture table in its tests.
 
-**Both caller checks read every workflow file, and an unreadable one leaves them
-`unknown`.** Both caller checks read every workflow file, and one they cannot
-read leaves them `unknown`, never skipped: skipping it once turned `chmod 000`
-on a failing caller into a pass whose observation claimed no caller existed —
-the pin check's own unknown did not cover it, because that one answers whether a
-ref is concrete, not whether a caller starts. A defect observed in a file that
-was read still fails (`TestCallerChecksNeverPassOverAnUnreadableFile`, mutation
-row `doctor-caller-checks-skip-an-unreadable-file`).
+**An unreadable workflow file leaves both caller checks `unknown`; a defect in
+a read one still fails.** Both caller checks read every workflow file, and one
+they cannot read leaves them `unknown`, never skipped: skipping it once turned
+`chmod 000` on a failing caller into a pass whose observation claimed no caller
+existed — the pin check's own unknown did not cover it, because that one answers
+whether a ref is concrete, not whether a caller starts. A defect observed in a
+file that was read still fails (`TestCallerChecksNeverPassOverAnUnreadableFile`,
+mutation row `doctor-caller-checks-skip-an-unreadable-file`).
 
 **A `release.yml` caller naming `app` or `binary` on a repository that declares
 `[[packages]]` ⇒ fail (`workflow-caller-artifact`).**
@@ -6200,10 +6200,10 @@ is wrong at every pin — which is also why the check's text never says where in
 the run the refusal lands (after the drafts are rewritten through v6.1.0, before
 the verdict from the next release on).
 
-**The artifact check is `unknown` without its inputs and passes without
-`[[packages]]`.** Unknown when `glyph.toml` was not loaded (the config check
-owns that) or a workflow file could not be read; a repository without
-`[[packages]]` passes with nothing to judge.
+**The artifact check is `unknown` over an unloaded `glyph.toml` or unread
+workflow, and passes without `[[packages]]`.** Unknown when `glyph.toml` was
+not loaded (the config check owns that) or a workflow file could not be read; a
+repository without `[[packages]]` passes with nothing to judge.
 
 **Both caller checks judge a caller at the release it pins, or answer
 `unknown`.** Both caller checks judge a caller at the release it pins, and only
@@ -6221,9 +6221,9 @@ on (glyph-test-2, 2026-11-04; an empty input reaches `release` as an empty
 `--footer-file`, for which it appends nothing,
 `TestReleaseEmptyFooterAppendsNothing`).
 
-**A caller check judges a pin above its row's bound and not above this binary's
-release.** Each table row also names the newest release whose reusable declared
-otherwise (`After`, verified against glyph's own tags by
+**A caller check judges a pin above its row's bound and, for a stamped build,
+not above its release.** Each table row also names the newest release whose
+reusable declared otherwise (`After`, verified against glyph's own tags by
 `TestCallerDeclarationBoundsMatchReleasedTags` — all 34 plain tags through
 v4.3.0 on 2026-10-05), and a caller is judged when it pins a release tag above
 its row's bound and — for a stamped build, which knows its own release — not
@@ -6237,8 +6237,8 @@ granting `contents: read` at a lint tag that declares nothing more) — and a
 silent startup death this check exists for (mutation row
 `doctor-caller-checks-judge-every-pin-by-this-tree`).
 
-**Every caller pin a caller check does not judge is could-not-run, never
-skipped.** Everything a caller check does not judge is could-not-run: at or
+**Every caller pin the pin rule does not judge is could-not-run, never
+skipped.** Everything the pin rule does not judge is could-not-run: at or
 below the bound the binary knows the declarations differ but not what they were;
 above its own release it cannot know; a branch moves, a sha names a commit
 doctor cannot map to a release offline, and a release candidate is a tag glyph
