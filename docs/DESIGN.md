@@ -2281,396 +2281,471 @@ failure used to be escapable only by cutting a base at or past the pull's
 offending commit the tag sat — so clearing the wedge threw away every good
 commit in between.
 
-**A stacked pull lists what its base landed** (t-ypxb). The two questions answer
+**A stacked pull lists what its base landed.** (t-ypxb) The two questions answer
 for a landing the listing can show, and a stacked pull's base left none it can.
 GitHub goes on listing a base pull's commits in the pull stacked on it once the
-base is squash- or rebase-merged and the stacked pull retargeted: `glyph-test-2`#7,
-stacked on #6, listed its own commit alone until #6 squash-merged, and #6's two
-as well once retargeted to `main` (measured 2026-11-04), and a merged pull keeps
-listing them (`.github`#115 and #74, the same day); #16, stacked on #15, listed
-its own commit alone until #15 rebase-merged (its one commit replayed as
-`1816e4b`), and #15's original `820474b` beside its own once retargeted, through
-its own rebase-merge (measured 2026-11-08, rebase merges enabled on the harness
-for the run and disabled after it). GitHub's docs warn of the same listing for a
-head branch reused after its squash merge. Those shas exist on no branch, so the
-walk read them as the stacked pull's own whenever a tag sat between the two
-merges: a major out of a commit the last release shipped, exit 0, empty stderr.
-Measured the same day against the live API on `.github`'s real pairs, with a tag
-cut locally between them and a local `glyph.toml` giving the two pulls' commits a
-`^` and a `~`: 2f9428a answers `v99.1.0` over #114 then #115 and over #73 then #74,
-where the rule below answers `v99.0.1` and says what it dropped. A rebase-merged
-base had one escape, the alignment reaching its replay directly under the stacked
-pull's, and any pull landed between the two closed it
+base is squash- or rebase-merged and the stacked pull retargeted:
+`glyph-test-2`#7, stacked on #6, listed its own commit alone until #6
+squash-merged, and #6's two as well once retargeted to `main` (measured
+2026-11-04), and a merged pull keeps listing them (`.github`#115 and #74, the
+same day); #16, stacked on #15, listed its own commit alone until #15
+rebase-merged (its one commit replayed as `1816e4b`), and #15's original
+`820474b` beside its own once retargeted, through its own rebase-merge (measured
+2026-11-08, rebase merges enabled on the harness for the run and disabled after
+it). GitHub's docs warn of the same listing for a head branch reused after its
+squash merge. Those shas exist on no branch, so the walk read them as the
+stacked pull's own whenever a tag sat between the two merges: a major out of a
+commit the last release shipped, exit 0, empty stderr. Measured the same day
+against the live API on `.github`'s real pairs, with a tag cut locally between
+them and a local `glyph.toml` giving the two pulls' commits a `^` and a `~`:
+2f9428a answers `v99.1.0` over #114 then #115 and over #73 then #74, where the
+rule below answers `v99.0.1` and says what it dropped. A rebase-merged base had
+one escape, the alignment reaching its replay directly under the stacked pull's,
+and any pull landed between the two closed it
 (`TestSinceTagStackedRebaseWithALandingBetween`).
 
-So the two questions are followed by a third: did another pull land this sha? It
-is asked when the listing holds an entry a landing could still account for: what
-the footprint left that a rebase could have replayed — a squash put it on no
-branch — or what sits in the range under its own sha: a stacked pull merged with a
-merge commit brings the base's original commit into the range through the merge's
-second parent, where the first question places it, though its content shipped
-with the base and the three-way merge adds nothing of it (measured by review
-2026-11-08 at 234591e: a merge-merged stack over a squash- or rebase-merged base
-answered `v3.0.0` with an empty stderr;
-`TestSinceTagStackedMergeCommitDoesNotRecountWhatItsBaseReleased`). A commit a
-rebase replayed is the stacked pull's own — a rebase drops what its base put
-upstream — and a listing whose only leftover is a merge commit asks nothing: a
-rebase never replays one, and nothing else is unplaced
-(`TestSinceTagLeftoverMergeCommitReadsNothingBack`). A sha placed under its own
+**The walk's two questions are followed by a third: did another pull land this
+sha?** (mutation row `walk-recounts-what-a-stacked-pulls-base-released`) The
+third question is asked when the listing holds an entry a landing could still
+account for: what the footprint left that a rebase could have replayed — a
+squash put it on no branch — or what sits in the range under its own sha: a
+stacked pull merged with a merge commit brings the base's original commit into
+the range through the merge's second parent, where the first question places it,
+though its content shipped with the base and the three-way merge adds nothing of
+it (measured by review 2026-11-08 at 234591e: a merge-merged stack over a
+squash- or rebase-merged base answered `v3.0.0` with an empty stderr;
+`TestSinceTagStackedMergeCommitDoesNotRecountWhatItsBaseReleased`, mutation row
+`walk-stacked-merge-commit-recounts-what-its-base-released`). A commit a rebase
+replayed is the stacked pull's own — a rebase drops what its base put upstream —
+and a listing whose only leftover is a merge commit asks nothing: a rebase never
+replays one, and nothing else is unplaced
+(`TestSinceTagLeftoverMergeCommitReadsNothingBack`, mutation row
+`walk-read-back-asked-of-a-listing-placed-whole`). A sha placed under its own
 sha *outside* the range is released work the range drops on its own, and asking
 about it would price every merge-merged pull's listing by the history behind the
-base (`TestSinceTagLandingOutsideTheRangeAsksNothing`). Once asked, the answer is
-taken for every entry the footprint did not place, a merge commit the base listed
-included: the squash landed its content as it landed the rest, and the
-alignment's exclusion of merge commits is a fact about what a rebase replays, not
-about what a squash landed — carried over, it folded a base's merge commit as the
-stacked pull's own, re-counting its `^` or refusing it unclaimed, and the one
-escape the refusal named no longer cleared the stack (verified 2026-11-08 at
-4d20780; `TestSinceTagReadBackDropsAMergeCommitTheBaseListed`). The walk knows
-the answer for every pull it has expanded (its
-`landings`, which is also what keeps a pre-rebase sha two pulls list from folding
-twice in one walk, the tag-inside-the-run shape of
-`TestSinceTagStackedRebaseUnderATagInsideItsBase`), and for the pulls behind its
-base it reads them back: the commits between the listing's fork and the base, less
-the listing's own shas, each asked the two questions every walk rests on — the
-merged pull whose `merge_commit_sha` it is, and that pull's listing, placed with
-the footprint against that pull's merge point. A listed sha one of them lists
-landed as the commit the footprint names — its own sha, or the rebase's replay (a1
-as a1', not as the merge point a2') — and, where the footprint names none, as the
-merge point, a squash's one commit on the branch; the first pull that lists it is
-where it landed, whichever pull lists it later
-(`TestSinceTagReadBackNamesTheFirstLanding`,
-`TestSinceTagReadBackNamesTheRebasedCommit`). That landing is outside the range
-whether or not the range also holds the sha, so the range drops it with the
-footprint's own notice, before anything judges it. What is left aligns again: a
-rebase drops what its base already put upstream (above), so the run ending at the
-merge point is the stacked pull's own. Neither the order of the merges
-(`.github`#171 landed before the #170 it was stacked on, and over that pair 2f9428a's
-`v99.0.1` becomes exit 1; `TestSinceTagStackedPullLandedFirstReleasedItsBase`) nor a
-refused commit changes the answer: a tag at the base pull's merge point is a base
-that holds the commit, so the stack re-listing it wedges nothing once the stack's
-listing forks at a commit the checkout holds below that merge point — the fork
-GitHub's listings into the default branch have — and the refusal then names that
-one base, where naming the stack's own merge point too sent the operator past the
-stack's own work (t-ztx2; `TestSinceTagEscapeAtTheBasePullClearsItsStack`,
-`TestSinceTagRefusedCommitIsCountedOnce`). A listing no checkout can read back from
-keeps its own merge point as a second escape: a tag at the first leaves the next
-run red on it. Under `[[packages]]` the base is the union's, so what this finds is
-released on every line, the answer §4.1 gives a first sighting there.
+base (`TestSinceTagLandingOutsideTheRangeAsksNothing`, mutation row
+`walk-read-back-asked-of-a-landing-outside-the-range`).
 
-The identity is the listed sha, the one the walk-wide set already judges a stacked
-duplicate by, so a new commit that repeats a released message is new work
-(`TestSinceTagRepeatedMessageOfAReleasedCommitStillCounts`). Three others were
-rejected. **The messages behind the base** cannot hold on a squash: the subject of a pull of
-two or more commits besides merge commits is its title, and the inner subjects sit only in a body GitHub
-writes under one `squash_merge_commit_message` (`glyph-test-2`#6 landed as `:bug:~
-stacked probe base pull titled apart from its inner commits (#6)`, its commits as
-bullets below it), which is §1's reason to read the API at all; matching the
-listing's message drops the repeated message above with it. **Message plus author
-date**, which a rebase preserves, answers only the rebase arm the sha already
-answers, as a second matching rule beside the alignment. **`GET commits/{listed
-sha}/pulls`**, one request that names the landing pull: with an open pull carrying
-the sha GitHub answers that pull *instead of* the merged one that landed it, against
-its docs' "merged and open" (with #6 merged and #7 open, 54e316e answers #7 alone,
-over REST and GraphQL's `associatedPullRequests`, still 22 minutes after the merge),
-and the first-merged pull only once nothing open carries it (`.github`'s four pairs,
-the same day). A third pull stacked above would flip the verdict with no change in
-the range.
+**The third question's answer is taken for every entry the footprint did not
+place.** Once asked, the answer is taken for every entry the footprint did not
+place, a merge commit the base listed included: the squash landed its content as
+it landed the rest, and the alignment's exclusion of merge commits is a fact
+about what a rebase replays, not about what a squash landed — carried over, it
+folded a base's merge commit as the stacked pull's own, re-counting its `^` or
+refusing it unclaimed, and the one escape the refusal named no longer cleared
+the stack (verified 2026-11-08 at 4d20780;
+`TestSinceTagReadBackDropsAMergeCommitTheBaseListed`, mutation row
+`walk-read-back-leaves-a-merge-commit-the-base-listed`).
 
-The price is a pull that forked behind the base: one lookup per commit between its
-fork and the base, an excluded author's among them — the reader is the walk's own
+**The walk knows its expanded pulls' landings and reads back the pulls behind
+its base.** The walk knows the answer for every pull it has expanded (its
+`landings`, which is also what keeps a pre-rebase sha two pulls list from
+folding twice in one walk, the tag-inside-the-run shape of
+`TestSinceTagStackedRebaseUnderATagInsideItsBase`, mutation row
+`walk-forgets-where-a-pre-rebase-sha-landed`), and for the pulls behind its base
+it reads them back: the commits between the listing's fork and the base, less
+the listing's own shas (mutation rows `walk-read-back-walks-the-whole-base` and
+`walk-read-back-takes-the-range-for-released-work`), each asked the two
+questions every walk rests on — the merged pull whose `merge_commit_sha` it is,
+and that pull's listing, placed with the footprint against that pull's merge
+point (mutation row `walk-read-back-dies-on-an-unknown-commit`).
+
+**A read-back sha landed in the first pull that lists it, as the footprint
+names.** A listed sha one of the read-back pulls lists landed as the commit the
+footprint names — its own sha, or the rebase's replay (a1 as a1', not as the
+merge point a2') — and, where the footprint names none, as the merge point, a
+squash's one commit on the branch (`TestSinceTagReadBackNamesTheRebasedCommit`,
+mutation row `walk-read-back-lands-every-sha-at-the-merge-point`); the first
+pull that lists it is where it landed, whichever pull lists it later
+(`TestSinceTagReadBackNamesTheFirstLanding`, mutation row
+`walk-read-back-names-the-last-pull-that-lists-a-sha`).
+
+**The range drops a sha another pull landed before anything judges it.** The
+landing a read-back names is outside the range whether or not the range also
+holds the sha, so the range drops it with the footprint's own notice, before
+anything judges it. What is left aligns again: a rebase drops what its base
+already put upstream (above), so the run ending at the merge point is the
+stacked pull's own (mutation row
+`walk-stacked-rebase-leaves-the-rest-unaligned`).
+
+**Neither the order of the merges nor a refused commit changes the third
+question's answer.** Neither the order of the merges (`.github`#171 landed
+before the #170 it was stacked on, and over that pair 2f9428a's `v99.0.1`
+becomes exit 1; `TestSinceTagStackedPullLandedFirstReleasedItsBase`) nor a
+refused commit changes the answer: a tag at the base pull's merge point is a
+base that holds the commit, so the stack re-listing it wedges nothing once the
+stack's listing forks at a commit the checkout holds below that merge point —
+the fork GitHub's listings into the default branch have — and the refusal then
+names that one base, where naming the stack's own merge point too sent the
+operator past the stack's own work (t-ztx2;
+`TestSinceTagEscapeAtTheBasePullClearsItsStack`,
+`TestSinceTagRefusedCommitIsCountedOnce`, mutation row
+`walk-stacked-sighting-names-an-escape-the-read-back-clears`).
+
+**A listing no checkout can read back from keeps its own merge point as a second
+escape.** A tag at the first escape leaves the next run red on it (mutation rows
+`walk-read-back-fails-on-a-fork-no-checkout-holds` and
+`walk-stacked-sighting-drops-an-escape-no-read-back-clears`).
+
+**Under `[[packages]]` the read-back's base is the union's.** Under
+`[[packages]]` the base is the union's, so what the read-back finds is released
+on every line, the answer §4.1 gives a first sighting there.
+
+**The read-back identifies a landed commit by its listed sha.** The identity is
+the listed sha, the one the walk-wide set already judges a stacked duplicate by,
+so a new commit that repeats a released message is new work
+(`TestSinceTagRepeatedMessageOfAReleasedCommitStillCounts`, mutation row
+`walk-read-back-matches-a-released-message`). Three others were rejected. **The
+messages behind the base** cannot hold on a squash: the subject of a pull of two
+or more commits besides merge commits is its title, and the inner subjects sit
+only in a body GitHub writes under one `squash_merge_commit_message`
+(`glyph-test-2`#6 landed as
+`:bug:~ stacked probe base pull titled apart from its inner commits (#6)`, its
+commits as bullets below it), which is §1's reason to read the API at all;
+matching the listing's message drops the repeated message above with it. **Message
+plus author date**, which a rebase preserves, answers only the rebase arm the
+sha already answers, as a second matching rule beside the alignment. **`GET commits/{listed sha}/pulls`**,
+one request that names the landing pull: with an open pull carrying the sha
+GitHub answers that pull *instead of* the merged one that landed it, against its
+docs' "merged and open" (with #6 merged and #7 open, 54e316e answers #7 alone,
+over REST and GraphQL's `associatedPullRequests`, still 22 minutes after the
+merge), and the first-merged pull only once nothing open carries it (`.github`'s
+four pairs, the same day). A third pull stacked above would flip the verdict
+with no change in the range.
+
+**The read-back's price falls on a pull that forked behind the base.** The price
+is a pull that forked behind the base: one lookup per commit between its fork
+and the base, an excluded author's among them — the reader is the walk's own
 ("The author excludes a message, never a merge point"), so a pull stacked on a
 bot's pull does not count what that pull released
 (`TestSinceTagStackedOverAnExcludedAuthorsPullCountsItsCommitsOnce`) — and one
-listing per pull that resolves, once per walk however many pulls share the window. A fork in range or at
-the base asks nothing — a commit descending the base cannot be in it — and that is
-nearly every pull: of 1,792 merged pulls with a tag base across glyph, furrow, sill,
-canon, `.github` and dotfiles, 16 forked behind it, the widest by 10 commits
-(measured 2026-11-04, GraphQL). Past a token's budget the rate limit answers, as for
-any tagged range (§4.1, "Only the untagged arm is capped";
-`TestSinceTagReadBackBehindTheBaseIsNotCapped` reads 202 commits back); no fleet
-window is near it. A released pull GitHub lists at its cap (250) is read as far as the cap, and
-the walk warns that a sha past it is matched by nothing and may count again — the
-walk's own cap warning speaks of a verdict that pull is not in
-(`TestSinceTagReadBackOfACappedPullWarnsOfARecount`). Two holes are named rather
-than closed. A base commit rewritten after the stack
-forked, an amend the stacked branch never picked up, has another sha and counts as
-the stacked pull's own; no two merged pulls of 2,079 across eight fleet repositories
-list one message and author date under two shas (GraphQL, the same day). And a
-reland that reuses a reverted commit's own sha counts nothing, where any rebase of
-it counts again. (Mutation rows
-`walk-recounts-what-a-stacked-pulls-base-released`,
-`walk-stacked-rebase-leaves-the-rest-unaligned`,
-`walk-forgets-where-a-pre-rebase-sha-landed`,
-`walk-read-back-matches-a-released-message`,
-`walk-read-back-walks-the-whole-base`,
-`walk-read-back-is-capped-behind-the-base`,
-`walk-read-back-asks-about-a-window-twice`,
-`walk-read-back-dies-on-an-unknown-commit`,
-`walk-read-back-fails-on-a-fork-no-checkout-holds`,
-`walk-read-back-takes-the-range-for-released-work`,
-`walk-read-back-asked-of-a-listing-placed-whole`,
-`walk-stacked-merge-commit-recounts-what-its-base-released`,
-`walk-read-back-names-the-last-pull-that-lists-a-sha`,
-`walk-read-back-lands-every-sha-at-the-merge-point`,
-`walk-read-back-cap-warns-of-the-walks-risk`,
-`walk-stacked-sighting-names-an-escape-the-read-back-clears`,
-`walk-stacked-sighting-drops-an-escape-no-read-back-clears`,
-`walk-read-back-leaves-a-merge-commit-the-base-listed`,
-`walk-read-back-asked-of-a-landing-outside-the-range`.)
+listing per pull that resolves, once per walk however many pulls share the
+window (mutation row `walk-read-back-asks-about-a-window-twice`). A fork in
+range or at the base asks nothing — a commit descending the base cannot be in it
+— and that is nearly every pull: of 1,792 merged pulls with a tag base across
+glyph, furrow, sill, canon, `.github` and dotfiles, 16 forked behind it, the
+widest by 10 commits (measured 2026-11-04, GraphQL).
 
-`preview --pr`, `bump --pr` and `notes --pr` read a pull's listing through the
-same read-back (`walk.Walker.OpenPull`), over the one window a pull read by number
-has, from its fork to `HEAD`: what another pull landed on the released branch —
-under the base tag, or merged since it — is dropped with a notice before anything
-judges it, so the PR side's verdict is the pull's own work in both shapes, and
-preview's pending side keeps what merged since the tag as pending. Read whole, the
-PR side promised what the release walk then refused to give: on `glyph-test-2`, #7
-stacked on the squash-merged #6 previewed `v0.1.2` at 234591e over a tag at #6's
-merge point, where the walk after its merge answered none (t-vc8c, measured
-2026-11-08); #16 stacked on the rebase-merged #15 listed #15's original commit
-beside its own, and over a tag at #15's replay the PR side counts #16's fix alone
-and names the replay as where #15 landed it (the same day;
-`TestPullSideDropsWhatAnotherPullLanded`). The ledger records which pull landed
-each sha, because a pull is never *another* pull to itself: read by number once
-merged, its own merge point sits in the window and resolves back to it, and a pull
-stacked on it and merged after it lists the same shas, recorded first under the
-pull that landed them by the oldest-first read-back — whoever authored that pull's
-merge point, and whether or not a walk would expand the pull
-(`TestPullSideReadsAnExcludedAuthorsMergePointAsItsOwn`,
+**The read-back behind the base is not capped: past a token's budget the rate
+limit answers.** Past a token's budget the rate limit answers, as for any tagged
+range (§4.1, "Only the untagged arm is capped";
+`TestSinceTagReadBackBehindTheBaseIsNotCapped` reads 202 commits back, mutation
+row `walk-read-back-is-capped-behind-the-base`); no fleet window is near it.
+
+**A released pull GitHub lists at its cap is read back as far as the cap, with a
+recount warning.** A released pull GitHub lists at its cap (250) is read as far
+as the cap, and the walk warns that a sha past it is matched by nothing and may
+count again — the walk's own cap warning speaks of a verdict that pull is not in
+(`TestSinceTagReadBackOfACappedPullWarnsOfARecount`, mutation row
+`walk-read-back-cap-warns-of-the-walks-risk`).
+
+**Two read-back holes are named rather than closed: a rewritten base commit and
+a reland.** A base commit rewritten after the stack forked, an amend the stacked
+branch never picked up, has another sha and counts as the stacked pull's own; no
+two merged pulls of 2,079 across eight fleet repositories list one message and
+author date under two shas (GraphQL, the same day). And a reland that reuses a
+reverted commit's own sha counts nothing, where any rebase of it counts again.
+
+**`--pr` reads a pull's listing through the walk's read-back.** `preview --pr`,
+`bump --pr` and `notes --pr` read a pull's listing through the same read-back
+(`walk.Walker.OpenPull`), over the one window a pull read by number has, from
+its fork to `HEAD`: what another pull landed on the released branch — under the
+base tag, or merged since it — is dropped with a notice before anything judges
+it, so the PR side's verdict is the pull's own work in both shapes, and
+preview's pending side keeps what merged since the tag as pending. Read whole,
+the PR side promised what the release walk then refused to give: on
+`glyph-test-2`, #7 stacked on the squash-merged #6 previewed `v0.1.2` at 234591e
+over a tag at #6's merge point, where the walk after its merge answered none
+(t-vc8c, measured 2026-11-08); #16 stacked on the rebase-merged #15 listed #15's
+original commit beside its own, and over a tag at #15's replay the PR side
+counts #16's fix alone and names the replay as where #15 landed it (the same
+day; `TestPullSideDropsWhatAnotherPullLanded`, mutation row
+`pr-side-counts-what-another-pull-landed`).
+
+**The PR side's ledger records which pull landed each sha.** The ledger records
+which pull landed each sha, because a pull is never *another* pull to itself:
+read by number once merged, its own merge point sits in the window and resolves
+back to it, and a pull stacked on it and merged after it lists the same shas,
+recorded first under the pull that landed them by the oldest-first read-back —
+whoever authored that pull's merge point, and whether or not a walk would expand
+the pull (`TestPullSideReadsAnExcludedAuthorsMergePointAsItsOwn`,
 `TestPullSideReadsAnExcludedAuthorsOwnPullAsItsOwn`: a bot's own pull landed by
-squash or rebase, which a walk expands only when its listing is capped — a human's
-merge commit over it does expand — keeps its bump under `notes --pr`). Without that, `--pr` of any
-merged pull dropped its own commits as landed through another pull — `bump` and
-`notes` answered none, and the frozen packages live fire, which previews the merged
-#10 and #11 of `glyph-monorepo-test` at 380db9d, read #10 as "moves nothing"
-(verified 2026-11-08 at 4d20780; `TestPullSideReadsAMergedPullAsItsOwn`). The price
-is one lookup per commit between the fork and `HEAD`, less the listing's own — a
-checkout standing on the pull's branch holds them in the window, and an open
-pull's commit names no merged pull — plus one listing per pull that resolves, a
-page per 100 commits it lists, so two requests per merged pull in the window as a
-rule: a pull cut from the tip pays nothing
-(`TestPullSideForkedAtTheTipAsksNothingMore`), a stale one its age in commits, on
-every push. That window grows with the pull's staleness and serves no release, so
-it is bounded where the untagged arm is (§4.1, "Only the untagged arm is capped"):
-past `walkCap` (200) commits — the union of the listing's fork windows, a commit
-two forks reach counted once (`TestPullSideCapCountsTheUnionOfItsForkWindows`) —
-nothing is read back, and one warning says the listing is read whole and a commit
-another pull landed may count as this pull's own, with the remedy a pull still
-open has — a rebase onto the released branch moves the fork — and none for a
-merged pull, whose window only grows
-(`TestPullSideStaleBeyondTheCapReadsNothingBack`). Under the bound the PR side
-costs at most 200 lookups and one listing per pull that resolves, beside the
-pull's own: 401 requests where every commit behind the pull is a merge point, and
-one more for each further page of a listing past 100 commits, three pages at
-GitHub's cap of 250 (`TestPullSidePriceAtTheBound`: 402, one listing of 101) — of
-the Actions token's 1,000 an hour, beside the pending walk's own. preview's pending walk reads the range's merge points on its
-own account; the overlap with this window is the pull's age in commits, paid
-twice. Rejected: subtracting the pending walk's expansions on the PR side instead,
-which has no answer for `bump --pr` and `notes --pr`, nor for a repository with no
-tag, and under `[[packages]]` runs only after attribution has judged the listing,
-so a commit the base released under a hand-cut escape tag would be refused where
-the walk drops it. (Mutation rows `pr-side-counts-what-another-pull-landed`,
-`pr-side-asks-about-the-pulls-own-commits`,
-`pr-side-reads-a-merged-pull-as-another-pull`, `pr-side-reads-back-past-the-cap`,
-`pr-side-cap-counts-a-commit-per-fork-window`.)
+squash or rebase, which a walk expands only when its listing is capped — a
+human's merge commit over it does expand — keeps its bump under `notes --pr`).
+Without that, `--pr` of any merged pull dropped its own commits as landed
+through another pull — `bump` and `notes` answered none, and the frozen packages
+live fire, which previews the merged #10 and #11 of `glyph-monorepo-test` at
+380db9d, read #10 as "moves nothing" (verified 2026-11-08 at 4d20780;
+`TestPullSideReadsAMergedPullAsItsOwn`, mutation row
+`pr-side-reads-a-merged-pull-as-another-pull`).
 
+**The PR side costs a lookup per commit between fork and `HEAD` and a listing
+per pull.** The price is one lookup per commit between the fork and `HEAD`, less
+the listing's own — a checkout standing on the pull's branch holds them in the
+window, and an open pull's commit names no merged pull — plus one listing per
+pull that resolves, a page per 100 commits it lists, so two requests per merged
+pull in the window as a rule: a pull cut from the tip pays nothing
+(`TestPullSideForkedAtTheTipAsksNothingMore`, mutation row
+`pr-side-asks-about-the-pulls-own-commits`), a stale one its age in commits, on
+every push.
+
+**The PR side reads nothing back past `walkCap` commits and warns once.** The PR
+side's window grows with the pull's staleness and serves no release, so it is
+bounded where the untagged arm is (§4.1, "Only the untagged arm is capped"):
+past `walkCap` (200) commits — the union of the listing's fork windows, a commit
+two forks reach counted once (`TestPullSideCapCountsTheUnionOfItsForkWindows`,
+mutation row `pr-side-cap-counts-a-commit-per-fork-window`) — nothing is read
+back, and one warning says the listing is read whole and a commit another pull
+landed may count as this pull's own, with the remedy a pull still open has — a
+rebase onto the released branch moves the fork — and none for a merged pull,
+whose window only grows (`TestPullSideStaleBeyondTheCapReadsNothingBack`,
+mutation row `pr-side-reads-back-past-the-cap`). Under the bound the PR side
+costs at most 200 lookups and one listing per pull that resolves, beside the
+pull's own: 401 requests where every commit behind the pull is a merge point,
+and one more for each further page of a listing past 100 commits, three pages at
+GitHub's cap of 250 (`TestPullSidePriceAtTheBound`: 402, one listing of 101) —
+of the Actions token's 1,000 an hour, beside the pending walk's own.
+
+**The PR side pays twice for its overlap with preview's pending walk.**
+preview's pending walk reads the range's merge points on its own account; the
+overlap with the PR side's window is the pull's age in commits, paid twice.
+Rejected: subtracting the pending walk's expansions on the PR side instead,
+which has no answer for `bump --pr` and `notes --pr`, nor for a repository with
+no tag, and under `[[packages]]` runs only after attribution has judged the
+listing, so a commit the base released under a hand-cut escape tag would be
+refused where the walk drops it.
+
+**The walk keeps a ledger and warns on each covered pull it never expanded.**
 Standing aside is only safe if something stands in, so the walk keeps a ledger:
 a pull that some commit reported itself *covered* by, whose canonical commit is
 inside the range and was nevertheless never expanded, gets a loud `::warning::`
 naming it at the end of the walk (and, on `release`, the exit-4 refusal below:
-the walk is incomplete). That is a merged PR the walk could only ever
-see from the inside — GitHub had not indexed the merge commit yet (a release
-job runs seconds after the merge). Without the ledger every one of its commits skips itself and
-the release reports `no release: 0 commit(s) participate` with no diagnostic at
-all: the original t-7zt7 silence, surviving on the new path.
+the walk is incomplete). That is a merged PR the walk could only ever see from
+the inside — GitHub had not indexed the merge commit yet (a release job runs
+seconds after the merge). Without the ledger every one of its commits skips
+itself and the release reports `no release: 0 commit(s) participate` with no
+diagnostic at all: the original t-7zt7 silence, surviving on the new path.
 
-The walk **warns and does not expand** such a pull. Its commits are missing
-from that walk, and the reason the walk will not recover them from the
-API is the same one that governs the resolved arm above — a listing carries
-nothing about the range — but here the walk cannot repair it. The footprint
-mapping needs the pull's **canonical commit** as its anchor, and this arm is
-defined by not having one: the rebase alignment has nothing to align against.
-Guessing instead is wrong two ways. A rebase-merged pull lists its *pre-rebase*
-SHAs, which can never equal the `main` SHAs the walk-wide set holds, so the
-dedup passes them all and the same change renders twice; and a pull whose
-earlier commits shipped under the previous tag has them folded straight back in,
-manufacturing a minor bump out of released work. Both are the silent-wrong-verdict
-class this mechanism exists to kill, so the honest move is to name the loss and
-refuse to guess. (The merge-button shape *is* placeable without the anchor, since
-its commits sit on the branch under their own SHAs — so this refusal is broader
-than it now has to be. Narrowing it means reopening a decision t-7zt7 ratified,
-and it is tracked rather than smuggled in.) The warning cannot fire on a repository
-whose merge points the walk can **resolve** — one that cries on every release
-would be worse than none: standing aside requires the pull's canonical commit to
-be **in range**, and a canonical commit in range that resolves is expanded on the
-spot. One cause reaches it: GitHub not associating a merge point with its pull
-yet, which clears itself on the re-run the refusal asks for. The walk is then
-incomplete (below): `bump` and `notes` warn, `release` refuses at exit 4. A
-merge commit an **automation** pressed was a second cause, met on *every*
-release, while the author gated the lookup; it resolves now like any merge point
-("The author excludes a message, never a merge point"), `release --dry-run`
-answering 0 where it answered 4 (`TestSinceTagExcludedAuthorsMergeCommitResolvesItsPull`),
-so the refusal names no remedy but the re-run (t-b7t2). A bot's pull GitHub
-lists at its cap of 250 would have been a third, under a re-run that cannot
-clear it; it expands instead and is refused as the truncated listing it is
+**The walk warns and does not expand a covered pull it stood aside for.** Its
+commits are missing from that walk, and the reason the walk will not recover
+them from the API is the same one that governs the resolved arm above — a
+listing carries nothing about the range — but here the walk cannot repair it.
+The footprint mapping needs the pull's **canonical commit** as its anchor, and
+this arm is defined by not having one: the rebase alignment has nothing to align
+against. Guessing instead is wrong two ways. A rebase-merged pull lists its
+*pre-rebase* SHAs, which can never equal the `main` SHAs the walk-wide set
+holds, so the dedup passes them all and the same change renders twice; and a
+pull whose earlier commits shipped under the previous tag has them folded
+straight back in, manufacturing a minor bump out of released work. Both are the
+silent-wrong-verdict class this mechanism exists to kill, so the honest move is
+to name the loss and refuse to guess. (The merge-button shape *is* placeable
+without the anchor, since its commits sit on the branch under their own SHAs —
+so this refusal is broader than it now has to be. Narrowing it means reopening a
+decision t-7zt7 ratified, and it is tracked rather than smuggled in.)
+
+**The covered-pull warning cannot fire on a repository whose merge points
+resolve.** The warning cannot fire on a repository whose merge points the walk
+can **resolve** — one that cries on every release would be worse than none:
+standing aside requires the pull's canonical commit to be **in range**, and a
+canonical commit in range that resolves is expanded on the spot. One cause
+reaches it: GitHub not associating a merge point with its pull yet, which clears
+itself on the re-run the refusal asks for. The walk is then incomplete (below):
+`bump` and `notes` warn, `release` refuses at exit 4. A merge commit an **automation**
+pressed was a second cause, met on *every* release, while the author gated the
+lookup; it resolves now like any merge point ("The author excludes a message,
+never a merge point"), `release --dry-run` answering 0 where it answered 4
+(`TestSinceTagExcludedAuthorsMergeCommitResolvesItsPull`), so the refusal names
+no remedy but the re-run (t-b7t2). A bot's pull GitHub lists at its cap of 250
+would have been a third, under a re-run that cannot clear it; it expands instead
+and is refused as the truncated listing it is
 (`TestSinceTagExcludedAuthorsCappedListingIsTruncatedNotLost`).
 
-*Covered* is deliberately gated on the canonical commit being **in the walked
-range** — a pull merged into another base branch is associated with commits
-that reached `main` another way, and neither deferring to it nor expanding it
-would be right.
+**Covered is deliberately gated on the canonical commit being in the walked
+range.** A pull merged into another base branch is associated with commits that
+reached `main` another way, and neither deferring to it nor expanding it would
+be right.
 
-`glyph release` converges the repository's **rolling DRAFT release** on that
-verdict: the one glyph-managed draft (draft + `vX.Y.Z` tag) is created or
-updated **by release id** (retagged in place when the next version moves —
+**`glyph release` converges one rolling DRAFT release by release id and creates
+no tag.** `glyph release` converges the repository's **rolling DRAFT release**
+on that verdict: the one glyph-managed draft (draft + `vX.Y.Z` tag) is created
+or updated **by release id** (retagged in place when the next version moves —
 never a second draft; id, not tag name, because tag-name resolution can hit a
-published release, cli/cli#9367), residual drafts are deleted on a none
-verdict, and **no tag is created** — GitHub tags the target commit when a
-human publishes.
+published release, cli/cli#9367), residual drafts are deleted on a none verdict,
+and **no tag is created** — GitHub tags the target commit when a human
+publishes.
 
-What that publish *starts* is GitHub's rule, not glyph's, and it was measured
-rather than assumed (glyph-test's `tag-probe.yml`, 2026-07-22 to 2026-09-25,
-listening on `push: tags`, `create` and `release`): a publish made by a person
-— the UI, or `gh` under a personal token — fires all three, so a tag-driven
-pipeline such as glyph's own GoReleaser runs (v0.2.0, v0.3.0, v0.4.0, v0.4.1,
-v0.5.0 and v1.0.0 there: three runs each); a publish made with a workflow's
-`GITHUB_TOKEN` creates the same tag and fires **nothing** (v0.2.1 and v2.0.0
-there, published by `token-publish.yml`: zero runs). A caller that automates
-the publish from inside Actions therefore also has to start whatever the tag
-was meant to start, or publish under a token that is not `GITHUB_TOKEN`.
+**A publish under a workflow's `GITHUB_TOKEN` fires nothing; a person's fires
+the tag's pipeline.** What that publish *starts* is GitHub's rule, not glyph's,
+and it was measured rather than assumed (glyph-test's `tag-probe.yml`,
+2026-07-22 to 2026-09-25, listening on `push: tags`, `create` and `release`): a
+publish made by a person — the UI, or `gh` under a personal token — fires all
+three, so a tag-driven pipeline such as glyph's own GoReleaser runs (v0.2.0,
+v0.3.0, v0.4.0, v0.4.1, v0.5.0 and v1.0.0 there: three runs each); a publish
+made with a workflow's `GITHUB_TOKEN` creates the same tag and fires **nothing**
+(v0.2.1 and v2.0.0 there, published by `token-publish.yml`: zero runs). A caller
+that automates the publish from inside Actions therefore also has to start
+whatever the tag was meant to start, or publish under a token that is not
+`GITHUB_TOKEN`.
 
+**An incomplete walk fails loud (4) before the releases listing is fetched.**
 Convergence is on the verdict, and a verdict is a claim about the range only
 when the walk **read** the range. A walk that came back short — every commit
 unknown to the queried repository, a merged pull whose merge point nothing
 resolved, a merge commit or a message no pattern claims that GitHub had not
-indexed, a pull whose commit listing GitHub
-**truncated** at its 250 cap (under `[[packages]]` a listing at the cap is one
-only where it can leave an unreleased commit unread — §4.1, "The walk is one
-walk"), a **shallow** checkout in which git cannot place
-a listed commit at all, or under `[[packages]]` a commit's file listing GitHub
-capped or would not give (§4.1) — hands down the same empty fold as a range
-that genuinely holds nothing, and glyph acted on both alike: it deleted
-the rolling draft on the very reading it had just told the operator to re-run
-(t-441z), and, where one commit *did* classify, it retagged an existing v1.0.0
-draft down to v0.1.1 out of a fold missing the `:boom:` pull — exit 0, green,
-and a human publishing that draft spends its tag (for good where immutable
-releases are on, even once the release is deleted). So an incomplete walk
-**fails loud (4)** before the releases listing is even fetched: no delete, no
-retag, no draft, no verdict — the same refusal to judge an unread range that
+indexed, a pull whose commit listing GitHub **truncated** at its 250 cap (under
+`[[packages]]` a listing at the cap is one only where it can leave an unreleased
+commit unread — §4.1, "The walk is one walk"), a **shallow** checkout in which
+git cannot place a listed commit at all, or under `[[packages]]` a commit's file
+listing GitHub capped or would not give (§4.1) — hands down the same empty fold
+as a range that genuinely holds nothing, and glyph acted on both alike: it
+deleted the rolling draft on the very reading it had just told the operator to
+re-run (t-441z), and, where one commit *did* classify, it retagged an existing
+v1.0.0 draft down to v0.1.1 out of a fold missing the `:boom:` pull — exit 0,
+green, and a human publishing that draft spends its tag (for good where
+immutable releases are on, even once the release is deleted). So an incomplete
+walk **fails loud (4)** before the releases listing is even fetched: no delete,
+no retag, no draft, no verdict — the same refusal to judge an unread range that
 the wedge, the covered pull and the published floor have always made (ratified
-t-pysg, replacing #66's warn-and-refuse-to-destroy, which still built and
-raised drafts, banner and all, out of folds it had just called short). The exit
-that #66 rejected was rejected for a repository whose merge button an
+t-pysg, replacing #66's warn-and-refuse-to-destroy, which still built and raised
+drafts, banner and all, out of folds it had just called short).
+
+The exit that #66 rejected was rejected for a repository whose merge button an
 automation presses, which then warned on every release structurally; merge
 points resolve now, whoever pressed the button (t-7zt7, t-saky), so nothing
-remains of that shape, and a walk blind to part of its range is exactly what
-the exit is for. Where a re-run cannot read it either, the escape is the wedge
+remains of that shape, and a walk blind to part of its range is exactly what the
+exit is for. Where a re-run cannot read it either, the escape is the wedge
 escape: cut a tag at or past what the walk cannot read, or fix the checkout
-(`fetch-depth: 0`) when the shortfall names it. Ordinary API lag clears on the re-run the error asks for.
-A single-parent commit GitHub had not indexed whose own message a pattern
-claims is not on that list: the lag arm reads it from that message, a weaker
-copy of the pull it may have squashed, and the walk stays complete, so
-`release --dry-run` exits 0 with the version that message gives
+(`fetch-depth: 0`) when the shortfall names it. Ordinary API lag clears on the
+re-run the error asks for.
+
+**An unindexed single-parent commit whose message a pattern claims leaves the
+walk complete.** A single-parent commit GitHub had not indexed whose own message
+a pattern claims is not on the shortfall list above: the lag arm reads it from
+that message, a weaker copy of the pull it may have squashed, and the walk stays
+complete, so `release --dry-run` exits 0 with the version that message gives
 (`TestSinceTagUnknownShaFallsBack` pins the read). The version can come out
 lower for one run, where the pull's own commits carry more than its title, and
-the next push corrects it (ruled t-4ysr). The same family,
-reached from the output side: a composed body over GitHub's release cap —
-**125000 characters, not bytes**, measured live against the API with the
-over-by-one and the multibyte case both probed (`internal/cli/bodylimit.go`
-keeps the method beside the number) — **fails loud (4) before anything is
-written**, dry run included. The walk read the whole range, so a truncated
-body would publish a wrong document as the release; and without the guard the
-run computes its verdict, spends the write's retry schedule on a POST GitHub
-always 422s, and exits 4 anyway — one draft later. The escape is the wedge
-escape again: cut an intermediate tag so the next walk, and its body, is
-smaller. (The preview's sticky comment takes the OPPOSITE degradation —
+the next push corrects it (ruled t-4ysr).
+
+**A release body over GitHub's release cap fails loud (4) before anything is
+written.** The same family, reached from the output side: a composed body over
+GitHub's release cap — **125000 characters, not bytes**, measured live against
+the API with the over-by-one and the multibyte case both probed
+(`internal/cli/bodylimit.go` keeps the method beside the number) — **fails loud
+(4) before anything is written**, dry run included. The walk read the whole
+range, so a truncated body would publish a wrong document as the release; and
+without the guard the run computes its verdict, spends the write's retry
+schedule on a POST GitHub always 422s, and exits 4 anyway — one draft later. The
+escape is the wedge escape again: cut an intermediate tag so the next walk, and
+its body, is smaller.
+
+**The preview's sticky comment takes the OPPOSITE degradation and truncates at
+its cap.** The preview's sticky comment takes the OPPOSITE degradation —
 truncate at its 65536-char comment cap, marked in the comment and warned on
 stderr — because that surface is advisory and refreshed on every push, and a
-refusal there would take the whole verdict comment down with it. The mark
-says only that the preview was cut because the full document exceeds
-GitHub's comment cap; it **names no command to read the rest** (t-pcfj, ruled
-2026-10-06). It used to name `glyph preview --pr <N> --notes`, and that
-command's stdout is the very body the workflow posts, cut at the same place
-under the same notice — a reviewer measured 65489 characters ending in it, no
-footer, over a 200-commit pull of 200-character subjects;
-`TestPreviewCutInsideTheNotesStillClosesTheFold` now pins the cut stdout's
-notice, mutation row `preview-truncation-notice-names-a-command-that-prints-the-same-cut`.
-The alternative, an output that does not truncate, would be a new surface for
-a cap no fleet comment had reached (zero, t-rrw0's triage). The mark is
-only a mark where it is read, so the cut **closes every `<details>` block it
-leaves open** before the notice goes on. The notes preview is the body's last
-section and sits in one, so a comment whose tables fit the cap and whose notes
-do not is cut inside it; cut at a line boundary and no more, the comment went
-out with one `<details>` and no `</details>` (t-rrw0 (5); measured 2026-10-05
-on the unfixed cut, over a body `preview.Render` wrote and over a 200-commit
-pull through `preview --notes`: `TestCommentTruncationClosesTheFoldItCutsInside`,
+refusal there would take the whole verdict comment down with it.
+
+**The preview's truncation mark names no command to read the rest.** (t-pcfj,
+ruled 2026-10-06) The mark says only that the preview was cut because the full
+document exceeds GitHub's comment cap; it **names no command to read the rest**.
+It used to name `glyph preview --pr <N> --notes`, and that command's stdout is
+the very body the workflow posts, cut at the same place under the same notice —
+a reviewer measured 65489 characters ending in it, no footer, over a 200-commit
+pull of 200-character subjects; `TestPreviewCutInsideTheNotesStillClosesTheFold`
+now pins the cut stdout's notice, mutation row
+`preview-truncation-notice-names-a-command-that-prints-the-same-cut`. The
+alternative, an output that does not truncate, would be a new surface for a cap
+no fleet comment had reached (zero, t-rrw0's triage).
+
+**The comment cut closes every `<details>` block it leaves open before the
+notice goes on.** The mark is only a mark where it is read, so the cut **closes
+every `<details>` block it leaves open** before the notice goes on. The notes
+preview is the body's last section and sits in one, so a comment whose tables
+fit the cap and whose notes do not is cut inside it; cut at a line boundary and
+no more, the comment went out with one `<details>` and no `</details>` (t-rrw0
+(5); measured 2026-10-05 on the unfixed cut, over a body `preview.Render` wrote
+and over a 200-commit pull through `preview --notes`:
+`TestCommentTruncationClosesTheFoldItCutsInside`,
 `TestPreviewCutInsideTheNotesStillClosesTheFold`). GitHub renders such a body
 with the rule and the notice *inside* the block, folded away under "Release
-notes preview" with the notes, and the closed one with both after it — asked
-of GitHub's own renderer the same day (`POST /markdown`, `gfm` mode, one body
-of each shape: `…</ul><hr><p>… truncated…</p></details>` against
-`…</ul></details><hr><p>… truncated…</p>`), and of the real surface: both
-bodies posted as comments on a closed glyph-test pull and read back as
-`body_html`, the notice inside the open block on the unfixed cut and after
-`</details>` on the fixed one (glyph-test#118, posted and deleted). Mutation row
-`preview-truncation-leaves-the-notes-fold-open`. The closers are characters
-of the comment too, so the cut and what it must close are settled together
-against the cap: appended to a head that already spent the budget, a closer
-posts a comment GitHub answers 422, and the verdict is missing on exactly the
-oversized pulls. The test sweeps the cut's line end across every distance
-from the budget, a closer's dozen among them (mutation row
-`preview-truncation-closers-overflow-the-cap`). The cut keeps whole lines, and
-a line that ends exactly at the budget is one — it is kept
-(`TestCutAtLineKeepsEveryLineThatFits`, row
-`comment-cut-drops-a-line-that-fit`). The footer is past the cut
-either way: a truncated comment carries none. Moving the notes block behind
-the footer would keep it, at the price of a new layout for every comment that
-carries notes, and the cut would still fall inside the block with the notice
-folded away — so the block is closed, and the layout stays.) A next version
-not strictly above the highest published release on the line — the maximum
-version, not the one published last — fails loud (the draft would collide
-with or regress below a published release; where immutable releases are on, a
-deleted published release's tag is burned forever).
+notes preview" with the notes, and the closed one with both after it — asked of
+GitHub's own renderer the same day (`POST /markdown`, `gfm` mode, one body of
+each shape: `…</ul><hr><p>… truncated…</p></details>` against
+`…</ul></details><hr><p>… truncated…</p>`), and of the real surface: both bodies
+posted as comments on a closed glyph-test pull and read back as `body_html`, the
+notice inside the open block on the unfixed cut and after `</details>` on the
+fixed one (glyph-test#118, posted and deleted). Mutation row
+`preview-truncation-leaves-the-notes-fold-open`.
 
-The refusals above are about evidence — a range glyph could not read. One is
-about **authority**, and it is the only release-time refusal a dry run does not
-reproduce. A release run started from a ref that is not the repository's
-**default branch** **fails loud (4) before the walk**, because everything
-downstream of that ref is silently wrong and nothing catches it: the range is
-`<tag>..HEAD` over the branch, so its unmerged commits enter the notes; each
-resolves to no merged pull and takes the direct-push arm, classified from its
-own subject; only an API lag the walk could not read is recorded as dropped, so the walk still calls
-itself complete and the refusal above never fires. Green run, a draft
-describing work the default branch never held, and Publish cutting the tag
-there. A caller cannot close this itself — GitHub offers no way to restrict
-which ref a `workflow_dispatch` runs from — and it is not hypothetical
+**The comment cut and the closers it adds are settled together against the
+cap.** The closers are characters of the comment too, so the cut and what it
+must close are settled together against the cap: appended to a head that already
+spent the budget, a closer posts a comment GitHub answers 422, and the verdict
+is missing on exactly the oversized pulls. The test sweeps the cut's line end
+across every distance from the budget, a closer's dozen among them (mutation row
+`preview-truncation-closers-overflow-the-cap`).
+
+**The comment cut keeps whole lines; a line ending exactly at the budget is
+kept.** The cut keeps whole lines, and a line that ends exactly at the budget is
+one — it is kept (`TestCutAtLineKeepsEveryLineThatFits`, row
+`comment-cut-drops-a-line-that-fit`).
+
+**A truncated comment loses its footer; the notes block is not moved behind
+it.** The footer is past the cut either way: a truncated comment carries none.
+Moving the notes block behind the footer would keep it, at the price of a new
+layout for every comment that carries notes, and the cut would still fall inside
+the block with the notice folded away — so the block is closed, and the layout
+stays.
+
+**A next version must be strictly above the highest published release on the
+line.** A next version not strictly above the highest published release on the
+line — the maximum version, not the one published last — fails loud (the draft
+would collide with or regress below a published release; where immutable
+releases are on, a deleted published release's tag is burned forever).
+
+**A release run from a ref that is not the default branch fails loud (4) before
+the walk.** The refusals above are about evidence — a range glyph could not
+read. One is about **authority**, and it is the only release-time refusal a dry
+run does not reproduce. A release run started from a ref that is not the
+repository's **default branch** **fails loud (4) before the walk**, because
+everything downstream of that ref is silently wrong and nothing catches it: the
+range is `<tag>..HEAD` over the branch, so its unmerged commits enter the notes;
+each resolves to no merged pull and takes the direct-push arm, classified from
+its own subject; only an API lag the walk could not read is recorded as dropped,
+so the walk still calls itself complete and the refusal above never fires. Green
+run, a draft describing work the default branch never held, and Publish cutting
+the tag there. A caller cannot close this itself — GitHub offers no way to
+restrict which ref a `workflow_dispatch` runs from — and it is not hypothetical
 plumbing: repositories hand-copy the release step instead of calling glyph's
-reusable — six on 2026-10-26: `canon`, `dotfiles`, `sill`,
-`swift-toml-edit`, `zmk-vfx-beacon`, `zmk-hid-host` — so the binary is the only
-layer that reaches them. The escapes are `--dry-run` and re-running
-from the default branch, and both are named in the refusal. The caller's own
-input is judged before the guard: a malformed `--since-tag`, a `--footer-file`
-naming nothing glyph reads (§5: missing, a directory, a path through a file; a
-footer the filesystem refused to read is 4) and a malformed `--current` are
-usage (2) on every run, as on `bump` and `notes`. Checked inside the walk's
-entrance, below
-the guard, `--since-tag` answered the guard's 4 off the default branch, the
-code that says a re-run can help, for a flag no re-run fixes (measured
-2026-10-26 on 82aebc5: `--since-tag=`, `=-x` and `=a..b` from
+reusable — six on 2026-10-26: `canon`, `dotfiles`, `sill`, `swift-toml-edit`,
+`zmk-vfx-beacon`, `zmk-hid-host` — so the binary is the only layer that reaches
+them. The escapes are `--dry-run` and re-running from the default branch, and
+both are named in the refusal.
+
+**The caller's own input is judged before the release ref guard.** The caller's
+own input is judged before the guard: a malformed `--since-tag`, a
+`--footer-file` naming nothing glyph reads (§5: missing, a directory, a path
+through a file; a footer the filesystem refused to read is 4) and a malformed
+`--current` are usage (2) on every run, as on `bump` and `notes`. Checked inside
+the walk's entrance, below the guard, `--since-tag` answered the guard's 4 off
+the default branch, the code that says a re-run can help, for a flag no re-run
+fixes (measured 2026-10-26 on 82aebc5: `--since-tag=`, `=-x` and `=a..b` from
 `refs/heads/topic`; `TestReleaseRefusesAMalformedSinceTagBeforeTheRefGuard`,
-mutation row `release-since-tag-checked-below-the-ref-guard`), and
-`--current`, parsed after the walk, answered the walk's 4 and the guard's
-(t-s9ap, measured at 2f9428a and 86eab14: `release --current=garbage` over a
-dead API, and from `refs/heads/topic`; `TestCurrentIsJudgedBeforeTheWalk`,
-mutation row `current-parsed-after-the-walk`). Whether the tag exists is the
-walk's question and sits below the guard (§4, "The compare link"). The same
+mutation row `release-since-tag-checked-below-the-ref-guard`), and `--current`,
+parsed after the walk, answered the walk's 4 and the guard's (t-s9ap, measured
+at 2f9428a and 86eab14: `release --current=garbage` over a dead API, and from
+`refs/heads/topic`; `TestCurrentIsJudgedBeforeTheWalk`, mutation row
+`current-parsed-after-the-walk`). Whether the tag exists is the walk's question
+and sits below the guard (§4, "The compare link").
+
+**The verdict commands judge their flags before the config is loaded.** The same
 rule holds on `bump`, `notes` and `preview` against the config: the source's
-shape and `--current` are judged before `glyph.toml` is loaded, where a
-mode-000 config answered 4 ahead of every flag check (t-h9m7;
+shape and `--current` are judged before `glyph.toml` is loaded, where a mode-000
+config answered 4 ahead of every flag check (t-h9m7;
 `TestVerdictCommandsJudgeTheirFlagsBeforeTheConfig`, mutation row
 `source-shape-judged-after-the-config`).
 
+**The ref guard's exemption from the dry-run rule is the argued exception.**
 That the ref is exempt from the dry-run rule stated for the body cap and
 `--target` (a dry run previews the real run) is the argued exception, not an
 oversight: those are properties of the **work** a run would publish, so hiding
@@ -2679,86 +2754,110 @@ Exempting it can never make a preview more permissive than the run it previews,
 since the real run from the same ref refuses unconditionally — and judging it
 would red the sanctioned preview path every consumer exposes as a dispatch
 input, plus `scripts/fleet-preflight.sh`, whose probes all pass `--dry-run`.
-The boundary is read from the event payload at `$GITHUB_EVENT_PATH`, then from
-the repository object; **two** sources because one would mean a payload
-reshuffle refuses every pinned repository at once, with eleven pin reverts as
-the only recovery. `gitsource.DefaultBranch` is not among them: it reads
-`refs/remotes/<remote>/HEAD`, which `actions/checkout` never writes, so in CI
-it is permanently unresolved. The guard arms when **either** `$GITHUB_REF` or
-`$GITHUB_EVENT_PATH` is present — one witness missing is a refusal, not a
-shrug, so a step that blanks one cannot disarm the boundary green — and with
-both absent (a laptop) the run proceeds and says on stderr that its ref went
-unjudged. That last case is a deliberate hole: no documented caller writes a
-release from outside Actions, and closing it would refuse a class that does not
-exist. `release.yml`'s own step stays as the cheaper half — it refuses before
-the checkout and the Xcode setup, which the binary cannot do because it has not
-been installed yet — and the two must never drift on polarity. Note that
-`fleet-preflight` is structurally blind to this refusal (its probes carry no
-ref and pass `--dry-run`), so glyph-test's live-fire range is its only oracle.
 
-A delete whose answer is LOST counts as done when its retry
-finds the release already gone: DELETE is idempotent and the id is what glyph
-asked to remove, so failing there aborted the upsert over work that had
-succeeded (t-yq7m). t-yq7m fixed one shape of that; **the order is the general
-fix**, so as of v1.0.0 the rolling draft is WRITTEN FIRST and the stale drafts
-are converged after it. Measured before the reorder, against an API answering
-every `DELETE` with 503: the run burned the whole 1s→4s→16s schedule, exited 4,
-and sent the `PATCH` **zero** times — a delete spent the run's only chance to
-land the notes. The mirror image was lost too: with the delete first, a failed
-write left the strays already gone, so the run destroyed state and landed
-nothing. A stray that will not go is now a **warning on a green run**, because
-the exit code of `release` answers whether the *verdict* landed and after the
-write it did; what remains is bookkeeping over a draft, where no tag exists,
-nothing is published, and no new draft is created while one exists — so the
-stray set is self-limiting and the same failure simply repeats next run. Failing
-there instead would red the release job at its `status -ne 0` gate before it
-reads the verdict, i.e. a stray GitHub will not delete would stop the repository
-shipping artefacts while its notes were correct (t-rncn). The leniency is
-subordinate to a write that succeeded: on a **none** verdict the delete is the
-entire action, so it still fails loud, and an interrupt is never absorbed on
-either path. The price is named rather than hidden — a 404 is also how
-GitHub answers for a repository the credential can no longer see, and on a none
-verdict there is no following write to catch that, so such a run reports the
-draft as *found already gone* instead of *deleted* and says the claim is
-unconfirmed. A 404 on the FIRST attempt is untouched: that one is the id
-vanishing under the run. glyph's own first `DELETE` is never that cause,
-because the listing hands each release down once, by id (`github.Releases`).
-It pages by position, so a release created between two page reads repeats an
-entry already read (reasoned in #280, not measured on GitHub), and planned
-twice, a none verdict deleted the draft and then failed the run at 4 on the
-repeat's 404, while the dry run counted two residuals (measured 2026-10-26 on
-82aebc5 and v5.0.0 alike, over a stand-in API, one page and two;
+**The boundary is read from the event payload, then from the repository
+object.** The boundary is read from the event payload at `$GITHUB_EVENT_PATH`,
+then from the repository object; **two** sources because one would mean a
+payload reshuffle refuses every pinned repository at once, with eleven pin
+reverts as the only recovery. `gitsource.DefaultBranch` is not among them: it
+reads `refs/remotes/<remote>/HEAD`, which `actions/checkout` never writes, so in
+CI it is permanently unresolved.
+
+**The ref guard arms when either witness is present and proceeds unjudged with
+neither.** The guard arms when **either** `$GITHUB_REF` or `$GITHUB_EVENT_PATH`
+is present — one witness missing is a refusal, not a shrug, so a step that
+blanks one cannot disarm the boundary green — and with both absent (a laptop)
+the run proceeds and says on stderr that its ref went unjudged. That last case
+is a deliberate hole: no documented caller writes a release from outside
+Actions, and closing it would refuse a class that does not exist.
+
+**`release.yml`'s own step stays as the cheaper half.** It refuses before the
+checkout and the Xcode setup, which the binary cannot do because it has not been
+installed yet, and the two must never drift on polarity.
+
+**`fleet-preflight` is structurally blind to the ref refusal.** Its probes carry
+no ref and pass `--dry-run`, so glyph-test's live-fire range is the ref
+refusal's only oracle.
+
+**A delete whose answer is LOST counts as done when its retry finds the release
+already gone.** DELETE is idempotent and the id is what glyph asked to remove,
+so failing there aborted the upsert over work that had succeeded (t-yq7m).
+
+**The rolling draft is WRITTEN FIRST and the stale drafts are converged after
+it.** t-yq7m fixed one shape of that; **the order is the general fix**, so as of
+v1.0.0 the rolling draft is WRITTEN FIRST and the stale drafts are converged
+after it. Measured before the reorder, against an API answering every `DELETE`
+with 503: the run burned the whole 1s→4s→16s schedule, exited 4, and sent the
+`PATCH` **zero** times — a delete spent the run's only chance to land the notes.
+The mirror image was lost too: with the delete first, a failed write left the
+strays already gone, so the run destroyed state and landed nothing.
+
+**A stray draft that will not go is a warning on a green run.** A stray that
+will not go is now a **warning on a green run**, because the exit code of
+`release` answers whether the *verdict* landed and after the write it did; what
+remains is bookkeeping over a draft, where no tag exists, nothing is published,
+and no new draft is created while one exists — so the stray set is self-limiting
+and the same failure simply repeats next run. Failing there instead would red
+the release job at its `status -ne 0` gate before it reads the verdict, i.e. a
+stray GitHub will not delete would stop the repository shipping artefacts while
+its notes were correct (t-rncn).
+
+**On a none verdict a failed delete still fails loud, and no path absorbs an
+interrupt.** The leniency toward a stray is subordinate to a write that
+succeeded: on a **none** verdict the delete is the entire action, so it still
+fails loud, and an interrupt is never absorbed on either path.
+
+**A none-verdict delete whose retry finds 404 says its claim is unconfirmed.**
+The price is named rather than hidden — a 404 is also how GitHub answers for a
+repository the credential can no longer see, and on a none verdict there is no
+following write to catch that, so such a run reports the draft as *found already
+gone* instead of *deleted* and says the claim is unconfirmed.
+
+**A 404 on a delete's FIRST attempt is untouched, and the listing hands each
+release down once.** A 404 on the FIRST attempt is untouched: that one is the id
+vanishing under the run. glyph's own first `DELETE` is never that cause, because
+the listing hands each release down once, by id (`github.Releases`). It pages by
+position, so a release created between two page reads repeats an entry already
+read (reasoned in #280, not measured on GitHub), and planned twice, a none
+verdict deleted the draft and then failed the run at 4 on the repeat's 404,
+while the dry run counted two residuals (measured 2026-10-26 on 82aebc5 and
+v5.0.0 alike, over a stand-in API, one page and two;
 `TestReleasesListsARepeatedReleaseOnce`,
 `TestReleaseNoneDeletesARepeatedDraftOnce`, mutation row
-`release-listing-hands-down-a-repeated-release-twice`). The create has the
-same lost-answer problem with the opposite polarity, and gets the mirrored fix: a draft has no tag for GitHub to
-collide on, so a `POST` whose answer was lost used to be replayed blind and
-every replay minted another identical draft (measured: two from one lost
-answer, four from a spent schedule — t-ph6p). Before each re-send the client
-now probes the release listing for what the earlier copy would have made —
-same intended tag, same draft state — and adopts it as the create's answer;
-the probe is one read of that listing, best-effort, and a probe that finds
-nothing or cannot look falls back to the replay, with the upsert's convergence
-still deleting any duplicate on the next run.
+`release-listing-hands-down-a-repeated-release-twice`).
 
-That listing is read whole on every run, dry run included, and it prices a
-release in releases rather than commits (t-n5tw R4). The managed drafts and the
-published floor are each a question about every release on the line. GitHub's
-listing takes only `per_page` and `page`: it documents no order a partial read
-could stop on, and nothing filters drafts or a tag prefix; `releases/latest`
-names one release per repository, the newest non-draft, non-prerelease by
-`created_at` (REST docs, read 2026-09-29). So the listing costs one request per
-100 releases before anything is planned, and a whole listing again per create
-probe. Measured 2026-09-29 on a stand-in API: 7,272 releases took 73 pages
-before planning, and a create answered 503 throughout took 219 more over its
-three probes (292 pages and four `POST`s, exit 4). google-cloud-go's listing
-ran to 7,496 releases on 2026-10-04 — 75 pages (REST `releases?per_page=1`,
-its `Link` rel=last) — while GraphQL's `releases.totalCount` reported 1,000 for
-it the same day, so that count is no substitute. Recorded, not optimised: the
-largest listing in the fleet is glyph's own 37, one page (GraphQL's count over
-the 38 non-archived repositories carrying a `glyph.toml`, 2026-10-04, which
-glyph's REST listing matches at that size). `--dry-run` computes everything,
-action included, and writes nothing.
+**Before each create re-send the client probes the release listing for the
+earlier copy.** The create has the same lost-answer problem with the opposite
+polarity, and gets the mirrored fix: before each re-send the client probes the
+release listing for what the earlier copy would have made — same intended tag,
+same draft state — and adopts it as the create's answer; the probe is one read
+of that listing, best-effort, and a probe that finds nothing or cannot look
+falls back to the replay, with the upsert's convergence still deleting any
+duplicate on the next run. A draft has no tag for GitHub to collide on, so a
+`POST` whose answer was lost used to be replayed blind and every replay minted
+another identical draft (measured: two from one lost answer, four from a spent
+schedule — t-ph6p).
+
+**The release listing is read whole on every run, pricing a release in
+releases.** (t-n5tw R4) That listing is read whole on every run, dry run
+included, and it prices a release in releases rather than commits. The managed
+drafts and the published floor are each a question about every release on the
+line. GitHub's listing takes only `per_page` and `page`: it documents no order a
+partial read could stop on, and nothing filters drafts or a tag prefix;
+`releases/latest` names one release per repository, the newest non-draft,
+non-prerelease by `created_at` (REST docs, read 2026-09-29). So the listing
+costs one request per 100 releases before anything is planned, and a whole
+listing again per create probe. Measured 2026-09-29 on a stand-in API: 7,272
+releases took 73 pages before planning, and a create answered 503 throughout
+took 219 more over its three probes (292 pages and four `POST`s, exit 4).
+google-cloud-go's listing ran to 7,496 releases on 2026-10-04 — 75 pages (REST
+`releases?per_page=1`, its `Link` rel=last) — while GraphQL's
+`releases.totalCount` reported 1,000 for it the same day, so that count is no
+substitute. Recorded, not optimised: the largest listing in the fleet is glyph's
+own 37, one page (GraphQL's count over the 38 non-archived repositories carrying
+a `glyph.toml`, 2026-10-04, which glyph's REST listing matches at that size).
+
+**`--dry-run` computes everything, action included, and writes nothing.**
 
 **The hand region** (t-qgps): the rolling draft is the only place release
 prose can be written ("the exit codes changed, fix your gates"), and the
