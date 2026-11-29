@@ -1,0 +1,13 @@
+diff --git a/internal/doctor/workflows.go b/internal/doctor/workflows.go
+index bc5de47..ba9485d 100644
+--- a/internal/doctor/workflows.go
++++ b/internal/doctor/workflows.go
+@@ -443,7 +443,7 @@ func scanUses(file, body string) (refs []pinRef, unread []unreadUse) {
+ 		case !uses:
+ 			if indent, opens := blockScalarKey(line); opens {
+ 				account(i, blockLast(lines, i, indent))
+-			} else if !carriesAnchor(value) {
++			} else if !carriesAnchor("") {
+ 				account(i, i)
+ 			}
+ 		default:

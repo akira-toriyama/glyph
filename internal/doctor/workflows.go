@@ -21,9 +21,9 @@ import (
 	"iter"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
-	"unicode"
 
 	"github.com/akira-toriyama/glyph/v6/internal/bump"
 	"github.com/akira-toriyama/glyph/v6/internal/config"
@@ -48,13 +48,10 @@ type pinRef struct {
 }
 
 // unreadUse is one glyph reference scanUses does not read: Detail is its
-// Details line, Text the value text it quotes. Unknown: what the value names
-// is on no line doctor reads (an alias whose anchor's value is below it), so
-// Text says nothing of it.
+// Details line, Text the text it quotes.
 type unreadUse struct {
-	Detail  string
-	Text    string
-	Unknown bool
+	Detail string
+	Text   string
 }
 
 // workflowFile is one .github/workflows file as readWorkflows read it. Err is
@@ -277,9 +274,14 @@ func checkWorkflowPins(root string, rootVerified bool, workflows []workflowFile,
 	return c
 }
 
-// usesUnreadFix is every check's fix for a glyph reference scanUses does not
-// read: workflow-glyph-pins and the three caller checks.
-const usesUnreadFix = "write each named reference, with no anchor, alias, tag or `?` key, as a one-line uses: value, a block value of one line, or a flat { … } mapping"
+// usesUnreadFix and callerUnreadFix are the fix for a glyph reference scanUses
+// does not read, in workflow-glyph-pins and in the three caller checks. The
+// caller checks' offers no flow mapping: a job written as one is could-not-run
+// in them (reusableCall.Flow), so there it would be no fix.
+const (
+	usesUnreadFix   = "write each named reference, with no anchor, alias, tag or `?` key, as a one-line uses: value, a block value of one line, or a flat { … } mapping"
+	callerUnreadFix = "write each named reference, with no anchor, alias, tag or `?` key, as a one-line uses: value or a block value of one line"
+)
 
 // scanUses extracts every akira-toriyama/glyph `uses:` reference from one
 // workflow file, with its verdict. unread is one Details line per glyph
@@ -303,57 +305,52 @@ const usesUnreadFix = "write each named reference, with no anchor, alias, tag or
 // one-line flow mapping (`- {uses: …}`, `call: {uses: …}`). A block value is
 // read when its content is one line holding no whitespace under a `|`, `|-`,
 // `>` or `>-` header — the two values measured, that line with or without a
-// newline; a flow value when flowEntries splits it. Any other block or flow
-// value naming glyph is unread, and so is a value on the line(s) below an
-// empty `uses:` — valid YAML, whose run by Actions is unmeasured. No spelling
-// measured was refused; the one refusal (a step holding both uses: and run:,
-// 2026-11-24) never runs.
+// newline; a flow value when flowEntries splits it. No spelling measured was
+// refused; the one refusal (a step holding both uses: and run:, 2026-11-24)
+// never runs.
 //
-// Actions also runs a uses: value carrying an anchor (`&a`) or a tag
-// (`!!str`) and an alias (`*a`) of an anchor set on an earlier uses: value or
-// under the top-level env:, each at step and at job level, and at step level
-// an explicit `? uses` key and an anchor inside a flow-mapped step
-// (glyph-test-2 PR #33, 2026-11-24). None is resolved here (unresolved,
-// explicitKey): each that may name glyph is unread.
+// Every other glyph reference in the file is accounted for or unread, by one
+// rule and no list of spellings (DESIGN §7 states it; what Actions was
+// measured running, glyph-test-2 PRs #33 to #35, are its examples and not its
+// definition). A reference is a refToken outside a comment. It is accounted
+// for when it is (a) a uses: value read as above, or one an arm below reports
+// unread itself — an anchor (`&a`) or a tag (`!!str`) on the uses: value, an
+// explicit `? uses` key with its value on the `:` line, a block or flow value
+// read no other way, a value below an empty uses: (valid YAML, whose run by
+// Actions is unmeasured); (b) text of a block scalar under a key other than
+// uses — one contentLines skips, and a header carrying an anchor is none
+// blockScalarKey reads, so the text below it stays lines of its own; (c) on a
+// `key: value` line, or in an entry of a one-line flat flow mapping, whose
+// key is not uses and whose value carries no anchor (carriesAnchor). Any
+// other is unread, quoting its line: the last loop, which names no spelling.
+// An alias (`*a`) is neither resolved nor inspected — a reference it hands to
+// a uses: has its text at the anchor, and that line is the one reported.
 func scanUses(file, body string) (refs []pinRef, unread []unreadUse) {
 	lines := strings.Split(body, "\n")
-	notRead := func(i int, text, why string) {
+	// accounted[i]: every reference on line i is accounted for. Only account
+	// sets it, so a line no arm below reaches is left to the last loop.
+	accounted := make([]bool, len(lines))
+	account := func(from, to int) {
+		for j := from; j <= to && j < len(lines); j++ {
+			accounted[j] = true
+		}
+	}
+	// notRead records the reference on lines i to last as unread. text is
+	// what the Details line quotes.
+	notRead := func(i, last int, text, why string) {
 		unread = append(unread, unreadUse{Text: text, Detail: fmt.Sprintf("%s:%d holds a %s reference doctor does not read, `%s`: %s",
 			file, i+1, glyphRepo, text, why)})
+		account(i, last)
 	}
-	// unresolved reports whether v, the value of a uses: key on line i, opens
-	// with an anchor, a tag or an alias, which this reader never resolves, and
-	// records it unread when it may name glyph: an anchor or a tag when v holds
-	// a glyph reference, an alias when the line defining its anchor does or
-	// holds no value for it. text is what the Details line quotes.
-	unresolved := func(i int, v, text string) bool {
-		switch v[0] {
-		case '&', '!':
-			if strings.Contains(strings.ToLower(v), glyphRepo) {
-				notRead(i, text, "a value carrying an anchor or a tag, which doctor does not resolve")
-			}
-		case '*':
-			name := strings.FieldsFunc(v[1:], func(r rune) bool { return unicode.IsSpace(r) || strings.ContainsRune(",[]{}", r) })
-			if len(name) == 0 {
-				return true
-			}
-			at, anchor, named := anchorOf(lines[:i], name[0])
-			switch {
-			case at < 0:
-			case !named:
-				unread = append(unread, unreadUse{Unknown: true, Detail: fmt.Sprintf(
-					"%s:%d may hold a %s reference doctor does not read, `%s`: an alias of the anchor on line %d, whose value is not on that line",
-					file, i+1, glyphRepo, text, at+1)})
-			case strings.Contains(strings.ToLower(anchor), glyphRepo):
-				unread = append(unread, unreadUse{Text: anchor, Detail: fmt.Sprintf(
-					"%s:%d holds a %s reference doctor does not read, `%s`: an alias of the anchor on line %d, `%s`, which doctor does not resolve",
-					file, i+1, glyphRepo, text, at+1, anchor)})
-			}
-		default:
-			return false
+	// read appends the pin the uses: value on lines i to last names, when it
+	// names glyph.
+	read := func(i, last int, value string) {
+		before := len(refs)
+		if refs = appendRef(refs, file, i, value); len(refs) > before {
+			account(i, last)
 		}
-		return true
 	}
+	const unresolved = "a value carrying an anchor or a tag, which doctor does not resolve"
 	var held flowState // a flow value opened on line heldAt that has not closed
 	heldAt, heldText := -1, ""
 	for i, line := range contentLines(lines, 0) {
@@ -361,13 +358,13 @@ func scanUses(file, body string) (refs []pinRef, unread []unreadUse) {
 			held = flowOpen(line, held)
 			heldText += " " + strings.TrimSpace(line)
 			if !held.open() && namesGlyphUses(heldText) {
-				notRead(heldAt, heldText, "a flow value spread over several lines")
+				notRead(heldAt, i, heldText, "a flow value spread over several lines")
 			}
 			continue
 		}
-		if value, explicit := explicitKey(lines, i); explicit {
+		if value, at, explicit := explicitKey(lines, i); explicit {
 			if strings.Contains(strings.ToLower(value), glyphRepo) {
-				notRead(i, value, "the value of an explicit `? uses` key, which doctor does not read")
+				notRead(i, at, value, "the value of an explicit `? uses` key, which doctor does not read")
 			}
 			continue
 		}
@@ -375,10 +372,9 @@ func scanUses(file, body string) (refs []pinRef, unread []unreadUse) {
 		if !ok {
 			continue
 		}
-		if value == "" {
-			if key != "uses" {
-				continue
-			}
+		uses := key == "uses"
+		switch opener := untagged(value); {
+		case uses && value == "":
 			// The value may be a plain scalar on the next, more indented
 			// line(s): valid YAML, and whether Actions runs it is unmeasured.
 			col := indentOf(line)
@@ -386,68 +382,93 @@ func scanUses(file, body string) (refs []pinRef, unread []unreadUse) {
 				col += 1 + len(after) - len(strings.TrimLeft(after, " \t"))
 			}
 			if below := strings.Join(blockContent(lines, i, col), " "); strings.Contains(strings.ToLower(below), glyphRepo) {
-				notRead(i, below, "a value on the line(s) below an empty uses:, a spelling GitHub Actions was never measured running")
+				notRead(i, blockLast(lines, i, col), below, "a value on the line(s) below an empty uses:, a spelling GitHub Actions was never measured running")
 			}
-			continue
-		}
-		if value[0] == '{' || value[0] == '[' {
-			if entries, flow := flowEntries(value); flow {
-				var found []pinRef
-				var props []string // uses: values opening with an anchor, a tag or an alias
-				for _, e := range entries {
-					k, v, ok := withEntry(e)
-					if !ok {
-						found, props = nil, nil
-						if namesGlyphUses(value) {
-							notRead(i, value, "a flow mapping entry that is not a plain or quoted `key: value`")
-						}
-						break
-					}
-					if k == "uses" {
-						if v != "" && strings.ContainsRune("&!*", rune(v[0])) {
-							props = append(props, v)
-							continue
-						}
-						found = appendRef(found, file, i, v)
-					}
+		case uses && (value[0] == '&' || value[0] == '!'):
+			if strings.Contains(strings.ToLower(value), glyphRepo) {
+				notRead(i, i, value, unresolved)
+			}
+		case opener != "" && (opener[0] == '{' || opener[0] == '['):
+			entries, flat := flowEntries(value)
+			if !flat {
+				// Behind a tag, nested or over several lines no entry is
+				// read: a uses: in it is unread, and with none named it is
+				// the text of this line's own key.
+				switch held = flowOpen(value, flowState{}); {
+				case held.open():
+					heldAt, heldText = i, value
+				case namesGlyphUses(value):
+					notRead(i, i, value, "a flow value that is not one flat `{ … }` mapping")
+				case key != "" && !uses && !carriesAnchor(value):
+					account(i, i)
 				}
-				for _, v := range props {
-					unresolved(i, v, value)
-				}
-				for j := range found {
-					found[j].Flow = true
-				}
-				refs = append(refs, found...)
 				continue
 			}
-			if held = flowOpen(value, flowState{}); held.open() {
-				heldAt, heldText = i, value
-			} else if namesGlyphUses(value) {
-				notRead(i, value, "a flow value that is not one flat `{ … }` mapping")
+			var found []pinRef
+			var props []string // uses: values opening with an anchor or a tag
+			whole, open := true, false
+			for _, e := range entries {
+				k, v, ok := withEntry(e)
+				switch {
+				case !ok:
+					whole = false
+				case k != "uses":
+					open = open || (holdsRef(e) && carriesAnchor(v))
+				case v != "" && (v[0] == '&' || v[0] == '!'):
+					props = append(props, v)
+				default:
+					before := len(found)
+					found = appendRef(found, file, i, v)
+					open = open || (len(found) == before && holdsRef(v))
+				}
 			}
-			continue
-		}
-		if key != "uses" {
-			continue
-		}
-		if unresolved(i, value, value) {
-			continue
-		}
-		if indent, opens := blockScalarKey(line); opens {
-			content := blockContent(lines, i, indent)
+			if !whole {
+				if namesGlyphUses(value) {
+					notRead(i, i, value, "a flow mapping entry that is not a plain or quoted `key: value`")
+				}
+				continue
+			}
+			for _, v := range props {
+				if strings.Contains(strings.ToLower(v), glyphRepo) {
+					notRead(i, i, value, unresolved)
+				}
+			}
+			for j := range found {
+				found[j].Flow = true
+			}
+			refs = append(refs, found...)
+			// One entry holding a reference nothing above accounts for
+			// leaves the whole line to the last loop.
+			accounted[i] = !open
+		case !uses:
+			if indent, opens := blockScalarKey(line); opens {
+				account(i, blockLast(lines, i, indent))
+			} else if !carriesAnchor(value) {
+				account(i, i)
+			}
+		default:
+			indent, opens := blockScalarKey(line)
+			if !opens {
+				read(i, i, value)
+				continue
+			}
+			content, last := blockContent(lines, i, indent), blockLast(lines, i, indent)
 			switch {
 			case len(content) == 1 && !strings.ContainsAny(content[0], " \t") && slices.Contains([]string{"|", "|-", ">", ">-"}, value):
-				refs = appendRef(refs, file, i, content[0])
+				read(i, last, content[0])
 			case strings.Contains(strings.ToLower(strings.Join(content, " ")), glyphRepo):
-				notRead(i, value+" "+strings.Join(content, " "),
+				notRead(i, last, value+" "+strings.Join(content, " "),
 					"a block value is read only as one line, without whitespace, under a |, |-, > or >- header")
 			}
-			continue
 		}
-		refs = appendRef(refs, file, i, value)
 	}
 	if held.open() && namesGlyphUses(heldText) {
-		notRead(heldAt, heldText, "a flow value that never closes")
+		notRead(heldAt, len(lines)-1, heldText, "a flow value that never closes")
+	}
+	for i, line := range lines {
+		if text := strings.TrimSpace(withoutComment(line)); !accounted[i] && holdsRef(text) {
+			notRead(i, i, text, "neither a uses: value on its key's own line nor the text of another key that carries no anchor")
+		}
 	}
 	return refs, unread
 }
@@ -479,74 +500,105 @@ func namesGlyphUses(text string) bool {
 // explicitKey reports whether line i is an explicit key `? uses` (the key
 // plain or quoted, the line optionally list-dashed) and returns its value: the
 // rest of the next content line when that line opens with `: `, its comment
-// cut, else "".
-func explicitKey(lines []string, i int) (value string, ok bool) {
+// cut, else "". at is that line's index, i when the value is "".
+func explicitKey(lines []string, i int) (value string, at int, ok bool) {
 	trimmed := strings.TrimLeft(lines[i], " \t")
 	if after, dashed := strings.CutPrefix(trimmed, "-"); dashed {
 		trimmed = strings.TrimLeft(after, " \t")
 	}
 	after, found := strings.CutPrefix(trimmed, "?")
 	if !found || after == "" || (after[0] != ' ' && after[0] != '\t') {
-		return "", false
+		return "", i, false
 	}
 	if key := strings.TrimSpace(withoutComment(after)); key != "uses" && key != `"uses"` && key != "'uses'" {
-		return "", false
+		return "", i, false
 	}
-	for _, next := range contentLines(lines, i+1) {
+	at = i
+	for j, next := range contentLines(lines, i+1) {
 		if rest, colon := strings.CutPrefix(strings.TrimLeft(next, " \t"), ":"); colon && (rest == "" || rest[0] == ' ' || rest[0] == '\t') {
-			value = strings.TrimSpace(withoutComment(rest))
+			if value = strings.TrimSpace(withoutComment(rest)); value != "" {
+				at = j
+			}
 		}
 		break
 	}
-	return value, true
+	return value, at, true
 }
 
-// anchorOf finds the last of lines that defines the anchor &name — at its
-// index, -1 for none — and returns that line, trimmed and its comment cut.
-// named is false when the anchor's value is not on that line: nothing but a
-// tag after it, or a block scalar header.
-func anchorOf(lines []string, name string) (at int, line string, named bool) {
-	at = -1
-	for j, l := range contentLines(lines, 0) {
-		l = strings.TrimSpace(withoutComment(l))
-		for k := 0; ; {
-			n := strings.Index(l[k:], "&"+name)
-			if n < 0 {
-				break
-			}
-			start, end := k+n, k+n+1+len(name)
-			k = end
-			if start > 0 && !strings.ContainsRune(" \t[{,", rune(l[start-1])) ||
-				end < len(l) && !strings.ContainsRune(" \t,]}", rune(l[end])) {
-				continue
-			}
-			rest := strings.Fields(l[end:])
-			for len(rest) > 0 && strings.HasPrefix(rest[0], "!") {
-				rest = rest[1:]
-			}
-			at, line, named = j, l, len(rest) > 0 && rest[0][0] != '|' && rest[0][0] != '>'
+// refToken is the shape of a glyph reference in a line's text: the repository
+// as isGlyphRef compares it — any case, and opening a path, so neither the
+// tail of a longer name nor a segment of a URL — followed by `@…` or `/…@…`.
+// The repository alone (`repository: akira-toriyama/glyph`) is no reference.
+var refToken = regexp.MustCompile(`(?i)(?:^|[^\w./-])` + regexp.QuoteMeta(glyphRepo) + `(?:@|/\S*@)`)
+
+// holdsRef reports whether text holds a glyph reference (refToken). The
+// caller cuts the comment.
+func holdsRef(text string) bool {
+	return refToken.MatchString(text)
+}
+
+// carriesAnchor reports whether value, the text after a key's colon, carries
+// an anchor: `&name` where a node starts — the value's own start and, inside
+// a flow collection, after `[`, `{`, `,` or an entry's colon — with at most a
+// tag before it. `&name` inside a scalar's text is text: nothing an alias can
+// name.
+func carriesAnchor(value string) bool {
+	anchor := func(node string) bool {
+		node = untagged(node)
+		return len(node) > 1 && node[0] == '&' && node[1] != ' ' && node[1] != '\t'
+	}
+	if anchor(value) {
+		return true
+	}
+	if opener := untagged(value); opener == "" || (opener[0] != '{' && opener[0] != '[') {
+		return false
+	}
+	found := false
+	flowSyntax(value, 0, func(i int, c byte) {
+		found = found || (c != '}' && c != ']' && anchor(value[i+1:]))
+	})
+	return found
+}
+
+// untagged returns s, trimmed on the left, without the tag (`!!str`, `!x`) it
+// opens with.
+func untagged(s string) string {
+	s = strings.TrimLeft(s, " \t")
+	if !strings.HasPrefix(s, "!") {
+		return s
+	}
+	end := strings.IndexAny(s, " \t")
+	if end < 0 {
+		return ""
+	}
+	return strings.TrimLeft(s[end:], " \t")
+}
+
+// blockLast returns the index of the last content line of the block scalar
+// whose header sits on line i with its key at column indent, i when it has
+// none. Trailing blank lines are not content (clip and strip chomping drop
+// them; keep chomping is never read). An interior or leading blank line is:
+// it is part of the value.
+func blockLast(lines []string, i, indent int) int {
+	last := i
+	for j := i + 1; j < len(lines); j++ {
+		if strings.TrimSpace(lines[j]) == "" {
+			continue
+		}
+		if indentOf(lines[j]) <= indent {
 			break
 		}
+		last = j
 	}
-	return at, line, named
+	return last
 }
 
-// blockContent returns the content lines of the block scalar whose header
-// sits on line i with its key at column indent, each without its indentation
-// or a CRLF file's `\r`, trailing blank lines dropped (clip and strip chomping
-// drop them; keep chomping is never read). An interior or leading blank line
-// is kept: it is part of the value.
+// blockContent returns those content lines, each without its indentation or
+// a CRLF file's `\r`.
 func blockContent(lines []string, i, indent int) []string {
 	var content []string
-	for _, line := range lines[i+1:] {
-		line = strings.TrimSuffix(line, "\r")
-		if strings.TrimSpace(line) != "" && indentOf(line) <= indent {
-			break
-		}
-		content = append(content, strings.TrimLeft(line, " \t"))
-	}
-	for len(content) > 0 && strings.TrimSpace(content[len(content)-1]) == "" {
-		content = content[:len(content)-1]
+	for _, line := range lines[i+1 : blockLast(lines, i, indent)+1] {
+		content = append(content, strings.TrimLeft(strings.TrimSuffix(line, "\r"), " \t"))
 	}
 	return content
 }
