@@ -1,0 +1,13 @@
+diff --git a/internal/doctor/callerinputs.go b/internal/doctor/callerinputs.go
+index 068cfad..6b51f29 100644
+--- a/internal/doctor/callerinputs.go
++++ b/internal/doctor/callerinputs.go
+@@ -409,7 +409,7 @@ func withoutComment(v string) string {
+ 		case escaped:
+ 			escaped = false
+ 		case quote == '"' && r == '\\':
+-			escaped = true
++			escaped = false
+ 		case quote != 0:
+ 			if r == quote {
+ 				quote = 0

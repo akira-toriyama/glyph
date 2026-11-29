@@ -4974,10 +4974,16 @@ The severities are the argued part:
   alias of a whole job or step, which needs no rule, since the anchored job or
   step is ordinary block YAML the scan reads where it is written (PR #35, where
   Actions also refused the merge key `<<` at job and at step level, in block
-  and in flow form). Two limits: the scan works on lines, so glyph-shaped text
-  inside a quoted scalar that spans lines is reported as a reference doctor
-  does not read; and a reference a double-quoted scalar assembles with escapes
-  or a line continuation has no token in the text, so doctor does not see it.
+  and in flow form). Two limits. The scan works on lines, so glyph-shaped text
+  on a line (a)–(c) cannot place is reported as a reference doctor does not
+  read although Actions runs nothing there: a continuation line of a scalar
+  that spans lines, quoted or plain; a line of a flow collection that spans
+  lines and holds no `uses`; a keyless list item; and a trailing comment after
+  a quote character in a plain scalar, because the comment cutter opens a
+  quote at any quote character rather than risk a cut inside a real scalar —
+  each clears on a `key: value` line of its own (c) or inside a block scalar
+  (b). And a reference a double-quoted scalar assembles with escapes or a line
+  continuation has no token in the text, so doctor does not see it.
   The
   owner/repo match is case-insensitive because GitHub's resolution is —
   `Akira-Toriyama/glyph/…@main` executes, and a case-sensitive scan called that

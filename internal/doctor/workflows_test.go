@@ -732,3 +732,19 @@ func TestCheckWorkflowPinsWithoutADirectoryIsUnknown(t *testing.T) {
 		t.Errorf("the message must say doctor reads the local checkout: %q", c.Message)
 	}
 }
+
+// TestScanUsesReadsAStepBehindAnEscapedQuote holds the step the cutter hid:
+// it took `\"` for the closing quote, cut at the ` #` inside the scalar and
+// read this step, which runs install off a moving ref, as zero references
+// (exit 0). PyYAML reads one mapping with both keys.
+func TestScanUsesReadsAStepBehindAnEscapedQuote(t *testing.T) {
+	body := "on: push\njobs:\n  a:\n    runs-on: ubuntu-latest\n    steps:\n" +
+		`      - {name: "say \" #hi", uses: akira-toriyama/glyph/.github/actions/install@main}` + "\n"
+	refs, unread := scanUses("w.yml", body)
+	if len(refs) != 1 || len(unread) != 0 {
+		t.Fatalf("scanUses read %+v and left %+v unread, want exactly the step's reference", refs, unread)
+	}
+	if refs[0].Ref != "main" || refs[0].Line != 6 {
+		t.Errorf("read %q at line %d, want main at line 6", refs[0].Ref, refs[0].Line)
+	}
+}

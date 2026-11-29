@@ -395,11 +395,21 @@ func withEntry(s string) (key, value string, ok bool) {
 }
 
 // withoutComment drops a trailing YAML comment from one line of a value: a
-// `#` at the start or behind whitespace, outside quotes.
+// `#` at the start or behind whitespace, outside quotes. Inside a
+// double-quoted scalar a backslash escapes the next character, so an escaped
+// quote does not close it: closing early cut a `#` inside the scalar and hid
+// the `uses:` entry after it, zero references over a moving ref. A quote opens
+// at any quote character, even inside a plain scalar, on purpose: that errs
+// toward not cutting, and a misjudged scalar start would cut inside a real one.
 func withoutComment(v string) string {
 	var quote rune
+	escaped := false
 	for i, r := range v {
 		switch {
+		case escaped:
+			escaped = false
+		case quote == '"' && r == '\\':
+			escaped = true
 		case quote != 0:
 			if r == quote {
 				quote = 0
