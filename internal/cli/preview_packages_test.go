@@ -18,8 +18,9 @@ import (
 )
 
 // This file pins `glyph preview` for a packages repository (DESIGN §4.1,
-// "Preview"): one verdict per line the pull's commits are attributed to, in
-// config order, a line the pull does not touch never mentioned.
+// "Preview renders one verdict per package the pull's commits are attributed
+// to"): one verdict per line the pull's commits are attributed to, in config
+// order, a line the pull does not touch never mentioned.
 
 // previewVerdictLines decodes preview --json in packages mode.
 type previewVerdictLines struct {

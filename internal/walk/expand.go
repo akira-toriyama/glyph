@@ -435,7 +435,9 @@ func (w *walk) expand(ctx context.Context, m *merged, canonical string) error {
 			// base at an escape the read-back reaches from this listing's
 			// fork drops the commit here before anything judges it, and
 			// naming this pull's merge point too would send the operator
-			// past this pull's own work (DESIGN §4, "Which base clears it").
+			// past this pull's own work (DESIGN §4, "Neither the order of
+			// the merges nor a refused commit changes the third question's
+			// answer").
 			if judged {
 				clears, err := w.readsBackTo(ctx, listing, w.wedges[i])
 				if err != nil {
@@ -608,13 +610,14 @@ type cappedPull struct{ number, listed int }
 
 // closeCapped answers, once every listing is folded, for each pull whose
 // listing sat at GitHub's cap at a merge point every line had released
-// (cappedReleased; DESIGN §4.1, "The walk is one walk"). Such a listing is a
-// truncation exactly when a commit that stood aside for the pull is left
-// both unrepresented and unreleased on some line: the capped listing did not
-// return it, the pull did expand, so reconcile names no lost pull, and read
-// as whole the release goes out short by that commit in silence. The tag
-// that clears it sits at or past that commit on each line whose range holds
-// it, never at the merge point, which every line has passed
+// (cappedReleased; DESIGN §4.1, "A capped listing at a released merge point
+// truncates only over an unrepresented, unreleased commit"). Such a listing
+// is a truncation exactly when a commit that stood aside for the pull is
+// left both unrepresented and unreleased on some line: the capped listing
+// did not return it, the pull did expand, so reconcile names no lost pull,
+// and read as whole the release goes out short by that commit in silence.
+// The tag that clears it sits at or past that commit on each line whose
+// range holds it, never at the merge point, which every line has passed
 // (Facts.truncatedAside). A commit that stood aside and every line has
 // released — a merge-merged pull's own branch commits under a released merge
 // commit, a rebase's copies — is behind every line's tag and is not one of

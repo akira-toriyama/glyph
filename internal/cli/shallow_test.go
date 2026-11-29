@@ -24,8 +24,9 @@ func shallowClone(t *testing.T, src string, depth int) string {
 // refuses the same range at 3 (t-esm5 (1b)). It WARNS and keeps
 // its verdict about the commits it did judge: a refusal would be a new lint
 // semantics, and a shallow walk is a warning to every reporting command
-// (DESIGN §4.1, "Lint"). The full clone is the control twice over: it refuses,
-// and it says nothing about shallowness.
+// (DESIGN §4.1, "Every `--range` read warns on a shallow checkout and keeps
+// its verdict"). The full clone is the control twice over: it refuses, and it
+// says nothing about shallowness.
 func TestLintRangeOnAShallowCheckoutSaysSo(t *testing.T) {
 	dir, _ := testutil.NewTaggedRepo(t)
 	testutil.Commit(t, dir, "akira-toriyama", "no gitmoji in this one")

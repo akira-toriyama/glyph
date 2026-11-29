@@ -3,9 +3,9 @@ index 368b196..b9e2bc7 100644
 --- a/internal/walk/expand.go
 +++ b/internal/walk/expand.go
 @@ -318,11 +318,8 @@ func (w *walk) expand(ctx context.Context, number int, canonical string) error {
- 			// fork drops the commit here before anything judges it, and
- 			// naming this pull's merge point too would send the operator
- 			// past this pull's own work (DESIGN §4, "Which base clears it").
+ 			// past this pull's own work (DESIGN §4, "Neither the order of
+ 			// the merges nor a refused commit changes the third question's
+ 			// answer").
 -			if judged {
 -				clears, err := w.readsBackTo(ctx, listing, w.wedges[i])
 -				if err != nil {

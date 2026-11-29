@@ -9,9 +9,11 @@ import (
 )
 
 // This file pins preview's prose about a line with no release tag (DESIGN
-// §4.1, "Preview"): what the refusal past the cap tells the operator to do,
-// what an untagged headline says its absence of, and what a shallow
-// checkout is allowed to claim.
+// §4.1, "Past the cap, the refusal names an escape for every untagged line",
+// "An untagged packages line's absence is said of the line" and "On a shallow
+// checkout an untagged headline names no version, its caveat no figure"): what
+// the refusal past the cap tells the operator to do, what an untagged headline
+// says its absence of, and what a shallow checkout is allowed to claim.
 
 // rootLinesRepo is NewTwoLineRepo folded into ONE root commit: haiku/ and
 // curry/ are both added by the root (glyph-monorepo-test-2's shape), so no

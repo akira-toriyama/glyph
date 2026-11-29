@@ -173,7 +173,9 @@ func TestSinceTagDirectPushUnmatchedNamesTheWedge(t *testing.T) {
 // merge point — GitHub's listings into the default branch fork on it — clears
 // with #7's escape alone, because the walk that starts there reads #7 back
 // from that fork, and the sentence names that one base, not #8's, where #8's
-// own fix would be lost (t-ztx2; DESIGN §4, "Which base clears it").
+// own fix would be lost (t-ztx2; DESIGN §4, "Neither the order of the merges
+// nor a refused commit changes the third question's answer" and "A listing no
+// checkout can read back from keeps its own merge point as a second escape").
 func TestSinceTagRefusedCommitIsCountedOnce(t *testing.T) {
 	stack := func(t *testing.T, listing func(root string) (x1, b1 string)) (dir, sha1, sha2 string) {
 		t.Helper()

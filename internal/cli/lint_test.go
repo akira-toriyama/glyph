@@ -866,10 +866,11 @@ func TestHistoryGatesReadThroughLogOutputEncoding(t *testing.T) {
 // contract lint.yml leans on: one `::error::` per finding, written by the
 // binary that computed it, every one of them before the envelope so the
 // fleet's sieve still recovers pure JSON. lint.yml replays the diagnostic
-// stream verbatim and frames only the summary (DESIGN §5, "Stream contract"),
-// so if glyph stops writing these lines, nobody writes them, and the
-// per-commit pointers a reviewer acts on vanish with no red anywhere (mutation
-// row lint-findings-lose-their-annotations).
+// stream verbatim and frames only the summary (DESIGN §5, "The binary that
+// computed a finding renders it; a consumer replays the stream"), so if glyph
+// stops writing these lines, nobody writes them, and the per-commit pointers
+// a reviewer acts on vanish with no red anywhere (mutation row
+// lint-findings-lose-their-annotations).
 func TestLintRangeAnnotatesEachFinding(t *testing.T) {
 	dir, base := testutil.NewTaggedRepo(t)
 	testutil.Commit(t, dir, "akira-toriyama", "first without any pattern shape")

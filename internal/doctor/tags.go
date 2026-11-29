@@ -1,7 +1,8 @@
 package doctor
 
 // This file is the tag half of the packages diagnosis (DESIGN §4.1,
-// "Doctor"): a repository that declares packages but no root package has no
+// "`root-line-tags` advises when a bare `v*` tag exists and no root package
+// does"): a repository that declares packages but no root package has no
 // line whose tags are the bare vX.Y.Z — so bare version tags it already
 // carries baseline nothing from now on. That is not a defect (the tags are
 // history, and the walk never reads them), but it is the one migration

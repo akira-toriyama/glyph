@@ -8,9 +8,10 @@ import (
 
 // Kind is which write a release run performs, and so what its failure means:
 // §4's write-first order and the two severities it gives the deletes, per line
-// under §4.1 (DESIGN §4, "the order is the general fix"; §4.1, "Drafts, one
-// per line"). The policy each kind names is the executor's (internal/cli);
-// the plan only says which applies.
+// under §4.1 (DESIGN §4, "the order is the general fix"; §4.1, "Every line's
+// upsert lands before any draft is deleted" and "A none line's failed residual
+// delete fails the run; a stray's warns"). The policy each kind names is the
+// executor's (internal/cli); the plan only says which applies.
 type Kind int
 
 const (
@@ -56,8 +57,8 @@ type LinePlan struct {
 // then the residual deletes, in line order; then the stale deletes, in line
 // order. The residue goes last among whichever kind the run gives it: it is
 // no line's, so its deletion is the run's — stale beside a draft any line
-// writes, the whole action when none does (DESIGN §4.1, "Drafts, one per
-// line").
+// writes, the whole action when none does (DESIGN §4.1, "A none line's failed
+// residual delete fails the run; a stray's warns").
 func PlanRun(lines []LinePlan, residue []Draft) []Write {
 	var upserts, residuals, stales []Write
 	for i, l := range lines {
@@ -89,13 +90,14 @@ func PlanRun(lines []LinePlan, residue []Draft) []Write {
 // Residue is the bare line's residue: with packages declared and no root
 // package, the bare vX.Y.Z and Unreleased drafts the single line left behind,
 // which no line would converge again, claimed and deleted on the first
-// packages run (DESIGN §4.1, "Drafts, one per line"). The residue line is the
-// bare FREE line — config.Config.LineOf on the undeclared root, which leaves a
-// declared root-level vN its own major's bare drafts. The residue is no
-// line's, so a tag that selects one line clears it too: no line's selection
-// protects it. A declared root package makes the bare drafts that package's,
-// and without packages the bare line is the walk's one line and plans its
-// own — nil in both cases.
+// packages run (DESIGN §4.1, "Under packages a bare `vX.Y.Z` draft is
+// residue, deleted, unless a root package or root-level `vN` claims it"). The
+// residue line is the bare FREE line — config.Config.LineOf on the undeclared
+// root, which leaves a declared root-level vN its own major's bare drafts. The
+// residue is no line's, so a tag that selects one line clears it too: no
+// line's selection protects it. A declared root package makes the bare drafts
+// that package's, and without packages the bare line is the walk's one line
+// and plans its own — nil in both cases.
 func Residue(cfg *config.Config, releases []Draft) []Draft {
 	if len(cfg.Packages) == 0 || slices.ContainsFunc(cfg.Packages, func(p config.Package) bool { return p.Path == "." }) {
 		return nil

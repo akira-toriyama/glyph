@@ -56,8 +56,8 @@ is idempotent and self-healing. Distinguish from the other two input sources,
 which are not walks in this sense: `--range` classifies commit *messages* out of
 git and never calls the API, and `--pr` reads one pull request's commits over the
 API, then reads back out of local git the pulls merged between the listing's
-fork and `HEAD` to drop what another pull landed (DESIGN §4, "A stacked pull
-lists what its base landed") — it has no range of its own. "Exactly one of the three" is `bump` and
+fork and `HEAD` to drop what another pull landed (DESIGN §4, "`--pr` reads a
+pull's listing through the walk's read-back") — it has no range of its own. "Exactly one of the three" is `bump` and
 `notes` only — they are the two commands that carry all three flags and mark them
 mutually exclusive. `release` has just the walk (bare `release` walks from the
 highest parseable version tag HEAD contains, so no flag is required at all), and `preview` takes
@@ -169,7 +169,8 @@ footprint at all, and the pull alone governs, unless the listed sha is one anoth
 pull landed, which the walk asks next over the API — for what the footprint left,
 and for a sha in the range under its own sha, which a merge commit's second parent
 brings in whatever an earlier squash or rebase of it released (`walk.placeStacked`,
-DESIGN §4, "A stacked pull lists what its base landed"). This is what lets the walk's
+DESIGN §4, "The walk's two questions are followed by a third: did another pull
+land this sha?"). This is what lets the walk's
 *range* (a git fact) govern a listing that knows nothing about it; without it a
 tag cut inside a landed pull's footprint folds already-shipped commits into the
 next release (DESIGN §4 has the incident). `internal/walk/expand.go:
@@ -288,8 +289,9 @@ not absent*, and any of them could carry the deciding sigil.
 Under `[[packages]]` a listing at the cap whose merge point every line has
 released is one only when a commit that stood aside for the pull is left
 uncounted on a line that has not released it: every other commit past the cap
-is released on every line or counted under its own sha (DESIGN §4.1, "The
-walk is one walk").
+is released on every line or counted under its own sha (DESIGN §4.1, "A capped
+listing at a released merge point truncates only over an unrepresented,
+unreleased commit").
 `internal/github/github.go: PullCommitsCap`, `Facts.truncated`
 
 **incomplete walk** — a walk that came back knowing it had **not** read the whole
@@ -351,7 +353,9 @@ refused commits it names the first, counts the rest, lists every one in
 details row). A commit two pulls list has an escape per pull the walk cannot
 read back from: a stacked pull whose listing forks at a held commit below an
 escape named already clears with that one, and the sentence names it alone
-(DESIGN §4, "A stacked pull lists what its base landed").
+(DESIGN §4, "Neither the order of the merges nor a refused commit changes the
+third question's answer" and "A listing no checkout can read back from keeps
+its own merge point as a second escape").
 `internal/walk/refusal.go: wedge, walkRefusal, onMain`; `internal/walk/expand.go:
 readsBackTo`
 
@@ -441,7 +445,8 @@ commit by: the commit's own sha when it landed on the released branch, else the
 merge point of the pull it was expanded from. A squash-merged pull's inner
 commits exist on no branch, so without this a line could never hold them; a
 claimed one two pulls list is counted under its first sighting's (DESIGN §4.1,
-"The walk is one walk").
+"The walk is one walk" and "A claimed commit two pulls list counts once, at its
+first sighting in walk order").
 `internal/walk/walk.go: Commit.governing`
 
 ## 2. Verdicts and the rolling draft

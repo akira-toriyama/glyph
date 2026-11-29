@@ -10,7 +10,8 @@ import (
 const compareMark = "**Full Changelog**: "
 
 // compareLink closes a rendered notes body with the range's one address
-// (DESIGN §4, "The compare link"; §4.1 per line):
+// (DESIGN §4, "The compare link closes a non-empty notes body whose walk
+// resolved a tag base"; §4.1 per line):
 // `**Full Changelog**: https://<host>/<owner>/<repo>/compare/<base>...<end>`.
 // It is the ONE renderer of the line: release's drafts and `notes
 // --since-tag`'s stdout both call it, so a draft's machine region stays
@@ -40,7 +41,7 @@ func compareLink(body, owner, repo, base, end string) string {
 
 // fullSha reports whether end is 40 hex digits, the one spelling of the
 // link's right side that names the same commit for good (DESIGN §4, "The
-// compare link").
+// compare link's end is a full sha, or there is no link").
 func fullSha(end string) bool {
 	if len(end) != 40 {
 		return false

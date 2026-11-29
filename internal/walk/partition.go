@@ -151,7 +151,8 @@ func (r lineRanges) reach(gov string) []int {
 // releasedEverywhere reports an identity the union walk holds that no line's
 // range does: every line has released it, which a union starting at the
 // bases' common ancestor walks wherever that ancestor sits behind them all
-// (a criss-cross; DESIGN §4.1, "The walk is one walk"). The walk judges no
+// (a criss-cross; DESIGN §4.1, "A commit the union holds and every line
+// released is dropped, not refused"). The walk judges no
 // sighting at such an identity (judges), and the partition drops a commit
 // it governs with a notice.
 func (r lineRanges) releasedEverywhere(gov string) bool {
@@ -286,8 +287,11 @@ type FilePlacement struct {
 // answer stands over such a diff: a scope still carries the commit (rule 2),
 // and so do the files a listing did hold (t-esm5). One arm withholds for all
 // three so they cannot come to place a commit two ways again (DESIGN §4.1,
-// "Where the files come from"); each shortfall stays its own — a boundary is
-// no unreadListing — and so does its warning (warnBoundary).
+// "One arm of the walk withholds for a truncated listing, a 422 and a
+// shallow boundary alike" and "A shallow boundary moves a report, never a
+// write, and its shortfall stays the checkout's"); each shortfall stays its
+// own — a boundary is no unreadListing — and so does its warning
+// (warnBoundary).
 func (w Walker) PlaceByFiles(ctx context.Context, cfg *config.Config, owner, repo string, c Commit, said Reading, facts *Facts, reached []Line) (FilePlacement, error) {
 	files, gap, err := w.walkedFiles(ctx, owner, repo, c, facts, reached)
 	if err != nil {
@@ -310,7 +314,9 @@ func (w Walker) PlaceByFiles(ctx context.Context, cfg *config.Config, owner, rep
 // cheapest source that has them: nothing for a merge commit (its diff is
 // never asked for), local git for a landed identity, the API for a commit
 // this checkout may not hold — a squash-merged pull's inner commit, or one
-// of the pull preview reads (DESIGN §4.1, "Where the files come from"). A
+// of the pull preview reads (DESIGN §4.1, "Merge commits are attributed to
+// nothing and their diff is never asked for", "Where the files come from"
+// and "The API answers the files of a squash-arm commit no branch holds"). A
 // listing GitHub did not give whole — capped, or cut short by a 422
 // (listFiles) — is recorded on the facts with the escapes of the lines
 // reached and returned as diffUnlisted: the files it did not list are

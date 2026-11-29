@@ -328,8 +328,9 @@ func (w Walker) wholeHistory(ctx context.Context, whyNone, remedy, escape string
 // two spellings of one version keeps the FIRST in git's order, so the answer
 // stays deterministic without a preference git does not have. The candidates
 // are the tags HEAD's history holds (releasesHEADHolds; DESIGN §4, "The walk
-// base is a release HEAD contains", which also prices the --merged call a
-// packages walk pays once per line).
+// base is a release HEAD contains" and "The walk-base rule costs two git calls
+// per resolution", which also prices the --merged call a packages walk pays
+// once per line).
 func (w Walker) LatestVersionTag(ctx context.Context, l config.Line, below *bump.Version) (tag string, v bump.Version, err error) {
 	tags, terr := w.releasesHEADHolds(ctx)
 	if terr != nil {
@@ -377,8 +378,9 @@ func (w Walker) releasesHEADHolds(ctx context.Context) ([]string, error) {
 // starts the walk, and a tag on a tree or a blob is refused by what it names.
 // Then the compare link's base: the value when refs/tags/<value> exists, else
 // "" — a branch, a remote-tracking name or a sha is resolved by GitHub
-// against ITS refs, not the checkout's (DESIGN §4, "The compare link"). The
-// resolved forms read their answer out of the tag listing and need no asking.
+// against ITS refs, not the checkout's (DESIGN §4, "The compare link's base
+// is a tag the walk resolved, in its own spelling"). The resolved forms read
+// their answer out of the tag listing and need no asking.
 func (w Walker) explicitBase(ctx context.Context, value string) (string, error) {
 	named, err := w.Git.Resolve(ctx, value)
 	if err != nil {

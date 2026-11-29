@@ -19,7 +19,8 @@ import (
 // The consequence is the property worth keeping: a config-named trailer can
 // never become an @mention, so whether glyph pages a stranger is not a key a
 // repository sets. CLAUDE.md's "treat glyph.toml as the grammar" puts the
-// vocabulary here; DESIGN §3, "The trailer block", keeps identity in code.
+// vocabulary here; DESIGN §3, "Config names the token, glyph alone names the
+// identity", keeps identity in code.
 
 // IsTrailerTokenByte is git's trailer-token alphabet, and its one home:
 // find_separator (trailer.c) reads a token as one run of isalnum bytes and

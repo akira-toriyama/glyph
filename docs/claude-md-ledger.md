@@ -30,3 +30,11 @@ Restore a row verbatim with `git show 0e7b638:CLAUDE.md`. Every home below was r
 | What `internal/workflows` tests (the install action's single source, `fetch-depth: 0`, the envelope sieve), the `@vX.Y.Z` placeholder in commented stubs, and that executable `uses:` pin a real vX.Y.Z (CI gates section) | canon duplicate | `internal/workflows/doc.go` header (1-15) for the install action's single source and the placeholder; the package's failure messages for `fetch-depth: 0` (workflows_test.go 632), the envelope sieve (docyaml_test.go 718) and the real pin (workflows_test.go 500-503) | if the home stops saying it (the positive-control order survives) |
 | `actions/*` and `akira-toriyama/*` may ride tags (CI gates section, zizmor) | canon duplicate | `.github/zizmor.yml` `unpinned-uses` policy (11-22) | if the home stops saying it (the pinning order survives) |
 | dependabot.yml is a base plus one `dependabot.d/<ecosystem>.yml` block per manifest, and a base-only overwrite erases ecosystems (Files section) | canon duplicate | `.github/dependabot.yml` header (1-8), the hub's `fleet/README.md` (22-28) | if the home stops saying it (that glyph's copy legitimately differs survives) |
+
+## Deletion log (2026-11-29, e-b76m, old version = `15bf137`)
+
+Restore the row verbatim with `git show 15bf137:CLAUDE.md`. Its home was written in the change that replaced the text with the pointer.
+
+| Deleted rule/description | Kind | Why deleted | Original incident / revival condition |
+|---|---|---|---|
+| Which § holds which topic, since the numbers are not a reading order: §4 the release-time walk, §3 classification and the fold, §2 message grammar and lint rules, §5 architecture and the stream contract, §7 `doctor` (Where the facts live) | canon duplicate | DESIGN's Contents (`docs/DESIGN.md` 8-50): which section holds what is a fact about DESIGN's layout, and the Contents covers every section where the table named five | if the home stops saying it (the pointer survives) |

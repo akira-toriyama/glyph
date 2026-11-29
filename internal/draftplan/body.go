@@ -7,7 +7,7 @@ import "strings"
 // purpose — GitHub renders it as nothing, so a published release carries no
 // trace of it — and its text is the contract, stated in the one place a human
 // is when the contract matters: the draft's edit box (DESIGN §4, "The hand
-// region").
+// region above the hand marker survives every upsert").
 //
 // Everything ABOVE the marker is preserved byte-for-byte across every upsert;
 // everything below is glyph's and is rewritten every time. An edit below the

@@ -159,7 +159,8 @@ func newPreviewCmd() *cobra.Command {
 	return cmd
 }
 
-// previewRun is preview below its flags (DESIGN §4.1, "Preview"): the pull's
+// previewRun is preview below its flags (DESIGN §4.1, "Preview renders one
+// verdict per package the pull's commits are attributed to"): the pull's
 // commits placed on the lines they touch (attributePull), the whole listing
 // folded once, each touched line's own fold (foldTouched), the pending side
 // from one walk (previewPending), one verdict per touched line
@@ -294,9 +295,9 @@ type touchedLine struct {
 // the API, one request per commit — a pull's commits exist on its branch only,
 // and this checkout may not hold them — by its files, with its scope and sigil
 // when the fold reads the message and by files alone for an exclude_authors
-// commit (DESIGN §4.1, "Attribution"); a skip appears nowhere. A line no
-// commit was placed on is not touched, and a pull whose commits carry nothing
-// touches none.
+// commit (DESIGN §4.1, "Attribution reads a commit's message only when the
+// fold reads it"); a skip appears nowhere. A line no commit was placed on is
+// not touched, and a pull whose commits carry nothing touches none.
 //
 // Both stages' refusals — the grammar's, and attribution's over a diff read
 // whole — are the lint-class refusal the walk and lint --range hand down, and
@@ -399,7 +400,8 @@ func foldTouched(ctx context.Context, cfg *config.Config, touched []touchedLine)
 // the whole answer, and the body says why.
 //
 // The walk's RANGE comes from the touched lines alone (walk.Scope; DESIGN
-// §4.1, "Preview").
+// §4.1, "Preview's pending side is one walk over the touched lines' range
+// alone").
 //
 // The pending side is the one side computed from a walk, so it is the one
 // side that can come back short. release refuses to act on that; there is
@@ -493,7 +495,8 @@ func lineVerdict(tl touchedLine, pending bump.Decision, pendingWalked bool) (pre
 	untagged := tl.tag == ""
 	p := preview.Package{Path: tl.Package.Path, Current: tl.current.TagOn(prefix), Untagged: untagged,
 		// No tag and pending-uncomputed are two states
-		// (preview.Package.PendingWalked; DESIGN §4.1, "Preview").
+		// (preview.Package.PendingWalked; DESIGN §4.1, "An untagged touched
+		// line reports its PR verdict alone only when unwalked").
 		PendingWalked: pendingWalked,
 		PR:            preview.Verdict{Level: tl.pr.Level, Commits: previewCommits(tl.rows)}}
 	pv := packagePreview{Path: tl.Package.Path, Current: tl.current.String(), Untagged: untagged, PR: string(tl.pr.Level), Pending: string(orNone(pending.Level))}

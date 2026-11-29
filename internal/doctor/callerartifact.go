@@ -1,7 +1,8 @@
 package doctor
 
 // This check is the caller-side half of release.yml's packages refusal
-// (DESIGN §4.1, "The reusables"): a repository that declares [[packages]]
+// (DESIGN §4.1, "`release.yml` refuses its artifact inputs when the
+// repository declares packages"): a repository that declares [[packages]]
 // keeps one rolling draft per line, and `app` / `binary` name one artifact
 // for one draft — there is no line it would attach to. The reusable refuses
 // the pair at every release that reads [[packages]], so the run is red on
