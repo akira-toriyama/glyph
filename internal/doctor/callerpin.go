@@ -76,6 +76,7 @@ func judgeCallers[R callerRow](root string, rootVerified bool, workflows []workf
 
 	callers := 0
 	var findings, skipped, remedies, unreadUses, flowCalls, unreadWith, unreadable []string
+	var keyed bool
 	for _, f := range workflows {
 		if f.Err != nil {
 			// Not left to the pin check: its unknown answers whether a ref is
@@ -85,10 +86,11 @@ func judgeCallers[R callerRow](root string, rootVerified bool, workflows []workf
 			unreadable = append(unreadable, f.unreadableLine())
 			continue
 		}
-		calls, unread := reusablesCalled(f.Name, f.Body)
+		calls, unread, k := reusablesCalled(f.Name, f.Body)
 		if len(calls) == 0 && len(unread) == 0 {
 			continue
 		}
+		keyed = keyed || k
 		if len(calls) > 0 {
 			callers++
 		}
@@ -137,7 +139,7 @@ func judgeCallers[R callerRow](root string, rootVerified bool, workflows []workf
 		c.Fix = spec.failFix
 		return c
 	}
-	if unverifiedCallers(&c, skipped, remedies, unreadUses, flowCalls, unreadWith, unreadable, spec.death, "no judged caller is short") {
+	if unverifiedCallers(&c, skipped, remedies, unreadUses, keyed, flowCalls, unreadWith, unreadable, spec.death, "no judged caller is short") {
 		return c
 	}
 	c.Status = StatusPass
@@ -225,12 +227,12 @@ func unknownReusable(file string) *notJudged {
 // unverifiedCallers fills c's could-not-run arm for a caller check that found
 // no defect: callers it could not judge at their pin (skipped, one Details
 // line each, with remedies), glyph references it does not read (unreadUses,
-// reusablesCalled's), calls written as a flow mapping (flowCalls,
+// reusablesCalled's, keyed when one is Keyed), calls written as a flow mapping (flowCalls,
 // flowCallLine's), callers whose with: it does not read (unreadWith,
 // withUnreadLine's) and files it could not read. It reports false when there
 // is none, and the check passes. death names what goes unverified, and clean
 // is the check's own word for what the judged callers showed.
-func unverifiedCallers(c *Check, skipped, remedies, unreadUses, flowCalls, unreadWith, unreadable []string, death, clean string) bool {
+func unverifiedCallers(c *Check, skipped, remedies, unreadUses []string, keyed bool, flowCalls, unreadWith, unreadable []string, death, clean string) bool {
 	if len(skipped) == 0 && len(unreadUses) == 0 && len(flowCalls) == 0 && len(unreadWith) == 0 && len(unreadable) == 0 {
 		return false
 	}
@@ -245,7 +247,7 @@ func unverifiedCallers(c *Check, skipped, remedies, unreadUses, flowCalls, unrea
 	if len(unreadUses) > 0 {
 		gaps = append(gaps, fmt.Sprintf("%d %s reference(s) whose uses: doctor does not read", len(unreadUses), glyphRepo))
 		why = append(why, usesUnreadWhy)
-		fixes = append(fixes, callerUnreadFix)
+		fixes = append(fixes, callerUnreadFixFor(keyed))
 	}
 	if len(flowCalls) > 0 {
 		gaps = append(gaps, fmt.Sprintf("%d glyph reusable call(s) in a job written as a flow mapping", len(flowCalls)))

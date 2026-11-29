@@ -4961,9 +4961,10 @@ The severities are the argued part:
   before its first key colon (a colon followed by whitespace or ending the
   line), or holds no reference and no such colon. A one-line flat flow mapping
   is held to (c) as one line: one on which a glyph `uses:` was read is
-  accounted for whole although it spells a `uses` key, unless an entry holds a
-  reference behind an anchor or in a `uses:` value the scan did not read
-  (`- {uses: …@v4.0.0, name: '…@main'}`, row m7a: one reference); one on which
+  accounted for whole although it spells a `uses` key
+  (`- {uses: …@v4.0.0, name: '…@main'}`, row m7a: one reference; r3s-ii, and
+  r3j-ii at job level), unless an entry holds a reference behind an anchor
+  (`name: &a '…@main'`, rows r3s-i and r3j-i: could-not-run); one on which
   none was read and that spells a `uses` key is not (row m7b). A line (c)
   refuses for spelling a `uses` key is reported with that reason and both ways
   out: a reference a step or a job runs is written as a one-line `uses:`
