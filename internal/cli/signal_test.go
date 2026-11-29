@@ -13,7 +13,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/akira-toriyama/glyph/v6/internal/testutil"
+	"github.com/akira-toriyama/glyph/v7/internal/testutil"
 )
 
 // These two tests and doctor_test.go's

@@ -3,7 +3,7 @@ package notes
 import (
 	"strings"
 
-	"github.com/akira-toriyama/glyph/v6/internal/config"
+	"github.com/akira-toriyama/glyph/v7/internal/config"
 )
 
 // Git trailer-block parsing, held to git's own commit reader —

@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/akira-toriyama/glyph/v6/internal/testutil"
+	"github.com/akira-toriyama/glyph/v7/internal/testutil"
 )
 
 // This file pins the compare link (DESIGN §4, "The compare link closes a

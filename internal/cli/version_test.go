@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/akira-toriyama/glyph/v6/internal/version"
+	"github.com/akira-toriyama/glyph/v7/internal/version"
 )
 
 // TestVersionHuman keeps the default (no --json) as a human-readable

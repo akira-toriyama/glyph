@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/akira-toriyama/glyph/v6/internal/testutil"
+	"github.com/akira-toriyama/glyph/v7/internal/testutil"
 )
 
 // shallowClone clones src at depth into a fresh directory — a checkout whose

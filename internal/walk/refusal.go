@@ -5,10 +5,10 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/akira-toriyama/glyph/v6/internal/bump"
-	"github.com/akira-toriyama/glyph/v6/internal/config"
-	"github.com/akira-toriyama/glyph/v6/internal/core"
-	"github.com/akira-toriyama/glyph/v6/internal/gitsource"
+	"github.com/akira-toriyama/glyph/v7/internal/bump"
+	"github.com/akira-toriyama/glyph/v7/internal/config"
+	"github.com/akira-toriyama/glyph/v7/internal/core"
+	"github.com/akira-toriyama/glyph/v7/internal/gitsource"
 )
 
 // unclaimed is the walk's adapter over bump.Judge for a walked commit: the

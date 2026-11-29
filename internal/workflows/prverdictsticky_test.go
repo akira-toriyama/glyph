@@ -15,7 +15,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/akira-toriyama/glyph/v6/internal/preview"
+	"github.com/akira-toriyama/glyph/v7/internal/preview"
 )
 
 const (

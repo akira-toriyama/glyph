@@ -7,13 +7,13 @@ import (
 	"os"
 	"os/exec"
 
-	"github.com/akira-toriyama/glyph/v6/internal/cleanup"
-	"github.com/akira-toriyama/glyph/v6/internal/config"
-	"github.com/akira-toriyama/glyph/v6/internal/core"
-	"github.com/akira-toriyama/glyph/v6/internal/doctor"
-	"github.com/akira-toriyama/glyph/v6/internal/gitsource"
-	"github.com/akira-toriyama/glyph/v6/internal/hook"
-	"github.com/akira-toriyama/glyph/v6/internal/version"
+	"github.com/akira-toriyama/glyph/v7/internal/cleanup"
+	"github.com/akira-toriyama/glyph/v7/internal/config"
+	"github.com/akira-toriyama/glyph/v7/internal/core"
+	"github.com/akira-toriyama/glyph/v7/internal/doctor"
+	"github.com/akira-toriyama/glyph/v7/internal/gitsource"
+	"github.com/akira-toriyama/glyph/v7/internal/hook"
+	"github.com/akira-toriyama/glyph/v7/internal/version"
 	"github.com/spf13/cobra"
 )
 

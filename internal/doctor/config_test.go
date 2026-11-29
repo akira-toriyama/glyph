@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/akira-toriyama/glyph/v6/internal/config"
-	"github.com/akira-toriyama/glyph/v6/internal/testutil"
+	"github.com/akira-toriyama/glyph/v7/internal/config"
+	"github.com/akira-toriyama/glyph/v7/internal/testutil"
 )
 
 // minimalConfig is the smallest glyph.toml the loader accepts — one pattern

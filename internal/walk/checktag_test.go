@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/akira-toriyama/glyph/v6/internal/core"
+	"github.com/akira-toriyama/glyph/v7/internal/core"
 )
 
 // TestCheckTagJudgesTheTrimmedValue (t-3dfg): the resolvers read the flag

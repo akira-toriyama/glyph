@@ -13,8 +13,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/akira-toriyama/glyph/v6/internal/bump"
-	"github.com/akira-toriyama/glyph/v6/internal/testutil"
+	"github.com/akira-toriyama/glyph/v7/internal/bump"
+	"github.com/akira-toriyama/glyph/v7/internal/testutil"
 )
 
 // This file pins `glyph preview` for a packages repository (DESIGN §4.1,

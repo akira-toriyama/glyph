@@ -31,8 +31,8 @@ import (
 	"os/signal"
 	"syscall"
 
-	"github.com/akira-toriyama/glyph/v6/internal/core"
-	"github.com/akira-toriyama/glyph/v6/internal/version"
+	"github.com/akira-toriyama/glyph/v7/internal/core"
+	"github.com/akira-toriyama/glyph/v7/internal/version"
 	"github.com/spf13/cobra"
 )
 

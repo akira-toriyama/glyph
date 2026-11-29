@@ -7,9 +7,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/akira-toriyama/glyph/v6/internal/github"
-	"github.com/akira-toriyama/glyph/v6/internal/gitsource"
-	"github.com/akira-toriyama/glyph/v6/internal/testutil"
+	"github.com/akira-toriyama/glyph/v7/internal/github"
+	"github.com/akira-toriyama/glyph/v7/internal/gitsource"
+	"github.com/akira-toriyama/glyph/v7/internal/testutil"
 )
 
 // TestMainFootprintSurvivesAListingLongerThanMain and

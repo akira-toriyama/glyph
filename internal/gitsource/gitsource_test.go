@@ -13,8 +13,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/akira-toriyama/glyph/v6/internal/core"
-	"github.com/akira-toriyama/glyph/v6/internal/testutil"
+	"github.com/akira-toriyama/glyph/v7/internal/core"
+	"github.com/akira-toriyama/glyph/v7/internal/testutil"
 )
 
 // TestMain holds the developer's own git config out of this package's

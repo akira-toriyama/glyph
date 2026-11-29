@@ -15,8 +15,8 @@
 package draftplan
 
 import (
-	"github.com/akira-toriyama/glyph/v6/internal/bump"
-	"github.com/akira-toriyama/glyph/v6/internal/config"
+	"github.com/akira-toriyama/glyph/v7/internal/bump"
+	"github.com/akira-toriyama/glyph/v7/internal/config"
 )
 
 // placeholderTag is the tag name of the draft a none verdict maintains when
