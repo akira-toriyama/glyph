@@ -1876,26 +1876,26 @@ writes only from the default branch (below), and even its dry run on
 refused there whenever the release it runs behind was published from glyph's
 own verdict: the max-fold is monotone, and that release's range held this one.
 
-**The floor's refusal lists every release at or above the version, and each
-escape.** What the refusal says is the operator's only guide off the floor, and
-its old text misled (t-hrfr case R4, 2026-11-27, on glyph-test-2: stray
-published releases v6.90.0 and v6.91.0 above a v0.1.x line). It said a deleted
-release's tag is permanently burned and offered "bump past it", which has no
-means: no flag sets the version, and no sigil steps a 0.1.x line past v6.91.0.
-One of three cold readers acted correctly — one refused to delete because of the
-burn and planned a bump to v6.92.0, one handed the decision back, one deleted
-v6.91.0 alone and left v6.90.0 as the next refusal. The burn is conditional:
-with immutable releases off, deleting a stray with its tag clears the floor
-(measured the same day on glyph-test-2: `release --dry-run` after the deletion
-drafted v0.1.1 at exit 0); with them on, a deleted release's tag name can never
-be reused (GitHub's rule; the hub's `docs/immutable-releases-hardening.md`), and
-the floor, reading only the releases listing, cannot see a burned name. So the
-refusal lists every published release at or above the computed version, since
-one cleared alone leaves the next to refuse on the following run, and gives
-each escape that has a means: a run behind them (a re-run at an older commit)
-needs nothing, one the line released off its branch is landed with a merge
-commit (`git merge -s ours`, below), one published by mistake is deleted with
-its tag.
+**The floor's refusal lists every published release at or above the computed
+version, and each escape.** What the refusal says is the operator's only guide
+off the floor, and its old text misled (t-hrfr case R4, 2026-11-27, on
+glyph-test-2: stray published releases v6.90.0 and v6.91.0 above a v0.1.x line).
+It said a deleted release's tag is permanently burned and offered "bump past
+it", which has no means: no flag sets the version, and no sigil steps a 0.1.x
+line past v6.91.0. One of three cold readers acted correctly — one refused to
+delete because of the burn and planned a bump to v6.92.0, one handed the
+decision back, one deleted v6.91.0 alone and left v6.90.0 as the next refusal.
+The burn is conditional: with immutable releases off, deleting a stray with its
+tag clears the floor (measured the same day on glyph-test-2: `release --dry-run`
+after the deletion drafted v0.1.1 at exit 0); with them on, a deleted release's
+tag name can never be reused (GitHub's rule; the hub's
+`docs/immutable-releases-hardening.md`), and the floor, reading only the
+releases listing, cannot see a burned name. So the refusal lists every published
+release at or above the computed version, since one cleared alone leaves the
+next to refuse on the following run, and gives each escape that has a means: a
+run behind them (a re-run at an older commit) needs nothing, one the line
+released off its branch is landed with a merge commit (`git merge -s ours`,
+below), one published by mistake is deleted with its tag.
 
 **The floor's refusal names the immutable-releases read instead of making it.**
 The refusal names the read that tells the two deletions apart (`gh api
@@ -1998,15 +1998,15 @@ request explains — which is how a local `git merge` stays skipped. The price i
 one API round-trip per merge commit, including the local merges that resolve to
 nothing — the only way to tell the two apart is to ask.
 
-**A walk-wide SHA set counts each commit once, every pull's canonical commit
-included.** Because `git log` runs without `--first-parent`, a merge-merged PR's
-own commits are walked beside its merge point; they resolve as *covered* by that
-PR (or, if the association lags, fold in on the fallback path), and a walk-wide
-SHA set counts each exactly once either way. That set holds the **canonical
-commit of every resolved pull** as well as its inner commits — a pull
-squash-merged *into* a topic branch leaves its own (never gitmoji-formed) squash
-subject inside the listing of the pull that later landed that branch, and
-re-reading it as a message wedged the release permanently.
+**A walk-wide SHA set counts each commit once, every resolved pull's canonical
+commit included.** Because `git log` runs without `--first-parent`, a
+merge-merged PR's own commits are walked beside its merge point; they resolve as
+*covered* by that PR (or, if the association lags, fold in on the fallback
+path), and a walk-wide SHA set counts each exactly once either way. That set
+holds the **canonical commit of every resolved pull** as well as its inner
+commits — a pull squash-merged *into* a topic branch leaves its own (never
+gitmoji-formed) squash subject inside the listing of the pull that later landed
+that branch, and re-reading it as a message wedged the release permanently.
 
 **The author excludes a message, never a merge point.** (mutation row
 `walk-skips-an-excluded-authors-merge-point`) GitHub writes a squash commit
@@ -2270,9 +2270,9 @@ released landing, which the range drops with its notice instead of counting the
 change again through the in-range copy. The pull's-copy reading re-releases it:
 t-8xsb's silence, one shape over.
 
-**A lint wedge clears at the offending commit, a squash's at its merge point.**
-The landing mapping also restores the intuitive **wedge escape**. A lint
-failure inside a resolved pull is hard (Q1, below). Now a base at or past
+**A lint wedge clears at or past the offending commit, a squash's at its merge
+point.** The landing mapping also restores the intuitive **wedge escape**. A
+lint failure inside a resolved pull is hard (Q1, below). Now a base at or past
 the **offending commit** clears it, and the error says so; only a
 squash-merged pull, whose commits exist nowhere but the API, still sends the
 operator to its merge point (which is its one commit on `main` anyway). The lint
