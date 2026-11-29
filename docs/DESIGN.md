@@ -4954,11 +4954,21 @@ The severities are the argued part:
   value on the `:` line, a block or flow value read any other way, a value on
   the line(s) below an empty `uses:` (valid YAML; whether Actions runs it is
   unmeasured); (b) text inside a block scalar under a key other than `uses`
-  whose header line carries no anchor; or (c) on a `key: value` line — block
-  style, or an entry of a one-line flow mapping — whose key is not `uses`,
-  whose value carries no anchor, and that does not spell a `uses` key (the
-  word `uses`, bare or in one pair of quotes, then optional spaces and a
-  colon) on the line cut only at a certain comment. An anchor is `&name` where a node starts
+  whose header line carries no anchor; or (c) on a `key: value` line whose key
+  is not `uses` and whose value carries no anchor, when that line, cut only at
+  a certain comment, does not spell a `uses` key (the word `uses`, bare or in
+  one pair of quotes, then optional spaces and a colon) and holds no reference
+  before its first key colon (a colon followed by whitespace or ending the
+  line), or holds no reference and no such colon. A one-line flat flow mapping
+  is held to (c) as one line: one on which a glyph `uses:` was read is
+  accounted for whole although it spells a `uses` key, unless an entry holds a
+  reference behind an anchor or in a `uses:` value the scan did not read
+  (`- {uses: …@v4.0.0, name: '…@main'}`, row m7a: one reference); one on which
+  none was read and that spells a `uses` key is not (row m7b). A line (c)
+  refuses for spelling a `uses` key is reported with that reason and both ways
+  out: a reference a step or a job runs is written as a one-line `uses:`
+  value, and text clears as the text of a block scalar under its key or, in a
+  comment, as a whole-line comment. An anchor is `&name` where a node starts
   (after the key's colon, a list dash, `[`, `{` or `,`, with at most a tag
   before the value); `&name` inside a plain scalar's text is not one. Any other
   token is a reference doctor does not read: could-not-run, never zero
@@ -4988,21 +4998,37 @@ The severities are the argued part:
   for (`- "x" # …@main`, row h5) — the reader cannot vouch for a `#` that
   follows a quote character, so on such a line it takes a comment only from a
   `#` that starts the line or follows whitespace with no quote character
-  before it — each clears on a `key: value` line of its own (c) or inside a
-  block scalar under a key (b); and a `uses` key spelled inside a one-line
-  value of another key (`- run: 'echo "uses: …@main"'`, row g1q;
-  `- run: '? uses : …@v6.1.0'`, row f06; an action's
-  `description: 'add uses: …@v6.1.0 to your workflow'`, row g2), which (c)
-  does not vouch for and which clears only as the text inside a block scalar
-  under its key (b). (ii) A reference a double-quoted scalar assembles with
-  escapes or a line continuation has no token in the text, so doctor does not
-  see it. (iii) The scanner that finds where a flow value or a comment ends
-  takes a quote behind a tag or an anchor for text and opens one after any
-  colon, so it can misplace either end and hide a `uses` entry from (a); (c)
-  vouching for no line that spells a `uses` key, and the last loop searching
-  a line cut only at a certain comment, turn the measured cases (rows w01–w12
-  and t1–t4) into could-not-run, and for a misjudged quote the reader claims
-  nothing beyond those rows.
+  before it — each clears on a `key: value` line of its own (c) that spells no
+  `uses` key, or inside a block scalar under a key (b); a reference that is a
+  mapping key (`env:` over `  …@v6.1.0: pinned`), which stands before its
+  line's first key colon; and a `uses` key spelled where no step or job
+  reads one: inside a one-line value of another key
+  (`- run: 'echo "uses: …@main"'`, row g1q; `- run: '? uses : …@v6.1.0'`, row
+  f06; an action's `description: 'add uses: …@v6.1.0 to your workflow'`, row
+  g2), which clears only as the text inside a block scalar under its key (b);
+  in a comment behind a quote character on a `key: value` line
+  (`- name: "x" # uses: …@main`, row p4a3), which clears as a whole-line
+  comment (row p4a2) or with no quote character before its `#` (row p4a); and
+  in a flat flow mapping on which no glyph `uses:` was read
+  (`- {uses: actions/checkout@v4, name: '…@main'}`, row m7b), which clears
+  with the reference on a `key: value` line of its own (row m7c). (ii) A
+  reference a double-quoted scalar assembles with escapes has no token in the
+  text, so doctor does not see it (row lii-a). A `uses:` value a line
+  continuation assembles (`- uses: "…/actions/\` over `install@main"`, row
+  lii-b) is read up to the backslash and failed as naming no ref at all: the
+  verdict is a failure, and the detail's "no ref" is not what the file says.
+  (iii) The scanner that finds where a flow value or a comment ends takes a
+  quote behind a tag or an anchor for text and opens one after any colon, so
+  it can misplace either end and hide a `uses` entry from (a); (c) vouching
+  for no line that spells a `uses` key or holds a reference before its first
+  key colon, and the last loop searching a line cut only at a certain
+  comment, turn the measured cases (rows w01–w04, w06–w12, t1–t4, L3, L4 and
+  L7) into could-not-run. Two measured rows still answer zero references: a
+  multi-line flow mapping whose quoted scalar runs onto a line where a `#`
+  follows with no quote character before it, so the certain-comment cut
+  removes the `uses` entry behind it (`- {name: !!str 'a}` over
+  `    b # c', uses: …@main}`, row L1, and its job twin, row L2). For a
+  misjudged quote the reader claims nothing beyond those rows.
   The
   owner/repo match is case-insensitive because GitHub's resolution is —
   `Akira-Toriyama/glyph/…@main` executes, and a case-sensitive scan called that

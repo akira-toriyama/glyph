@@ -48,10 +48,12 @@ type pinRef struct {
 }
 
 // unreadUse is one glyph reference scanUses does not read: Detail is its
-// Details line, Text the text it quotes.
+// Details line, Text the text it quotes. Keyed: the last loop reported it
+// because arm (c) refused its line for spelling a uses key (usesKeyWhy).
 type unreadUse struct {
 	Detail string
 	Text   string
+	Keyed  bool
 }
 
 // workflowFile is one .github/workflows file as readWorkflows read it. Err is
@@ -154,6 +156,7 @@ func checkWorkflowPins(root string, rootVerified bool, workflows []workflowFile,
 
 	var refs []pinRef
 	var unreadable, unreadRefs []string
+	keyed := false // an unread line is Keyed: the fix names its way out too
 	files := 0
 	for _, f := range workflows {
 		files++
@@ -165,6 +168,7 @@ func checkWorkflowPins(root string, rootVerified bool, workflows []workflowFile,
 		refs = append(refs, r...)
 		for _, x := range u {
 			unreadRefs = append(unreadRefs, x.Detail)
+			keyed = keyed || x.Keyed
 		}
 	}
 
@@ -203,6 +207,7 @@ func checkWorkflowPins(root string, rootVerified bool, workflows []workflowFile,
 		refs = append(refs, r...)
 		for _, x := range u {
 			unreadRefs = append(unreadRefs, x.Detail)
+			keyed = keyed || x.Keyed
 		}
 	}
 
@@ -254,7 +259,11 @@ func checkWorkflowPins(root string, rootVerified bool, workflows []workflowFile,
 		}
 		if len(unreadRefs) > 0 {
 			gaps = append(gaps, fmt.Sprintf("%d %s reference(s) are spelled in a form doctor does not read", len(unreadRefs), glyphRepo))
-			fixes = append(fixes, usesUnreadFix)
+			fix := usesUnreadFix
+			if keyed {
+				fix = usesKeyUnreadFix
+			}
+			fixes = append(fixes, fix)
 		}
 		c.Observed = fmt.Sprintf("%s; the %d %s reference(s) that were read all pin a release tag",
 			strings.Join(gaps, ", and "), len(refs), glyphRepo)
@@ -277,10 +286,14 @@ func checkWorkflowPins(root string, rootVerified bool, workflows []workflowFile,
 // usesUnreadFix and callerUnreadFix are the fix for a glyph reference scanUses
 // does not read, in workflow-glyph-pins and in the three caller checks. The
 // caller checks' offers no flow mapping: a job written as one is could-not-run
-// in them (reusableCall.Flow), so there it would be no fix.
+// in them (reusableCall.Flow), so there it would be no fix. A Keyed line may
+// be text no step runs (row g1q), so when one is named the pin check's fix is
+// usesKeyUnreadFix, which turns no text into a uses: value.
 const (
-	usesUnreadFix   = "write each named reference, with no anchor, alias, tag or `?` key, as a one-line uses: value, a block value of one line, or a flat { … } mapping"
-	callerUnreadFix = "write each named reference, with no anchor, alias, tag or `?` key, as a one-line uses: value or a block value of one line"
+	usesUnreadFix    = "write each named reference, with no anchor, alias, tag or `?` key, as a one-line uses: value, a block value of one line, or a flat { … } mapping"
+	usesKeyUnreadFix = "write each named reference a step or a job runs, with no anchor, alias, tag or `?` key, as a one-line uses: value, a block value of one line, or a flat { … } mapping; one in the text of a line that spells a uses: key clears as the text of a block scalar under its key or, in a comment, as a whole-line comment"
+	callerUnreadFix  = "write each named reference, with no anchor, alias, tag or `?` key, as a one-line uses: value or a block value of one line"
+	usesKeyWhy       = "its line spells a uses: key doctor did not read as a step's or a job's; if a step or a job runs the reference, write it as a one-line uses: value, and if it is text, it clears as the text of a block scalar under its key or, in a comment, as a whole-line comment"
 )
 
 // scanUses extracts every akira-toriyama/glyph `uses:` reference from one
@@ -323,11 +336,15 @@ const (
 // uses whose header carries no anchor (carriesAnchor) — one contentLines
 // skips. A header is read behind a tag or an anchor alike, so the text below an
 // anchored one is no line of the workflow either: each reference in it is left
-// to the last loop; (c) on a
-// `key: value` line, or in an entry of a one-line flat flow mapping, whose
-// key is not uses and whose value carries no anchor (carriesAnchor), on a
-// line that spells no uses key (spellsUsesKey). Any other is unread, quoting
-// its line: the last loop, which names no spelling.
+// to the last loop; (c) on a `key: value` line whose key is not uses and
+// whose value carries no anchor (carriesAnchor), when the line spells no uses
+// key (spellsUsesKey) and holds no reference before its first key colon
+// (refBeforeKey). A one-line flat flow mapping is held to (c) as one line: one
+// on which a glyph uses: was read is accounted for whole, unless an entry
+// holds a reference behind an anchor or in a uses: value it did not read
+// (row m7a), and one on which none was read and that spells a uses key is not
+// (row m7b). Any other is unread, quoting its line: the last loop, which names
+// no spelling, and gives usesKeyWhy for a line (c) refused for its uses key.
 // An alias (`*a`) is neither resolved nor inspected — a reference it hands to
 // a uses: has its text at the anchor, and that line is the one reported.
 func scanUses(file, body string) (refs []pinRef, unread []unreadUse) {
@@ -339,6 +356,16 @@ func scanUses(file, body string) (refs []pinRef, unread []unreadUse) {
 		for j := from; j <= to && j < len(lines); j++ {
 			accounted[j] = true
 		}
+	}
+	// keyed[i]: arm (c) refused line i because it spells a uses key.
+	keyed := make([]bool, len(lines))
+	// vouches is arm (c)'s test of the line, its key and value already judged.
+	vouches := func(i int, line string) bool {
+		if spellsUsesKey(line) {
+			keyed[i] = true
+			return false
+		}
+		return !refBeforeKey(line)
 	}
 	// notRead records the reference on lines i to last as unread. text is
 	// what the Details line quotes.
@@ -404,7 +431,7 @@ func scanUses(file, body string) (refs []pinRef, unread []unreadUse) {
 					heldAt, heldText = i, value
 				case namesGlyphUses(value):
 					notRead(i, i, value, "a flow value that is not one flat `{ … }` mapping")
-				case key != "" && !uses && !carriesAnchor(value) && !spellsUsesKey(line):
+				case key != "" && !uses && !carriesAnchor(value) && vouches(i, line):
 					account(i, i)
 				}
 				continue
@@ -445,11 +472,11 @@ func scanUses(file, body string) (refs []pinRef, unread []unreadUse) {
 			// One entry holding a reference nothing above accounts for
 			// leaves the whole line to the last loop, and so does a line
 			// that read no glyph uses: and spells a uses key: arm (c).
-			accounted[i] = !open && (accounted[i] || len(found) > 0 || !spellsUsesKey(line))
+			accounted[i] = !open && (accounted[i] || len(found) > 0 || vouches(i, line))
 		case !uses:
 			if indent, opens := blockScalarKey(line); opens && !carriesAnchor(value) {
 				account(i, blockLast(lines, i, indent))
-			} else if !carriesAnchor(value) && !spellsUsesKey(line) {
+			} else if !carriesAnchor(value) && vouches(i, line) {
 				account(i, i)
 			}
 		default:
@@ -473,10 +500,30 @@ func scanUses(file, body string) (refs []pinRef, unread []unreadUse) {
 	}
 	for i, line := range lines {
 		if text := strings.TrimSpace(beforeCertainComment(line)); !accounted[i] && holdsRef(text) {
-			notRead(i, i, text, "neither a uses: value on its key's own line nor the text of another key that carries no anchor")
+			why := "neither a uses: value on its key's own line nor the text of another key that carries no anchor"
+			if keyed[i] {
+				why = usesKeyWhy
+			}
+			notRead(i, i, text, why)
+			unread[len(unread)-1].Keyed = keyed[i]
 		}
 	}
 	return refs, unread
+}
+
+// keyColon is a colon that can end a key: followed by whitespace or the end.
+var keyColon = regexp.MustCompile(`:(?:[ \t]|$)`)
+
+// refBeforeKey reports whether line, as beforeCertainComment cuts it, holds a
+// reference before its first key colon, or holds one and has no such colon.
+// Arm (c) vouches for neither: such a token is no text of the line's key — a
+// value whose uses key ended the line above (row L3), a key, a keyless item.
+func refBeforeKey(line string) bool {
+	cut := beforeCertainComment(line)
+	if at := keyColon.FindStringIndex(cut); at != nil {
+		cut = cut[:at[0]]
+	}
+	return holdsRef(cut)
 }
 
 // usesKeyText is a uses key spelled anywhere on a line: the word, bare or in
@@ -486,9 +533,10 @@ var usesKeyText = regexp.MustCompile(`(?:^|[^\w-])(?:uses|"uses"|'uses')[ \t]*:`
 // spellsUsesKey reports whether line, as beforeCertainComment cuts it, spells
 // a uses key. Arm (c) accounts for no such line: whether that key sits in a
 // value or in a flow entry the scanner hid is decided by flowSyntax, which
-// misjudges a quote behind a tag or an anchor or after a colon (rows w01 to
-// w12). A `uses:` inside a one-line value (`run: echo "uses: …@main"`) is
-// therefore could-not-run although Actions runs nothing there.
+// misjudges a quote behind a tag or an anchor or after a colon (rows
+// w01–w04, w06–w12). A `uses:` inside a one-line value
+// (`- run: 'echo "uses: …@main"'`, row g1q) is therefore could-not-run
+// although Actions runs nothing there.
 func spellsUsesKey(line string) bool {
 	return usesKeyText.MatchString(beforeCertainComment(line))
 }
