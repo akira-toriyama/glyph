@@ -4941,9 +4941,12 @@ The severities are the argued part:
   entry of a one-line flow mapping — and its value is read as a plain scalar, a
   one-line block scalar or a flat flow-mapping entry, under the key plain or
   quoted (each a spelling GitHub Actions runs, at step and at job level:
-  glyph-test-2 PR #32, 2026-11-24). Every other glyph
-  reference in the file is accounted for or could-not-run, by one rule and no
-  list of spellings. A reference is a token of a reference's shape — the
+  glyph-test-2 PR #32, 2026-11-24). The reader works on lines and is not a
+  YAML parser. It reads the spellings measured on GitHub (glyph-test-2 PRs #32
+  to #35) and answers could-not-run for the unread ones in those measurements
+  and in its tests' rows; for any other spelling its aim is could-not-run over
+  zero references, and it claims that only for the rows measured. It applies
+  one rule and no list of spellings. A reference is a token of a reference's shape — the
   repository as the scan compares it, followed by `@…` or `/…@…` — outside a
   comment. It is accounted for when it is (a) the value of a `uses:` read as
   above, or one the scan reports unread at that `uses:` itself: an anchor
@@ -4952,8 +4955,10 @@ The severities are the argued part:
   the line(s) below an empty `uses:` (valid YAML; whether Actions runs it is
   unmeasured); (b) text inside a block scalar under a key other than `uses`
   whose header line carries no anchor; or (c) on a `key: value` line — block
-  style, or an entry of a one-line flow mapping — whose key is not `uses` and
-  whose value carries no anchor. An anchor is `&name` where a node starts
+  style, or an entry of a one-line flow mapping — whose key is not `uses`,
+  whose value carries no anchor, and that does not spell a `uses` key (the
+  word `uses`, bare or in one pair of quotes, then optional spaces and a
+  colon) on the line cut only at a certain comment. An anchor is `&name` where a node starts
   (after the key's colon, a list dash, `[`, `{` or `,`, with at most a tag
   before the value); `&name` inside a plain scalar's text is not one. Any other
   token is a reference doctor does not read: could-not-run, never zero
@@ -4974,7 +4979,7 @@ The severities are the argued part:
   alias of a whole job or step, which needs no rule, since the anchored job or
   step is ordinary block YAML the scan reads where it is written (PR #35, where
   Actions also refused the merge key `<<` at job and at step level, in block
-  and in flow form). Two limits. The scan works on lines, so glyph-shaped text
+  and in flow form). Three limits. (i) The scan works on lines, so glyph-shaped text
   on a line (a)–(c) cannot place is reported as a reference doctor does not
   read although Actions runs nothing there: a continuation line of a scalar
   that spans lines, quoted or plain; a line of a flow collection that spans
@@ -4984,8 +4989,20 @@ The severities are the argued part:
   follows a quote character, so on such a line it takes a comment only from a
   `#` that starts the line or follows whitespace with no quote character
   before it — each clears on a `key: value` line of its own (c) or inside a
-  block scalar under a key (b). And a reference a double-quoted scalar assembles with escapes or a line
-  continuation has no token in the text, so doctor does not see it.
+  block scalar under a key (b); and a `uses` key spelled inside a one-line
+  value of another key (`- run: 'echo "uses: …@main"'`, row g1q;
+  `- run: '? uses : …@v6.1.0'`, row f06; an action's
+  `description: 'add uses: …@v6.1.0 to your workflow'`, row g2), which (c)
+  does not vouch for and which clears only as the text inside a block scalar
+  under its key (b). (ii) A reference a double-quoted scalar assembles with
+  escapes or a line continuation has no token in the text, so doctor does not
+  see it. (iii) The scanner that finds where a flow value or a comment ends
+  takes a quote behind a tag or an anchor for text and opens one after any
+  colon, so it can misplace either end and hide a `uses` entry from (a); (c)
+  vouching for no line that spells a `uses` key, and the last loop searching
+  a line cut only at a certain comment, turn the measured cases (rows w01–w12
+  and t1–t4) into could-not-run, and for a misjudged quote the reader claims
+  nothing beyond those rows.
   The
   owner/repo match is case-insensitive because GitHub's resolution is —
   `Akira-Toriyama/glyph/…@main` executes, and a case-sensitive scan called that

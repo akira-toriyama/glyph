@@ -275,7 +275,10 @@ func jobWith(lines []string, usesLine int) (map[string]string, string) {
 // apostrophe inside single quotes is a quote, not the close. It knows no tag,
 // anchor or block indicator: a quote behind one is taken for text, and a ` #`
 // inside that scalar for a comment. Do not teach it them: scanUses' last loop
-// does not trust this walk's cut, which is what makes the misjudgement safe.
+// searches a line as beforeCertainComment cuts it, not as this walk does, and
+// arm (c) accounts for no line that spells a uses key (spellsUsesKey), which
+// turns the misjudgements measured (DESIGN §7, limit iii) into could-not-run.
+// Nothing is claimed for a misjudged quote beyond those rows.
 func flowSyntax(s string, quote byte, at func(i int, c byte)) (open byte, comment int) {
 	begins := true
 	for i := 0; i < len(s); i++ {
@@ -405,8 +408,10 @@ func withEntry(s string) (key, value string, ok bool) {
 // them; the next real quote then read as that one's close, a ` #` inside the
 // real scalar cut the line, and `- {name: don't, id: 'x #y', uses: …@main}`
 // read as zero references. Where flowSyntax misjudges a scalar's start, the
-// cut can land inside a real scalar: scanUses' last loop does not read through
-// this cut, so such a reference can go unread, never unreported.
+// cut can land inside a real scalar: scanUses' last loop does not search
+// through this cut, and arm (c) does not account for a line that spells a uses
+// key, so the rows measured behind such a cut are reported unread (DESIGN §7,
+// limit iii); no other line is claimed.
 func withoutComment(v string) string {
 	if _, at := flowSyntax(v, 0, func(int, byte) {}); at < len(v) {
 		return strings.TrimSpace(v[:at])
