@@ -289,8 +289,9 @@ not absent*, and any of them could carry the deciding sigil.
 Under `[[packages]]` a listing at the cap whose merge point every line has
 released is one only when a commit that stood aside for the pull is left
 uncounted on a line that has not released it: every other commit past the cap
-is released on every line or counted under its own sha (DESIGN §4.1, "The
-walk is one walk").
+is released on every line or counted under its own sha (DESIGN §4.1, "A capped
+listing at a released merge point truncates only over an unrepresented,
+unreleased commit").
 `internal/github/github.go: PullCommitsCap`, `Facts.truncated`
 
 **incomplete walk** — a walk that came back knowing it had **not** read the whole
@@ -444,7 +445,8 @@ commit by: the commit's own sha when it landed on the released branch, else the
 merge point of the pull it was expanded from. A squash-merged pull's inner
 commits exist on no branch, so without this a line could never hold them; a
 claimed one two pulls list is counted under its first sighting's (DESIGN §4.1,
-"The walk is one walk").
+"The walk is one walk" and "A claimed commit two pulls list counts once, at its
+first sighting in walk order").
 `internal/walk/walk.go: Commit.governing`
 
 ## 2. Verdicts and the rolling draft

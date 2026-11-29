@@ -114,7 +114,8 @@ type Input struct {
 	// read by the two packages bodies alone (Render with Packages set, and
 	// RenderNoLine): the tables cannot give either. A commit moving two lines
 	// has a row in each, one sitting on no line has none, and a row carries no
-	// sha (DESIGN §4.1, "Participating"). On the single line PR.Commits is the
+	// sha (DESIGN §4.1, "Preview's footer under packages counts the rows of
+	// the one fold"). On the single line PR.Commits is the
 	// participating set itself, and its footer counts that.
 	Participating int
 	OffLine       int
@@ -393,7 +394,8 @@ func renderPackages(in Input) string {
 // Participating and nothing else of the Input.
 //
 // The sentence carries no count: the count is the footer's alone, and the
-// sentence is about every participating commit (DESIGN §4.1, "Participating"
+// sentence is about every participating commit (DESIGN §4.1, "Preview's
+// footer under packages counts the rows of the one fold"
 // and "Preview", holds the miscounts a count here would read). With the PR
 // side short it claims no more than the files GitHub listed, and the caveat
 // makes a floor of it.

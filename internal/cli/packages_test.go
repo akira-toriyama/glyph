@@ -1251,7 +1251,8 @@ func newCrissCrossUnder(t *testing.T, messageA, messageB, side, under string) cr
 // TestSinceTagPackagesCommitReleasedOnEveryLineIsDroppedNotRefused: a commit
 // the union walk holds that every line has already released is dropped with
 // the notice before the walk judges its message — never refused at 3
-// (DESIGN §4.1, "The walk is one walk"). Every line's tag already sits past
+// (DESIGN §4.1, "A commit the union holds and every line released is
+// dropped, not refused"). Every line's tag already sits past
 // it, so a refusal there names an escape already taken, over work both lines
 // have shipped — and because the walk's refusal of a message no pattern
 // claims runs ahead of the partition, where the drop runs, the walk declines
@@ -1371,7 +1372,8 @@ func cappedAtHeld(cc crissCross, last string, aside ...string) map[string]string
 // own is governed by the merge point, released on every line; a refusal here
 // names no line and a tag both lines already sit past (measured 2026-11-24
 // and again 2026-11-29 with this arm refusing: exit 4 on the first row
-// here; DESIGN §4.1, "The walk is one walk").
+// here; DESIGN §4.1, "A capped listing at a released merge point truncates
+// only over an unrepresented, unreleased commit").
 //
 // The rows are what can stand aside for such a pull without making it a
 // truncation: nothing; a commit every line has released too — a merge-merged
@@ -1510,8 +1512,8 @@ func TestSinceTagPackagesCappedListingAtAReleasedMergePointIsTruncatedOverACommi
 // and none at an identity every line released. Here the first pull's merge
 // point is the criss-cross's held commit, released on every line, and #90's
 // is pending on both, so the refusal names #90's merge point per line and
-// never the held one, which every line already passed (DESIGN §4.1, "The
-// walk is one walk").
+// never the held one, which every line already passed (DESIGN §4.1, "A commit
+// two pulls list is judged under each sighting's governing identity").
 //
 // "#90 after": the held pull lists the commit first and it goes in unjudged,
 // so #90's sighting must be judged rather than met by the walk's "already
@@ -1602,7 +1604,8 @@ func TestSinceTagPackagesStackedPullJudgesEachSighting(t *testing.T) {
 // TestSinceTagPackagesStackedPullCountsAClaimedCommitOnce: a CLAIMED inner
 // commit two pulls list is counted once, under the governing identity of its
 // first sighting in walk order — every later listing is the stacked
-// duplicate, counted once (DESIGN §4.1, "The walk is one walk"). First
+// duplicate, counted once (DESIGN §4.1, "A claimed commit two pulls list
+// counts once, at its first sighting in walk order"). First
 // sighted inside the held pull, at a merge point every line released, it
 // shipped under those tags: it is dropped, and #90 listing it again adds
 // nothing to haiku. First sighted inside #90, it is counted under #90's merge
