@@ -1,10 +1,10 @@
 diff --git a/internal/doctor/workflows.go b/internal/doctor/workflows.go
-index e31f8bc..b6e72ad 100644
+index 20a66c1..86f8ef0 100644
 --- a/internal/doctor/workflows.go
 +++ b/internal/doctor/workflows.go
-@@ -490,7 +490,7 @@ var usesKeyText = regexp.MustCompile(`(?:^|[^\w-])(?:uses|"uses"|'uses')[ \t]*:`
- // w12). A `uses:` inside a one-line value (`run: echo "uses: …@main"`) is
- // therefore could-not-run although Actions runs nothing there.
+@@ -538,7 +538,7 @@ var usesKeyText = regexp.MustCompile(`(?:^|[^\w-])(?:uses|"uses"|'uses')[ \t]*:`
+ // (`- run: 'echo "uses: …@main"'`, row g1q) is therefore could-not-run
+ // although Actions runs nothing there.
  func spellsUsesKey(line string) bool {
 -	return usesKeyText.MatchString(beforeCertainComment(line))
 +	return false

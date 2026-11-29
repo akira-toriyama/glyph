@@ -238,6 +238,10 @@ func TestScanUsesSaysWhatItCannotRead(t *testing.T) {
 		{"w03 a tagged quote, then an id: key line holding the uses entry", "jobs:\n  a:\n    steps:\n      - {name: !!str 'a}',\n          id: x, uses: " + action + "}\n", 1},
 		{"w11 a quote opened after a colon in a plain scalar swallows the uses entry", "jobs:\n  a:\n    steps:\n      - {name: a:'b, uses: " + action + ", id: x'y}\n", 1},
 		{"x1 a uses key a double-quoted escape assembles, its reference on the line", "jobs:\n  a:\n    steps:\n      - {\"us\\x65s\": " + action + "}\n", 1},
+		// A uses key ending one line, its reference opening the next before
+		// that line's first key colon: (c) does not vouch for the token.
+		{"L3 a tagged quote, the uses key at the end of the line, the reference before the next line's key", "jobs:\n  a:\n    steps:\n      - {name: !!str 'x}', uses:\n          " + action + ", id: y}\n", 1},
+		{"L4 the same at job level", "jobs:\n  call: {name: !!str 'x}', uses:\n    akira-toriyama/glyph/.github/workflows/lint.yml@main, id: y}\n", 1},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -250,6 +254,48 @@ func TestScanUsesSaysWhatItCannotRead(t *testing.T) {
 	c := checkWorkflowPins("/r", true, []workflowFile{{Name: "w.yml", Body: tests[0].body}}, nil, nil, nil)
 	if c.Status != StatusUnknown {
 		t.Errorf("workflow-glyph-pins over an unread reference: status = %s, want unknown: %q", c.Status, c.Observed)
+	}
+}
+
+// TestScanUsesNamesTheUsesKeyItRefused pins rule 1 of G14: a line arm (c)
+// refused for spelling a uses key carries usesKeyWhy, the pin check's fix
+// turns no text into a uses: value, and every other last-loop line keeps its
+// reason and fix (h5).
+func TestScanUsesNamesTheUsesKeyItRefused(t *testing.T) {
+	const action = "akira-toriyama/glyph/.github/actions/install@main"
+	g1q := "jobs:\n  a:\n    steps:\n      - run: 'echo \"uses: " + action + "\"'\n"
+	h5 := "jobs:\n  a:\n    steps:\n      - \"x\" # " + action + "\n"
+	for _, tt := range []struct {
+		name, body, why, fix string
+		keyed                bool
+	}{
+		{"g1q", g1q, usesKeyWhy, usesKeyUnreadFix, true},
+		{"h5", h5, "neither a uses: value on its key's own line nor the text of another key that carries no anchor", usesUnreadFix, false},
+	} {
+		_, unread := scanUses("w.yml", tt.body)
+		if len(unread) != 1 || unread[0].Keyed != tt.keyed || !strings.HasSuffix(unread[0].Detail, "`: "+tt.why) {
+			t.Errorf("%s: unread = %+v, want one line, Keyed %t, ending in %q", tt.name, unread, tt.keyed, tt.why)
+		}
+		c := checkWorkflowPins("/r", true, []workflowFile{{Name: "w.yml", Body: tt.body}}, nil, nil, nil)
+		if c.Status != StatusUnknown || c.Fix != tt.fix {
+			t.Errorf("%s: workflow-glyph-pins = %s, fix %q; want unknown, fix %q", tt.name, c.Status, c.Fix, tt.fix)
+		}
+	}
+}
+
+// TestScanUsesFlatFlowAccountsWholeOnlyWhenAUsesWasRead defends arm (c)'s
+// flat-flow condition: a glyph uses: read on the line accounts for its other
+// entries (m7a); with none read, a line that spells a uses key is unread
+// (m7b).
+func TestScanUsesFlatFlowAccountsWholeOnlyWhenAUsesWasRead(t *testing.T) {
+	const main = "akira-toriyama/glyph/.github/actions/install@main"
+	m7a := "jobs:\n  a:\n    steps:\n      - {uses: akira-toriyama/glyph/.github/actions/install@v4.0.0, name: '" + main + "'}\n"
+	m7b := "jobs:\n  a:\n    steps:\n      - {uses: actions/checkout@v4, name: '" + main + "'}\n"
+	if refs, unread := scanUses("w.yml", m7a); len(refs) != 1 || refs[0].Ref != "v4.0.0" || len(unread) != 0 {
+		t.Errorf("m7a: refs %+v, unread %+v; want the v4.0.0 reference and nothing unread", refs, unread)
+	}
+	if refs, unread := scanUses("w.yml", m7b); len(refs) != 0 || len(unread) != 1 || !unread[0].Keyed {
+		t.Errorf("m7b: refs %+v, unread %+v; want no reference and one Keyed unread line", refs, unread)
 	}
 }
 
