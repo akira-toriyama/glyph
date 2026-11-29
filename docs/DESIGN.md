@@ -1279,8 +1279,7 @@ pattern's named groups, the built-ins (which outrank a group of the same
 name) and any name `[[note.trailers]]` declares — and literal
 text passes through as the author's own Markdown while every substituted value
 renders as prose, the scope included (§2), with the mention fence run
-over the assembled line. Rejected: rendering the raw first line (machine
-notation in prose, and Breaking Changes already says what `!` says).
+over the assembled line.
 
 **A `$[ … ]` span renders only when EVERY placeholder inside it resolves
 non-empty.** (mutation row `notes-optional-span-always-renders.patch`) When
