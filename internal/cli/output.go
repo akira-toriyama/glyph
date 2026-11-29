@@ -13,9 +13,14 @@ import (
 	"github.com/akira-toriyama/glyph/v6/internal/core"
 )
 
-// stdout carries the payload; stderr carries diagnostics. Everything funnels
-// through these two writers (no bare fmt.Print*, no logging lib) so a caller
-// piping stdout to jq/grep is never polluted. in is the one input stream
+// stdout carries the payload; stderr carries diagnostics. glyph's own writes
+// go through these two writers (no bare fmt.Print*, no logging lib) so a caller
+// piping stdout to jq/grep is never polluted, and so does cobra's stdout (help,
+// the version template, completion scripts): root's SetOut is stdoutFunnel.
+// cobra's stderr is not routed here, since root sets no SetErr; with errors and
+// usage silenced, what still reaches os.Stderr directly is the hidden
+// __complete command's diagnostics ("Completion ended with directive: ...",
+// measured), which a completion script ignores. in is the one input stream
 // (`glyph lint --stdin`). All three are overridable in tests.
 //
 // stderr has a SHAPE, and it is part of the contract: every line is either a
@@ -60,7 +65,6 @@ type stdoutFunnel struct{}
 
 func (stdoutFunnel) Write(b []byte) (int, error) { return out.Write(b) }
 
-// printCompact writes v as one JSON line.
 func printCompact(v any) {
 	fmt.Fprintln(out, string(marshal(v, false)))
 }
@@ -86,12 +90,9 @@ func warnf(format string, a ...any) {
 	fmt.Fprintln(errOut, "::warning::glyph: "+oneLine(fmt.Sprintf(format, a...)))
 }
 
-// errorf emits one GitHub Actions error annotation (::error::) to the
-// diagnostic stream.
-//
-// glyph writes these itself rather than leaving a caller to rebuild them out of
-// the JSON envelope: a finding glyph computed is a finding glyph renders
-// (DESIGN §5, "Stream contract").
+// errorf: glyph writes its ::error:: annotations itself rather than leaving a
+// caller to rebuild them out of the JSON envelope: a finding glyph computed is
+// a finding glyph renders (DESIGN §5, "Stream contract").
 //
 // Ordering is safe by construction: renderError writes the envelope from the
 // exit funnel after the command has returned, so every annotation precedes it

@@ -89,12 +89,12 @@ type packagesVerdict struct {
 // whose pull carried a ^ under haiku/ and a ~ under curry/. The squash's own
 // net diff touches both (as a real squash would); its inner commits exist
 // only in the API, where each one's files say which line it moves.
-func squashAcrossLines(t *testing.T, dir string, number int) (sha string, routes map[string]string) {
+func squashAcrossLines(t *testing.T, dir string) (sha string, routes map[string]string) {
 	t.Helper()
-	sha = testutil.Touch(t, dir, "akira-toriyama", fmt.Sprintf("Add a season and swap an ingredient (#%d)", number), "haiku/season.go", "curry/curry.go")
+	sha = testutil.Touch(t, dir, "akira-toriyama", "Add a season and swap an ingredient (#7)", "haiku/season.go", "curry/curry.go")
 	routes = map[string]string{
-		commitPullsPath(sha): `[` + apiPullRef(number, "2026-09-10T00:00:00Z", sha) + `]`,
-		pullCommitsPath(number): `[` +
+		commitPullsPath(sha): `[` + apiPullRef(7, "2026-09-10T00:00:00Z", sha) + `]`,
+		pullCommitsPath(7): `[` +
 			apiCommit("h1", "akira-toriyama", ":sparkles:(haiku)^ add a season") + `,` +
 			apiCommit("c1", "akira-toriyama", ":bug:~ swap an ingredient") + `]`,
 		commitFilesPath("h1"): apiFiles("haiku/season.go"),
@@ -111,7 +111,7 @@ func squashAcrossLines(t *testing.T, dir string, number int) (sha string, routes
 // next tag of each moving line, config order, prefixed as a tag step needs.
 func TestBumpSinceTagPackagesMoveIndependently(t *testing.T) {
 	dir, _ := packagesRepo(t)
-	_, routes := squashAcrossLines(t, dir, 7)
+	_, routes := squashAcrossLines(t, dir)
 	usePR(t, walkServer(t, routes))
 	t.Chdir(dir)
 
@@ -397,7 +397,7 @@ func TestSinceTagPackagesReleasedOnOneLineStaysReleased(t *testing.T) {
 // union walk — and still pending on curry.
 func TestSinceTagPackagesSquashInnerCommitIsGovernedByItsMergePoint(t *testing.T) {
 	dir, _ := packagesRepo(t)
-	sha, routes := squashAcrossLines(t, dir, 7)
+	sha, routes := squashAcrossLines(t, dir)
 	testutil.Git(t, dir, "akira-toriyama", "tag", "haiku/v0.2.0")
 	later := testutil.Touch(t, dir, "akira-toriyama", ":memo:= document the lines", "README.md")
 	routes[commitPullsPath(later)] = `[]`
@@ -451,7 +451,7 @@ func TestSinceTagPackagesNoFilesAskedWithoutPackages(t *testing.T) {
 // when a tag selects it (goreleaser's tag-time rendering).
 func TestNotesSinceTagPackages(t *testing.T) {
 	dir, _ := packagesRepo(t)
-	_, routes := squashAcrossLines(t, dir, 7)
+	_, routes := squashAcrossLines(t, dir)
 	usePR(t, walkServer(t, routes))
 	t.Chdir(dir)
 
@@ -1368,9 +1368,9 @@ func cappedAtHeld(cc crissCross, last string, aside ...string) map[string]string
 // stood aside for the pull and nothing represented it
 // (TestSinceTagPackagesCappedListingAtAReleasedMergePointIsTruncatedOverACommitThatStoodAside).
 // A commit past the cap that the released branch holds under no sha of its
-// own is governed by the merge point, released on every line; the refusal
-// this arm used to hand down named no line and a tag both lines already sat
-// past (measured 2026-11-24 and again 2026-11-29: exit 4 on the first row
+// own is governed by the merge point, released on every line; a refusal here
+// names no line and a tag both lines already sit past (measured 2026-11-24
+// and again 2026-11-29 with this arm refusing: exit 4 on the first row
 // here; DESIGN §4.1, "The walk is one walk").
 //
 // The rows are what can stand aside for such a pull without making it a

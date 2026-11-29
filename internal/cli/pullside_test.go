@@ -16,8 +16,8 @@ import (
 // §4, "A stacked pull lists what its base landed"): the listing less every
 // commit another pull already landed on the released branch, read back from
 // the listing's fork to HEAD. A stacked pull carries its base pull's commits
-// after the base merges, and read whole the PR side promised what the release
-// walk then refused to give (t-vc8c: glyph-test-2#7 over #6).
+// after the base merges, and read whole the PR side promises what the release
+// walk then refuses to give (t-vc8c: glyph-test-2#7 over #6).
 
 // TestPullSideDropsWhatAnotherPullLanded: #9 is stacked on #1 and lists #1's
 // commits; preview's PR side, bump --pr and notes --pr count #9's own commit
@@ -175,7 +175,7 @@ func TestPullSideReadsAMergedPullAsItsOwn(t *testing.T) {
 	})
 	t.Run("merge-merged", func(t *testing.T) {
 		dir, root := testutil.NewTaggedRepo(t)
-		mp := mergePR(t, dir, "akira-toriyama", 9, ":bug:~ fix a thing")
+		mp := mergePR(t, dir, 9, ":bug:~ fix a thing")
 		usePR(t, walkServer(t, map[string]string{
 			commitPullsPath(mp.Merge): apiMerged(9, mp.Merge),
 			pullCommitsPath(9):        apiListing(apiCommitOn(mp.Branch[0], ":bug:~ fix a thing", root)),

@@ -488,7 +488,7 @@ func TestSinceTagUnboundedWalkRefused(t *testing.T) {
 // usage, never a walk of some other line.
 func TestSinceTagPackagesATagNamesALine(t *testing.T) {
 	dir, _ := packagesRepo(t)
-	_, routes := squashAcrossLines(t, dir, 7)
+	_, routes := squashAcrossLines(t, dir)
 	usePR(t, walkServer(t, routes))
 	t.Chdir(dir)
 
@@ -549,7 +549,7 @@ func TestSinceTagPackagesACandidateTagNamesALine(t *testing.T) {
 	for _, tag := range []string{"haiku/v0.2.0-rc.1", "curry/v0.1.1+build.1", "haiku/nightly"} {
 		testutil.Git(t, dir, "akira-toriyama", "tag", tag)
 	}
-	_, routes := squashAcrossLines(t, dir, 7)
+	_, routes := squashAcrossLines(t, dir)
 	usePR(t, walkServer(t, routes))
 	t.Chdir(dir)
 
@@ -610,7 +610,7 @@ func TestSinceTagPackagesACandidateTagNamesALine(t *testing.T) {
 func TestSinceTagPackagesBelowNothingUnderTheBoundNamesTheBound(t *testing.T) {
 	dir, base := packagesRepo(t)
 	root := testutil.Git(t, dir, "akira-toriyama", "rev-list", "--max-parents=0", "HEAD")
-	_, routes := squashAcrossLines(t, dir, 7)
+	_, routes := squashAcrossLines(t, dir)
 	routes[commitPullsPath(root)] = `[]`
 	routes[commitPullsPath(base)] = `[]`
 	usePR(t, walkServer(t, routes))

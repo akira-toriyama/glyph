@@ -171,11 +171,11 @@ func hookKindArgs(_ *cobra.Command, args []string) error {
 	return err
 }
 
-// resolveHookKinds maps the command's positional arguments to hook kinds. No
-// argument means every kind glyph writes — bare `glyph hook install` is the
-// invocation the fleet's CONTRIBUTING points at, so it must keep working AND
-// must not quietly omit a gate that was added after it was written. A kind
-// named twice is one kind, written and reported once.
+// With no argument, resolveHookKinds returns every kind glyph writes — bare
+// `glyph hook install` is the invocation the fleet's CONTRIBUTING points at,
+// so it must keep working AND must not quietly omit a gate that was added
+// after it was written. A kind named twice is one kind, written and reported
+// once.
 func resolveHookKinds(args []string) ([]hook.Kind, error) {
 	if len(args) == 0 {
 		return hook.Kinds(), nil

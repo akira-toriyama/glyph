@@ -3,8 +3,8 @@ index 13ddf0e..a6546aa 100644
 --- a/internal/cli/cmd_init.go
 +++ b/internal/cli/cmd_init.go
 @@ -124,7 +124,7 @@ func initPath(ctx context.Context) (string, error) {
- 	case errors.Is(err, gitsource.ErrNoRepository):
- 		return configPathAt("."), nil
+ 		}
+ 		return configPathAt(wd), nil
  	case errors.Is(err, errInsideGitDir):
 -		return "", core.Usagef("this directory is inside a git directory, which has no work tree — run glyph init from the checkout's work tree, where every command reads glyph.toml")
 +		return "glyph.toml", nil

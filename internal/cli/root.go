@@ -41,7 +41,7 @@ import (
 //
 // A root context is derived from SIGINT/SIGTERM so a Ctrl-C cancels in-flight
 // work (subprocesses and HTTP requests) rather than orphaning it; once cancelled
-// we restore the default signal disposition so a second Ctrl-C hard-kills.
+// the default signal disposition is restored so a second Ctrl-C hard-kills.
 func Execute() int {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()

@@ -18,14 +18,14 @@ import (
 // declaring commit. extra is appended to [[packages]] as further entries.
 // Every /vN entry sets name: the preset's scope group cannot spell the
 // default `pubsub/v2`, so the file would not load (DESIGN §4.1).
-func majorRepo(t *testing.T, extra string) (dir, base string) {
+func majorRepo(t *testing.T, extra string) (dir string) {
 	t.Helper()
 	dir = testutil.NewPackagesRepo(t, "\n[[packages]]\npath = \"pubsub\"\n\n[[packages]]\npath = \"pubsub/v2\"\nname = \"pubsub-v2\"\n"+extra, map[string]string{
 		"pubsub/pubsub.go": "package pubsub\n", "pubsub/v2/pubsub.go": "package pubsub\n",
 	})
 	testutil.Git(t, dir, "akira-toriyama", "tag", "pubsub/v1.9.1")
 	testutil.Git(t, dir, "akira-toriyama", "tag", "pubsub/v2.7.0")
-	return dir, testutil.Git(t, dir, "akira-toriyama", "rev-parse", "HEAD")
+	return dir
 }
 
 // TestBumpMajorSubdirectoryLinesShareThePrefix: a fix under pubsub/ steps
@@ -34,7 +34,7 @@ func majorRepo(t *testing.T, extra string) (dir, base string) {
 // neither reading the other's (mutation rows
 // major-subdirectory-kept-in-the-tag-prefix, line-reads-tags-of-every-major).
 func TestBumpMajorSubdirectoryLinesShareThePrefix(t *testing.T) {
-	dir, _ := majorRepo(t, "")
+	dir := majorRepo(t, "")
 	s1 := testutil.Touch(t, dir, "akira-toriyama", ":bug:~ fix the v1 client", "pubsub/client.go")
 	s2 := testutil.Touch(t, dir, "akira-toriyama", ":sparkles:^ add keep alive support", "pubsub/v2/keepalive.go")
 	usePR(t, walkServer(t, map[string]string{commitPullsPath(s1): `[]`, commitPullsPath(s2): `[]`}))
@@ -85,7 +85,7 @@ func TestBumpMajorSubdirectoryAloneReadsItsMajor(t *testing.T) {
 // v2 line's rolling draft is updated by the v2 line and never deleted as
 // the v1 line's stray (mutation row line-reads-tags-of-every-major).
 func TestReleaseMajorSubdirectoryFloorAndDraftsPerMajor(t *testing.T) {
-	dir, _ := majorRepo(t, "")
+	dir := majorRepo(t, "")
 	s1 := testutil.Touch(t, dir, "akira-toriyama", ":bug:~ fix the v1 client", "pubsub/client.go")
 	s2 := testutil.Touch(t, dir, "akira-toriyama", ":sparkles:^ add keep alive support", "pubsub/v2/keepalive.go")
 	var writes []apiWrite
@@ -123,7 +123,7 @@ func TestLockedLineRefusesAMajorStep(t *testing.T) {
 		"free sibling": {"pubsub/breaking.go", "declares as its own package"},
 	} {
 		t.Run(name, func(t *testing.T) {
-			dir, _ := majorRepo(t, "")
+			dir := majorRepo(t, "")
 			sha := testutil.Touch(t, dir, "akira-toriyama", ":boom:! drop the old API", tc.path)
 			usePR(t, walkServer(t, map[string]string{commitPullsPath(sha): `[]`}))
 			t.Chdir(dir)
@@ -147,7 +147,7 @@ func TestLockedLineRefusesAMajorStep(t *testing.T) {
 		}
 	})
 	t.Run("preview says what CI will say", func(t *testing.T) {
-		dir, _ := majorRepo(t, "")
+		dir := majorRepo(t, "")
 		usePR(t, walkServer(t, map[string]string{
 			pullCommitsPath(9):    `[` + apiCommit("b1", "akira-toriyama", ":boom:! drop the old API") + `]`,
 			commitFilesPath("b1"): apiFiles("pubsub/v2/breaking.go"),
@@ -164,7 +164,7 @@ func TestLockedLineRefusesAMajorStep(t *testing.T) {
 // releases as pubsub/v3.0.0 whatever the level — the line holds nothing
 // below its major — and the untagged remedy names that tag.
 func TestLockedLineFirstReleaseIsItsMajor(t *testing.T) {
-	dir, _ := majorRepo(t, "\n[[packages]]\npath = \"pubsub/v3\"\nname = \"pubsub-v3\"\n")
+	dir := majorRepo(t, "\n[[packages]]\npath = \"pubsub/v3\"\nname = \"pubsub-v3\"\n")
 	testutil.Touch(t, dir, "akira-toriyama", ":bug:~ start the v3 client", "pubsub/v3/client.go")
 	// An untagged line walks the whole history, so every commit is asked about.
 	routes := map[string]string{}
@@ -188,7 +188,7 @@ func TestLockedLineFirstReleaseIsItsMajor(t *testing.T) {
 // alone, pubsub/v1.9.1 selects pubsub alone; --current off the selected
 // line's major is the caller's mistake (2).
 func TestSinceTagSelectsTheLineByMajor(t *testing.T) {
-	dir, _ := majorRepo(t, "")
+	dir := majorRepo(t, "")
 	s1 := testutil.Touch(t, dir, "akira-toriyama", ":bug:~ fix the v1 client", "pubsub/client.go")
 	s2 := testutil.Touch(t, dir, "akira-toriyama", ":sparkles:^ add keep alive support", "pubsub/v2/keepalive.go")
 	usePR(t, walkServer(t, map[string]string{commitPullsPath(s1): `[]`, commitPullsPath(s2): `[]`}))

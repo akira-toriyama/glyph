@@ -338,7 +338,8 @@ func (v packageRelease) pathReason() (path, reason string) { return v.Path, v.Re
 
 // packagesReason is the one producer of the reason a packages verdict
 // carries — bump's and release's, the sentence release.yml reads: each line's
-// `path: reason`, joined by "; ", wrapped by everyLineNone when no line moves.
+// `path: reason`, joined by "; ", inside "no release: every line folds to none
+// (...)" when no line moves.
 func packagesReason[V pathReasoner](verdicts []V, moving int) string {
 	reasons := make([]string, 0, len(verdicts))
 	for _, v := range verdicts {
@@ -347,11 +348,7 @@ func packagesReason[V pathReasoner](verdicts []V, moving int) string {
 	}
 	joined := strings.Join(reasons, "; ")
 	if moving == 0 {
-		return everyLineNone(joined)
+		return "no release: every line folds to none (" + joined + ")"
 	}
 	return joined
-}
-
-func everyLineNone(reasons string) string {
-	return "no release: every line folds to none (" + reasons + ")"
 }

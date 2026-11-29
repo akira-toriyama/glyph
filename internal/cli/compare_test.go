@@ -299,7 +299,7 @@ func TestCompareLinkNeedsAFullShaEnd(t *testing.T) {
 
 	t.Run("per line", func(t *testing.T) {
 		dir, _ := packagesRepo(t)
-		_, routes := squashAcrossLines(t, dir, 7)
+		_, routes := squashAcrossLines(t, dir)
 		usePR(t, dryServer(t, routes))
 		t.Chdir(dir)
 
@@ -439,7 +439,7 @@ func TestCompareLinkEscapesTheBase(t *testing.T) {
 // 200).
 func TestReleasePackagesCompareLinkPerLine(t *testing.T) {
 	dir, _ := packagesRepo(t)
-	_, routes := squashAcrossLines(t, dir, 7)
+	_, routes := squashAcrossLines(t, dir)
 	usePR(t, dryServer(t, routes))
 	t.Chdir(dir)
 
@@ -474,7 +474,7 @@ func TestReleasePackagesCompareLinkPerLine(t *testing.T) {
 // repository's goreleaser step would run) closes with that line's alone.
 func TestNotesPackagesCompareLinkPerLine(t *testing.T) {
 	dir, _ := packagesRepo(t)
-	_, routes := squashAcrossLines(t, dir, 7)
+	_, routes := squashAcrossLines(t, dir)
 	usePR(t, dryServer(t, routes))
 	t.Chdir(dir)
 	head := testutil.Git(t, dir, "akira-toriyama", "rev-parse", "HEAD")
@@ -536,7 +536,7 @@ func TestPackagesCompareLinkNeedsATagBase(t *testing.T) {
 
 	t.Run("an explicit base that is no tag", func(t *testing.T) {
 		dir, base := packagesRepo(t)
-		_, routes := squashAcrossLines(t, dir, 7)
+		_, routes := squashAcrossLines(t, dir)
 		usePR(t, dryServer(t, routes))
 		t.Chdir(dir)
 		head := testutil.Git(t, dir, "akira-toriyama", "rev-parse", "HEAD")

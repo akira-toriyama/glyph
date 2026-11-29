@@ -366,7 +366,7 @@ func TestNotesSinceTagDirectPushUnclaimedIsTheWedge(t *testing.T) {
 // squash-merged afterwards so a cleared walk still has something to release.
 func TestSinceTagWedgeEscapeIsTheOffendingCommit(t *testing.T) {
 	dir, _ := testutil.NewTaggedRepo(t)
-	mp := mergePR(t, dir, "akira-toriyama", 7, "no gitmoji leads this subject", ":bug:(ui)~ polish the menu")
+	mp := mergePR(t, dir, 7, "no gitmoji leads this subject", ":bug:(ui)~ polish the menu")
 	bad, good := mp.Branch[0], mp.Branch[1]
 	later := squashCommit(t, dir, "Fix a crash", 8)
 	testutil.Git(t, dir, "akira-toriyama", "tag", "v0.2.0", bad)

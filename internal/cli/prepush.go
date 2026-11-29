@@ -316,7 +316,6 @@ func prePushRun(ctx context.Context, args []string) error {
 	return nil
 }
 
-// summariseFindings folds the findings onto the one line an annotation is.
 func summariseFindings(fs []bump.Refusal) string {
 	parts := make([]string, 0, len(fs))
 	for _, f := range fs {

@@ -153,10 +153,10 @@ func TestStrayPositionalNamesItsRemedy(t *testing.T) {
 	}
 }
 
-// TestHelpRefusesWhatItCannotResolve: cobra's `help` resolved its topic with
+// TestHelpRefusesWhatItCannotResolve: cobra's `help` resolves its topic with
 // Find, which returns the deepest command and the leftover words without
-// error, so `glyph help nosuch` printed the root's help at 0. A leftover word
-// is now judged by the topic's own Args, as the same words without `help`
+// error, so left to cobra `glyph help nosuch` prints the root's help at 0. A
+// leftover word is judged by the topic's own Args, as the same words without `help`
 // are: a refusal is the one those words give, and the positionals a topic
 // takes (hook install's kinds, hook pre-push's remote and url) leave its help
 // at 0, the bytes its --help prints. A guard that refused every leftover word

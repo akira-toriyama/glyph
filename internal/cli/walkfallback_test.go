@@ -69,7 +69,7 @@ func TestSinceTagUnresolvableMergePointIsWarnedNotExpanded(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			dir, _ := testutil.NewTaggedRepo(t)
-			mp := mergePR(t, dir, "akira-toriyama", 7, ":memo:= document the menu", ":sparkles:(ui)^ add a menu")
+			mp := mergePR(t, dir, 7, ":memo:= document the menu", ":sparkles:(ui)^ add a menu")
 			ref := `[` + apiPullRef(7, "2026-07-20T00:00:00Z", mp.Merge) + `]`
 			srv := walkServer(t, map[string]string{
 				commitPullsPath(mp.Branch[0]): ref,
@@ -142,7 +142,7 @@ func TestSinceTagUnresolvedPullIsNeverFoldedFromItsListing(t *testing.T) {
 
 	t.Run("the listing reaches back past the previous tag", func(t *testing.T) {
 		dir, _ := testutil.NewTaggedRepo(t)
-		mp := mergePR(t, dir, "akira-toriyama", 7, ":sparkles:(ui)^ add a menu", ":memo:= document the menu")
+		mp := mergePR(t, dir, 7, ":sparkles:(ui)^ add a menu", ":memo:= document the menu")
 		// v0.1.1 shipped the pull's first commit already — the release walk then
 		// starts strictly after it, but the pull's listing still begins there.
 		testutil.Git(t, dir, "akira-toriyama", "tag", "v0.1.1", mp.Branch[0])
@@ -378,7 +378,7 @@ func TestJSONCarriesTheCommitsGitHubHadNotIndexed(t *testing.T) {
 	type verdict struct {
 		Unknown *[]walk.UnknownCommit `json:"unknown"`
 	}
-	lagRepo := func(t *testing.T, unclaimed bool) (string, map[string]string, []walk.UnknownCommit) {
+	lagRepo := func(t *testing.T, unclaimed bool) (map[string]string, []walk.UnknownCommit) {
 		dir, _ := testutil.NewTaggedRepo(t)
 		routes := map[string]string{}
 		var want []walk.UnknownCommit
@@ -398,7 +398,7 @@ func TestJSONCarriesTheCommitsGitHubHadNotIndexed(t *testing.T) {
 			lag("akira-toriyama", "no pattern claims this", walk.ArmUnclaimed)
 		}
 		t.Chdir(dir)
-		return dir, routes, want
+		return routes, want
 	}
 	check := func(t *testing.T, want []walk.UnknownCommit, args ...string) {
 		t.Helper()
@@ -416,18 +416,18 @@ func TestJSONCarriesTheCommitsGitHubHadNotIndexed(t *testing.T) {
 	}
 	for _, cmd := range []string{"bump", "notes"} {
 		t.Run(cmd, func(t *testing.T) {
-			_, routes, want := lagRepo(t, true)
+			routes, want := lagRepo(t, true)
 			usePR(t, walkServer(t, routes))
 			check(t, want, cmd, "--since-tag", "--json")
 		})
 	}
 	t.Run("release", func(t *testing.T) {
-		_, routes, want := lagRepo(t, false)
+		routes, want := lagRepo(t, false)
 		usePR(t, dryServer(t, routes))
 		check(t, want, "release", "--dry-run", "--json", "--target", goldenTarget)
 	})
 	t.Run("preview", func(t *testing.T) {
-		_, routes, want := lagRepo(t, false)
+		routes, want := lagRepo(t, false)
 		routes[pullCommitsPath(7)] = `[` + apiCommit("aaa1111", "akira-toriyama", ":bug:~ fix a crash") + `]`
 		usePR(t, walkServer(t, routes))
 		check(t, want, "preview", "--pr", "7", "--json")
@@ -438,7 +438,8 @@ func TestJSONCarriesTheCommitsGitHubHadNotIndexed(t *testing.T) {
 	t.Run("merge", func(t *testing.T) {
 		for _, cmd := range []string{"bump", "notes"} {
 			t.Run(cmd, func(t *testing.T) {
-				dir, routes, want := lagRepo(t, false)
+				routes, want := lagRepo(t, false)
+				dir := "." // lagRepo chdirs into the repository
 				testutil.Git(t, dir, "akira-toriyama", "checkout", "-q", "-b", "topic")
 				testutil.Commit(t, dir, "akira-toriyama", ":sparkles:^ add a flag")
 				routes[commitPullsPath(headSHA(t, dir))] = `[]`
@@ -618,7 +619,7 @@ func TestSinceTagNonGitmojiPRTitleCountsNoneWhenDark(t *testing.T) {
 // to make the claim true — the tempting "fix", and one that would undo t-7zt7.
 func TestSinceTagMergeCommitReproducesVerdictWhenFullyDark(t *testing.T) {
 	dir, _ := testutil.NewTaggedRepo(t)
-	mp := mergePR(t, dir, "akira-toriyama", 3, ":sparkles:(ui)^ add a menu", ":memo:= document the menu")
+	mp := mergePR(t, dir, 3, ":sparkles:(ui)^ add a menu", ":memo:= document the menu")
 	ref := `[` + apiPullRef(3, "2026-07-20T00:00:00Z", mp.Merge) + `]`
 	live := map[string]string{
 		commitPullsPath(mp.Merge): ref,

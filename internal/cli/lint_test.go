@@ -583,7 +583,7 @@ func TestLintPRTitle(t *testing.T) {
 	// to land its own subject (glyph-test-2 #27, #28), so only that count skips
 	// the title; none is unmeasured and judged like two.
 	commit := apiCommit("a1", "akira-toriyama", ":bug:~ fix a")
-	merge := apiMergeCommit("m1", "akira-toriyama", "Merge branch 'main' into topic")
+	merge := apiMergeCommit("m1", "Merge branch 'main' into topic")
 	for _, row := range []struct {
 		name, listing string
 		judged, zero  bool
@@ -637,7 +637,7 @@ func TestLintPRTitle(t *testing.T) {
 	capped := make([]string, github.PullCommitsCap)
 	capped[0] = commit
 	for i := 1; i < len(capped); i++ {
-		capped[i] = apiMergeCommit(fmt.Sprintf("m%03d", i), "akira-toriyama", "Merge branch 'main' into topic")
+		capped[i] = apiMergeCommit(fmt.Sprintf("m%03d", i), "Merge branch 'main' into topic")
 	}
 	cappedListing := "[" + strings.Join(capped, ",") + "]"
 	t.Run("capped listing of one commit and merge commits, bad title", func(t *testing.T) {
