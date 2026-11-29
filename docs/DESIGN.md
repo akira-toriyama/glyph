@@ -21,8 +21,8 @@ prefix is visual convention the patterns may or may not require. The problem,
 and the PR-resolution hop, are unchanged.
 
 **The sigil beside the leading `:code:` is the type, not the gitmoji.** The rule
-that gitmoji drives classification/semver was the first of two inversions from
-the prior house convention *(v1 — superseded by §2's sigil)*: previously the
+that gitmoji drives classification/semver *(v1 — superseded by §2's sigil)* was
+the first of two inversions from the prior house convention: previously the
 Conventional type decided the bump and the gitmoji was stripped before parsing.
 In v1 the leading `:code:` *was* the type; in v2 the sigil beside it is.
 
@@ -31,10 +31,11 @@ In v1 the leading `:code:` *was* the type; in v2 the sigil beside it is.
 the prior house convention, the one thing a post-squash history reader
 structurally cannot do, and the reason a self-built tool is justified.
 
-**The only permitted external dependencies are cobra and go-toml.** Only
-permitted external dependencies: cobra (the CLI frame, per house pattern; its
-flag package pflag rides along as a direct require) and go-toml (the
-`glyph.toml` decoder). The v1 gitmoji spec dataset left with the embedded table.
+**The only permitted external dependencies are cobra, with its pflag, and
+go-toml.** Only permitted external dependencies: cobra (the CLI frame, per house
+pattern; its flag package pflag rides along as a direct require) and go-toml
+(the `glyph.toml` decoder). The v1 gitmoji spec dataset left with the embedded
+table.
 
 ## 2. Commit format
 
@@ -5481,12 +5482,13 @@ fleet-distributable because it names no draft (the arithmetic holds whether the
 next release is a draft or a hand-cut tag) and skips its only unbounded input,
 the pending walk, on a repo with no v* tag.
 
-**`goreleaser.yml` is glyph's own tag-driven release workflow and attestation
-signer.** glyph's OWN tag-driven GoReleaser workflow is `goreleaser.yml` — also
-the attestation signer identity from v0.3.0 on. Beside the install action ships
-a second composite action, `.github/actions/release-notes` (below): the tag-time
-notes rule, which `goreleaser.yml` runs over the binary it built and a
-hand-tagged repository runs over the installed one.
+**`goreleaser.yml` is glyph's own release workflow and signer, and runs the
+tag-time notes rule.** glyph's OWN tag-driven GoReleaser workflow is
+`goreleaser.yml` — also the attestation signer identity from v0.3.0 on. Beside
+the install action ships a second composite action,
+`.github/actions/release-notes` (below): the tag-time notes rule, which
+`goreleaser.yml` runs over the binary it built and a hand-tagged repository runs
+over the installed one.
 
 **The fleet flipped off git-cliff with no shadow parallel-run; the safety net is
 structural.** The fleet left git-cliff canary-first (`chord`) and flipped
@@ -5677,29 +5679,31 @@ version is derived from `job.workflow_ref` (the tag the caller pinned), so it
 cannot drift from the workflow revision — replacing a hand-bumped
 `glyph-version` default that did drift once (lint.yml sat at v0.4.0 through the
 v0.5.0 tag while callers pinned @v0.5.0); `internal/workflows` tests guard both
-the single-source install and the derived version.
+the single-source install ("The install lives in ONE composite action", above)
+and the derived version.
 
 **The tag-time notes rule lives in the composite action
 `.github/actions/release-notes`.** The tag-time notes rule (§4, the escape tag's
 own release) lives in a second composite action,
-`.github/actions/release-notes`, for the same reason (t-4fpn). `goreleaser.yml`
-runs it over the binary it just built (`uses: $/.github/actions/release-notes`,
-the same self-repository reference — which costs actionlint's check of the
-step's `with:` keys against the action's inputs, read for `./` only;
-`TestGoreleaserRendersItsNotesThroughTheAction` pins the keys on both sides
-instead); a repository that cuts tags by hand runs it over the binary the
-install action verified, by full path at a release tag. `internal/workflows`
-runs the action's step over a stub glyph for every exit, and holds
-`goreleaser.yml` to running the action rather than a walk of its own. When
-t-4fpn measured the fleet (2026-10-26, against the v6.0.0 asset), six such
-repositories — cifail, furrow, mergeprobe, pare, prq, rundiff — each carried
-their own copy of the step: every copy resolved the predecessor with
-`git describe --tags --abbrev=0 HEAD^`, an ancestry walk to the nearest tag that
-takes a release candidate as the base (v3.3.0-rc.2 for v3.3.0, where `below:`
-walks from v3.2.0; furrow's `--exclude '*-*'` variant matches `below:`), and
-every copy failed the job on `3`, leaving an escape tag with no release assets,
-while #306 had fixed glyph's own copy alone on the premise that it was the only
-one. The action is built to replace them; each adopts it by a request task.
+`.github/actions/release-notes`, for the same reason as the install action
+(t-4fpn). `goreleaser.yml` runs it over the binary it just built
+(`uses: $/.github/actions/release-notes`, the same self-repository reference —
+which costs actionlint's check of the step's `with:` keys against the action's
+inputs, read for `./` only; `TestGoreleaserRendersItsNotesThroughTheAction` pins
+the keys on both sides instead); a repository that cuts tags by hand runs it
+over the binary the install action verified, by full path at a release tag.
+`internal/workflows` runs the action's step over a stub glyph for every exit,
+and holds `goreleaser.yml` to running the action rather than a walk of its own.
+When t-4fpn measured the fleet (2026-10-26, against the v6.0.0 asset), six
+repositories that cut tags by hand — cifail, furrow, mergeprobe, pare, prq,
+rundiff — each carried their own copy of the step: every copy resolved the
+predecessor with `git describe --tags --abbrev=0 HEAD^`, an ancestry walk to the
+nearest tag that takes a release candidate as the base (v3.3.0-rc.2 for v3.3.0,
+where `below:` walks from v3.2.0; furrow's `--exclude '*-*'` variant matches
+`below:`), and every copy failed the job on `3`, leaving an escape tag with no
+release assets, while #306 had fixed glyph's own copy alone on the premise that
+it was the only one. The action is built to replace them; each adopts it by a
+request task.
 
 **Two checks bracket the install's download: a release-tag input and the
 reported version.** (t-vw55; both checks run in
