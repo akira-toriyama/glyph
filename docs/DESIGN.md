@@ -901,12 +901,14 @@ property (§5): the hook holds no knowledge, it asks glyph.
 settings.** What stays wrong, and is not claimed fixed: a flag on git's COMMAND
 LINE reaches neither the config nor the environment (measured), so the hook
 judges a per-commit override under the repository's settings.
-`git commit --cleanup=<mode>` is judged under `commit.cleanup`. The rest of
-what stays wrong, and is not claimed fixed, is in the three blocks that follow:
-"`-v` with no editor, and `--no-verbose` under `commit.verbose`, cut
-differently at the hook", "Under an editor without verbose, outside scissors,
-only the hook cuts at a typed cut line" and "An exported `GIT_EDITOR=:` makes
-the hook judge the template git strips" (below).
+`git commit --cleanup=<mode>` is judged under `commit.cleanup`. The rest of what
+stays wrong, and is not claimed fixed, is in the five blocks that follow: "`-v`
+with no editor, and `--no-verbose` under `commit.verbose`, cut differently at
+the hook", "Under an editor without verbose, outside scissors, only the hook
+cuts at a typed cut line", "An exported `GIT_EDITOR=:` makes the hook judge the
+template git strips", "The message encoding gap is stated, not fixed: glyph does
+not transcode the hook's message" and "A git older than `core.commentString`
+ignores the key the hook reads" (below).
 
 **`-v` with no editor, and `--no-verbose` under `commit.verbose`, cut
 differently at the hook.** `-v` with no editor cuts a typed cut line in git and
@@ -1074,16 +1076,17 @@ a workflow is `ci`, a fix inside check.sh is `tooling`, a fix to a test is
 `tests`.
 
 **Some codes are deliberately absent from the dictionary, each for a stated
-reason.** They are listed with the reason each time, so nobody re-adds them as
-an oversight: `:boom:` — breaking is the sigil's job, and a `:boom:` prefix
-repeats `!` while hiding the kind (a removal that breaks is `:fire:!`, a
-feature that breaks is `:sparkles:!`; README's example moved accordingly);
-`:globe_with_meridians:` — the fleet is English only with no stored
-translations (doc-consistency-policy); `:twisted_rightwards_arrows:` — the
-presets skip merge commits, so nothing is ever written with it;
-`:rotating_light:` as a kind of its own — a warning fix is polish. The rest of
-gitmoji's 75 that the fleet never used (`:poop:`, `:beers:`, `:egg:` …) are
-neither entries nor absorbed: absence is the whole statement.
+reason; for the rest the fleet never used, absence is the whole statement.**
+Those with a reason are listed with it each time, so nobody re-adds them as an
+oversight: `:boom:` — breaking is the sigil's job, and a `:boom:` prefix repeats
+`!` while hiding the kind (a removal that breaks is `:fire:!`, a feature that
+breaks is `:sparkles:!`; README's example moved accordingly);
+`:globe_with_meridians:` — the fleet is English only with no stored translations
+(doc-consistency-policy); `:twisted_rightwards_arrows:` — the presets skip merge
+commits, so nothing is ever written with it; `:rotating_light:` as a kind of its
+own — a warning fix is polish. The rest of gitmoji's 75 that the fleet never
+used (`:poop:`, `:beers:`, `:egg:` …) are neither entries nor absorbed: absence
+is the whole statement.
 
 **The dictionary's renderability has an oracle: GitHub's `GET /emojis` answer.**
 Renderability has an oracle, because the one failure that matters — a listed
@@ -1179,16 +1182,18 @@ release body), `internal/preview`'s `rank`/`icon` (the pull request is told it
 (any word but `major` reads as false, fleet-wide). None of those is a failure
 anyone would see.
 
-**A non-excluded commit no pattern claims refuses the WHOLE range.** (ratified
-Q2; mutation row `bump-unmatched-commit-folds-as-silent-none.patch`) Folded as
-none instead, a commit stops existing for versioning the moment someone's regex
-misses it — the silent hole v2 exists to close. A commit an `unlandable` pattern
-claims is refused the same way (§2), with that pattern's reason as the refusal's
-detail. The refusal is the lint class (exit 3), walks the whole range before it
-goes out (one red run carries every finding — the v1 three-red-runs incident,
-kept fixed), and is exempted exactly twice: `exclude_authors` (checked BEFORE
-matching — mutation row `bump-author-exclusion-waits-for-a-match.patch`) and
-the release walk's API-lag fallback (§4 — a squash subject during lag is not a
+**A non-excluded commit that no pattern claims, or that an `unlandable` pattern
+claims, refuses the WHOLE range.** A non-excluded commit no pattern claims
+refuses the WHOLE range (ratified Q2; mutation row
+`bump-unmatched-commit-folds-as-silent-none.patch`): folded as none instead, a
+commit stops existing for versioning the moment someone's regex misses it — the
+silent hole v2 exists to close. A commit an `unlandable` pattern claims is
+refused the same way (§2), with that pattern's reason as the refusal's detail.
+The refusal is the lint class (exit 3), walks the whole range before it goes out
+(one red run carries every finding — the v1 three-red-runs incident, kept
+fixed), and is exempted exactly twice: `exclude_authors` (checked BEFORE
+matching — mutation row `bump-author-exclusion-waits-for-a-match.patch`) and the
+release walk's API-lag fallback (§4 — a squash subject during lag is not a
 message anyone wrote, so it is dropped and recorded in the walk facts, never a
 refusal).
 
@@ -1437,9 +1442,9 @@ tag.** A backslash makes the opener behind it text, as at GitHub, and inside an
 open tag it does not, as in HTML.
 
 **No construct may be open where a placeholder begins, under any reading of
-spans and earlier placeholders.** The loader sees no commit, so it reads an
-optional span as rendered and as dropped and an earlier placeholder as a value
-and as empty, and nothing may be open under any of those readings.
+optional spans and earlier placeholders.** The loader sees no commit, so it
+reads an optional span as rendered and as dropped and an earlier placeholder as
+a value and as empty, and nothing may be open under any of those readings.
 
 **A closed construct, a `<` no tag starts at, an escaped or trailing opener and
 `@$author` load.** What loads, measured with the same values: a construct the
@@ -1880,18 +1885,18 @@ refused there whenever the release it runs behind was published from glyph's
 own verdict: the max-fold is monotone, and that release's range held this one.
 
 **The floor's refusal lists every published release at or above the computed
-version, and each escape.** What the refusal says is the operator's only guide
-off the floor, and its old text misled (t-hrfr case R4, 2026-11-27, on
-glyph-test-2: stray published releases v6.90.0 and v6.91.0 above a v0.1.x line).
-It said a deleted release's tag is permanently burned and offered "bump past
-it", which has no means: no flag sets the version, and no sigil steps a 0.1.x
-line past v6.91.0. One of three cold readers acted correctly — one refused to
-delete because of the burn and planned a bump to v6.92.0, one handed the
-decision back, one deleted v6.91.0 alone and left v6.90.0 as the next refusal.
-The burn is conditional: with immutable releases off, deleting a stray with its
-tag clears the floor (measured the same day on glyph-test-2: `release --dry-run`
-after the deletion drafted v0.1.1 at exit 0); with them on, a deleted release's
-tag name can never be reused (GitHub's rule; the hub's
+version, and each escape that has a means.** What the refusal says is the
+operator's only guide off the floor, and its old text misled (t-hrfr case R4,
+2026-11-27, on glyph-test-2: stray published releases v6.90.0 and v6.91.0 above
+a v0.1.x line). It said a deleted release's tag is permanently burned and
+offered "bump past it", which has no means: no flag sets the version, and no
+sigil steps a 0.1.x line past v6.91.0. One of three cold readers acted correctly
+— one refused to delete because of the burn and planned a bump to v6.92.0, one
+handed the decision back, one deleted v6.91.0 alone and left v6.90.0 as the next
+refusal. The burn is conditional: with immutable releases off, deleting a stray
+with its tag clears the floor (measured the same day on glyph-test-2:
+`release --dry-run` after the deletion drafted v0.1.1 at exit 0); with them on,
+a deleted release's tag name can never be reused (GitHub's rule; the hub's
 `docs/immutable-releases-hardening.md`), and the floor, reading only the
 releases listing, cannot see a burned name. So the refusal lists every published
 release at or above the computed version, since one cleared alone leaves the
@@ -2493,22 +2498,22 @@ pull in the window as a rule: a pull cut from the tip pays nothing
 every push.
 
 **Past `walkCap` commits the PR side reads nothing back and warns once; under
-it, at most 200 lookups.** The PR side's window grows with the pull's staleness
-and serves no release, so it is bounded where the untagged arm is (§4.1, "Only
-the untagged arm is capped"): past `walkCap` (200) commits — the union of the
-listing's fork windows, a commit two forks reach counted once
-(`TestPullSideCapCountsTheUnionOfItsForkWindows`, mutation row
-`pr-side-cap-counts-a-commit-per-fork-window`) — nothing is read back, and one
-warning says the listing is read whole and a commit another pull landed may
-count as this pull's own, with the remedy a pull still open has — a rebase onto
-the released branch moves the fork — and none for a merged pull, whose window
-only grows (`TestPullSideStaleBeyondTheCapReadsNothingBack`, mutation row
-`pr-side-reads-back-past-the-cap`). Under the bound the PR side costs at most
-200 lookups and one listing per pull that resolves, beside the pull's own: 401
-requests where every commit behind the pull is a merge point, and one more for
-each further page of a listing past 100 commits, three pages at GitHub's cap of
-250 (`TestPullSidePriceAtTheBound`: 402, one listing of 101) — of the Actions
-token's 1,000 an hour, beside the pending walk's own.
+it, at most 200 lookups and one listing per pull that resolves.** The PR side's
+window grows with the pull's staleness and serves no release, so it is bounded
+where the untagged arm is (§4.1, "Only the untagged arm is capped"): past
+`walkCap` (200) commits — the union of the listing's fork windows, a commit two
+forks reach counted once (`TestPullSideCapCountsTheUnionOfItsForkWindows`,
+mutation row `pr-side-cap-counts-a-commit-per-fork-window`) — nothing is read
+back, and one warning says the listing is read whole and a commit another pull
+landed may count as this pull's own, with the remedy a pull still open has — a
+rebase onto the released branch moves the fork — and none for a merged pull,
+whose window only grows (`TestPullSideStaleBeyondTheCapReadsNothingBack`,
+mutation row `pr-side-reads-back-past-the-cap`). Under the bound the PR side
+costs at most 200 lookups and one listing per pull that resolves, beside the
+pull's own: 401 requests where every commit behind the pull is a merge point,
+and one more for each further page of a listing past 100 commits, three pages at
+GitHub's cap of 250 (`TestPullSidePriceAtTheBound`: 402, one listing of 101) —
+of the Actions token's 1,000 an hour, beside the pending walk's own.
 
 **The PR side pays twice for its overlap with preview's pending walk.**
 preview's pending walk reads the range's merge points on its own account; the
@@ -2968,8 +2973,9 @@ on 2.39.5, 2.54 and 2.56 and any name git does not know on 2.56 (measured
 2026-11-15; the same two tests, mutation row
 `revision-resolved-through-an-unreadable-object-names-no-commit`).
 
-**The `error:` line of a typed revision's exit 1 is read as severity, never as
-message.** Three consequences follow, one of them guarded. Under git 2.39 and
+**The `error:` line of a typed revision's exit 1 is read as severity, and
+git 2.39 and earlier can write none.** Three consequences follow from reading an
+exit 1 by whether it carries the line, one of them guarded. Under git 2.39 and
 earlier a typed revision whose resolution crosses a fan-out directory git cannot
 open (mode 000) is 2, naming no commit, wherever that git exits 1 without a
 line, the limit above: `v0.1.0^0` over the tagged commit's directory, and
@@ -3144,13 +3150,13 @@ and `notes` alike (`notes` has no fold: before the walk judged its own commits
 it left such a commit out of every section, or rendered its raw subject under a
 `[[note.sections]]` entry that claimed its author).
 
-**The walk's refusal goes out once the whole range is walked, outranking a read
-failure and the incomplete-walk refusal.** The refusal goes out once the whole
-range is walked, every refused commit in `details` and every wedge's escape in
-the sentence, and a refusal already found outranks a later failure to read the
-rest (the walk that stopped at the first refusal never read past it either). It
-precedes the incomplete-walk refusal (§4, exit 4): a range the walk refuses to
-version is not a range it hands a verdict on.
+**The walk's refusal goes out once the whole range is walked, outranking a later
+read failure and the incomplete-walk refusal.** The refusal goes out once the
+whole range is walked, every refused commit in `details` and every wedge's
+escape in the sentence, and a refusal already found outranks a later failure to
+read the rest (the walk that stopped at the first refusal never read past it
+either). It precedes the incomplete-walk refusal (§4, exit 4): a range the walk
+refuses to version is not a range it hands a verdict on.
 
 **The fold's authoring remedy is kept for `--range` and `--pr`.** The fold's
 authoring remedy (fix the message, add a pattern) is kept for `--range` and
@@ -3285,15 +3291,15 @@ never ignore it. The decisions below are ratified so that each task inherits
 them instead of re-deriving them; the paragraphs that describe measured
 behaviour say so, and the rest is the design.
 
-**A package is a declared subtree with its own version line; the walk is
-unchanged.** A *package* is a declared subtree of the repository with its own
-version line: its own tags, its own walk base, its own rolling draft. Everything
-§4 says about the walk — footprints, the covered ledger, the incomplete-walk
-refusal, the wedge — is about *which commits are unreleased*, and none of it
-changes; what packages add is one question asked of every walked commit before
-the fold, *which line does this commit move?*, and then the fold, the version
-step and the draft convergence run once per line. README "Packages" shows the
-declaration, and `glyph init` writes it as a commented paragraph.
+**A package is a declared subtree with its own version line; nothing §4 says
+about the walk changes.** A *package* is a declared subtree of the repository
+with its own version line: its own tags, its own walk base, its own rolling
+draft. Everything §4 says about the walk — footprints, the covered ledger, the
+incomplete-walk refusal, the wedge — is about *which commits are unreleased*,
+and none of it changes; what packages add is one question asked of every walked
+commit before the fold, *which line does this commit move?*, and then the fold,
+the version step and the draft convergence run once per line. README "Packages"
+shows the declaration, and `glyph init` writes it as a commented paragraph.
 
 **A repository with no `[[packages]]` is one line, its verdicts unchanged.** A
 repository with no `[[packages]]` is one line with no name, and every verdict it
@@ -4003,15 +4009,16 @@ a 422.** A re-run clears neither shortfall for certain — a capped listing is
 capped again, and a 422 clears only once GitHub lists the commit — so each
 clause carries its own remedy: the wedge escape per line whose range holds the
 commit (a `<line>` tag at or past the pull's merge point), after a re-run for
-the 422 (the first and last of the three tests in "A file listing GitHub will
-not give at all is a capped listing's shortfall with nothing read", above;
-mutation row `unread-listing-remedy-is-a-rerun`). That escape is the act the
-t-c6r5 sentence above calls the harm, and it is offered knowingly: whoever cuts
-the tag settles the commit's version impact on each line by hand, because glyph
-never reads its files. What t-c6r5 rejected was the escape handed down as the
-gate code — exit 3, blaming the message, over a conclusion the cap had made
-uncertain; here it comes at 4, beside a walk that says it is incomplete, as the
-one remedy left when no input glyph can read supplies the files.
+the 422 (the first and last of the three tests that measured the raw 422 in "A
+file listing GitHub will not give at all is a capped listing's shortfall with
+nothing read", above; mutation row `unread-listing-remedy-is-a-rerun`). That
+escape is the act the t-c6r5 sentence above calls the harm, and it is offered
+knowingly: whoever cuts the tag settles the commit's version impact on each line
+by hand, because glyph never reads its files. What t-c6r5 rejected was the
+escape handed down as the gate code — exit 3, blaming the message, over a
+conclusion the cap had made uncertain; here it comes at 4, beside a walk that
+says it is incomplete, as the one remedy left when no input glyph can read
+supplies the files.
 
 **Attribution is per commit and never per pull.** `GET /pulls/{N}/files` — one
 call, the pull's net diff — was rejected twice over: a pull touching two
@@ -4074,21 +4081,20 @@ history, mutation row `packages-walk-refuses-a-commit-every-line-released`).
 **A capped listing at a released merge point truncates only over an
 unrepresented, unreleased commit.** The capped-listing arm asks the same
 question, in which lines a sha is unreleased, of a pull GitHub listed at its 250
-cap. What such a listing leaves
-unread is the pull's commits past the cap, and each is unreleased only where its
-governing identity is: one the released branch holds under no sha of its own is
-governed by the pull's merge point, so it is unreleased on the lines whose range
-holds the merge point; one the branch holds under its own sha is in the walk's
-log — counted there under that sha, or standing aside for the pull — and is
-unreleased on the lines whose range holds it. When some line's range holds the
-merge point — always on the single line — the truncation is recorded at the
-expansion, unchanged. When none does, the answer waits for the walk's close
-(`walk.closeCapped`), because whether another expansion represented a commit
-that stood aside is known only then. With no commit that stood aside for the
-pull left both unrepresented and unreleased on some line, the listing is no
-truncation: the walk is complete, and one notice — the pull, the cap, and that
-every line has released its merge point — replaces the cap warning, whose "may
-be missing from the verdict" would be false
+cap. What such a listing leaves unread is the pull's commits past the cap, and
+each is unreleased only where its governing identity is: one the released branch
+holds under no sha of its own is governed by the pull's merge point, so it is
+unreleased on the lines whose range holds the merge point; one the branch holds
+under its own sha is in the walk's log — counted there under that sha, or
+standing aside for the pull — and is unreleased on the lines whose range holds
+it. When some line's range holds the merge point — always on the single line —
+the truncation is recorded at the expansion, unchanged. When none does, the
+answer waits for the walk's close (`walk.closeCapped`), because whether another
+expansion represented a commit that stood aside is known only then. With no
+commit that stood aside for the pull left both unrepresented and unreleased on
+some line, the listing is no truncation: the walk is complete, and one notice —
+the pull, the cap, and that every line has released its merge point — replaces
+the cap warning, whose "may be missing from the verdict" would be false
 (`TestSinceTagPackagesCappedListingAtAReleasedMergePointIsNotAShortfall` builds
 the row; mutation row
 `packages-walk-refuses-a-capped-listing-at-a-released-merge-point`). Otherwise
@@ -4100,9 +4106,9 @@ builds the row; mutation row
 `packages-walk-drops-a-commit-that-stood-aside-for-a-capped-listing-at-a-released-merge-point`).
 A commit that stood aside and every line has released — a merge-merged pull's
 own branch commits under a released merge commit, a rebase's copies — is behind
-every line's tag and makes no truncation (mutation row
-`packages-walk-refuses-a-capped-listing-at-a-released-merge-point-over-a-commit-every-line-released`,
-whose row the two tests above build too).
+every line's tag and makes no truncation (the first of the two tests above
+builds this row too; mutation row
+`packages-walk-refuses-a-capped-listing-at-a-released-merge-point-over-a-commit-every-line-released`).
 Before this the arm recorded every capped listing: on the criss-cross above,
 with the held commit the squash of a pull listed at the cap, `release --dry-run`
 exited 4 on "cut a tag at or past what the walk cannot read, merged pull
@@ -4369,10 +4375,10 @@ that must not act (mutation rows
 `release-packages-scalar-verdict-describes-one-line.patch`).
 
 **Under packages the top-level `commits` lists every participating commit;
-`notes` mirrors the shape.** With packages declared, the top-level `commits`
-lists every **participating** commit — a shared-only `=` among them, in no line
-but read — and `notes`' verdict mirrors the shape:
-`packages: [{path, sections}]` with the top-level `sections` empty.
+`notes`' verdict leaves its top-level `sections` empty.** With packages
+declared, the top-level `commits` lists every **participating** commit — a
+shared-only `=` among them, in no line but read — and `notes`' verdict mirrors
+the shape: `packages: [{path, sections}]` with the top-level `sections` empty.
 
 **On stdout, `bump` prints a tag per moving line and `notes` a body per line.**
 On stdout, `bump` prints the next **tag** of every line that moves, one per line
@@ -4519,9 +4525,9 @@ deleted (measured 2026-10-04 with the `DELETE` of curry's residual answered 422
 **Residual drafts go before the strays.** The residuals still go before the
 strays, write-first one step on: they are the verdict of the lines that fold to
 none and the strays are bookkeeping, so a run that an interrupt cuts short — an
-interrupt is never absorbed — has spent itself on the verdict first (the test "A
-failed residual is answered only once every other delete has been tried" names
-holds this order too; mutation row
+interrupt is never absorbed — has spent itself on the verdict first (the test
+named under "A failed residual is answered only once every other delete has been
+tried", above, holds this order too; mutation row
 `release-packages-strays-go-before-the-residuals.patch`).
 
 **The bare line tries every residual; its maintained none gives the packages
@@ -4864,7 +4870,7 @@ passed, while `lint --range` under the same config refused a commit under
 `TestPackagePathsAskGitNotTheFilesystem`, and
 `TestDoctorPackagePathsAgreeWithAttribution` holds the two answers together;
 mutation row `doctor-package-paths-ask-the-filesystem`). `internal/cli` lists
-the trees (`gitsource.HeadTrees`) beside the hooks directory, as every doctor
+HEAD's trees (`gitsource.HeadTrees`) beside the hooks directory, as every doctor
 subprocess is.
 
 **A submodule's gitlink counts as a directory HEAD records, on purpose.**
@@ -5068,18 +5074,18 @@ the embedded bytes only for its diff summary of a stale hook (#81).
 a type (`.github/`), hence no runtime code, no importers, and nothing in it that
 ships.
 
-**`internal/testutil` is test-only, imports nothing above `internal/config`, and
-holds a fixture exactly when two packages' tests share it.** `internal/testutil`
-is one home for the hermetic git fixture, because its environment pin is an
-incident-bearing block and verbatim copies quietly lose incidents (a partial
-copy in the hook tests had already lost the maintenance pin). The rule:
-test-only, importable by any package's tests, importing nothing above
-`internal/config`, and holding a fixture exactly when two packages' tests share
-it — the git fixture, since t-gr7f the loaded gemoji config (`Config`) that
-`internal/cli`'s and `internal/walk`'s tests both start from, and the shapes
-other than a regular file (`NotAFileShapes`) that `internal/cli`'s and
-`internal/doctor`'s tests both stage at a glyph.toml path. Nothing shipping
-depends on it.
+**`internal/testutil` is test-only, importable by any package's tests, imports
+nothing above `internal/config`, and holds a fixture exactly when two packages'
+tests share it.** `internal/testutil` is one home for the hermetic git fixture,
+because its environment pin is an incident-bearing block and verbatim copies
+quietly lose incidents (a partial copy in the hook tests had already lost the
+maintenance pin). The rule: test-only, importable by any package's tests,
+importing nothing above `internal/config`, and holding a fixture exactly when
+two packages' tests share it — the git fixture, since t-gr7f the loaded gemoji
+config (`Config`) that `internal/cli`'s and `internal/walk`'s tests both start
+from, and the shapes other than a regular file (`NotAFileShapes`) that
+`internal/cli`'s and `internal/doctor`'s tests both stage at a glyph.toml path.
+Nothing shipping depends on it.
 
 **Exit-code contract** (`internal/core`): `0` ok · `1` no release · `2` usage ·
 `3` convention violation · `4` no trustworthy answer — a failure to reach git,
@@ -5685,8 +5691,8 @@ and the derived version.
 **The tag-time notes rule lives in the composite action
 `.github/actions/release-notes`.** The tag-time notes rule (§4, the escape tag's
 own release) lives in a second composite action,
-`.github/actions/release-notes`, for the same reason as the install action
-(t-4fpn). `goreleaser.yml` runs it over the binary it just built
+`.github/actions/release-notes`, for the same reason (t-4fpn) as the install
+action. `goreleaser.yml` runs it over the binary it just built
 (`uses: $/.github/actions/release-notes`, the same self-repository reference —
 which costs actionlint's check of the step's `with:` keys against the action's
 inputs, read for `./` only; `TestGoreleaserRendersItsNotesThroughTheAction` pins
@@ -6088,12 +6094,13 @@ composite is code the checkout runs — the filesystem walk caught one under
 `.github/actions` that a single listing missed (the D2b review's measurement;
 the `action-files-skip-submodules` row re-breaks it).
 
-**A failed action-file listing or a sparse entry is unread; a deleted tracked
-file is an observed absence.** When git cannot list the action files the check
-is `unknown`, like any unread input; a sparse-checkout entry, tracked but never
-put on disk, is unread too, while a tracked file the working tree deleted is an
-observed absence, as the workflows directory's is under a git-named root
-(mutation rows `doctor-pin-scan-reads-a-deleted-action-as-unread` and
+**A failed action-file listing leaves the pin check `unknown`; a sparse entry is
+unread too, a deleted tracked file an observed absence.** When git cannot list
+the action files the check is `unknown`, like any unread input; a
+sparse-checkout entry, tracked but never put on disk, is unread too, while a
+tracked file the working tree deleted is an observed absence, as the workflows
+directory's is under a git-named root (mutation rows
+`doctor-pin-scan-reads-a-deleted-action-as-unread` and
 `doctor-pin-scan-reads-a-sparse-entry-as-deleted`).
 
 **A defect in a read action file outranks an unlistable workflows path.** A
@@ -6221,13 +6228,13 @@ on (glyph-test-2, 2026-11-04; an empty input reaches `release` as an empty
 `--footer-file`, for which it appends nothing,
 `TestReleaseEmptyFooterAppendsNothing`).
 
-**A caller check judges a pin above its row's bound and, for a stamped build,
-not above its release.** Each table row also names the newest release whose
-reusable declared otherwise (`After`, verified against glyph's own tags by
-`TestCallerDeclarationBoundsMatchReleasedTags` — all 34 plain tags through
-v4.3.0 on 2026-10-05), and a caller is judged when it pins a release tag above
-its row's bound and — for a stamped build, which knows its own release — not
-above that release (mutation row
+**Both caller checks judge a pin above its row's bound and, for a stamped build,
+not above the build's own release.** Each table row also names the newest
+release whose reusable declared otherwise (`After`, verified against glyph's own
+tags by `TestCallerDeclarationBoundsMatchReleasedTags` — all 34 plain tags
+through v4.3.0 on 2026-10-05), and a caller is judged when it pins a release tag
+above its row's bound and — for a stamped build, which knows its own release —
+not above that release (mutation row
 `doctor-caller-checks-trust-a-binary-older-than-the-pin`). Judging every pin by
 the running binary's tables was wrong both ways at adfc5e1: a `lint.yml@v1.0.0`
 caller granting exactly what v1.0.0 declares failed at `3` — crying wolf, on
