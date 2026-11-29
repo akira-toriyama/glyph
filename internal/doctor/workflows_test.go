@@ -112,10 +112,33 @@ func TestScanUsesSkipsBlockScalars(t *testing.T) {
 			body: "jobs:\n  s:\n    if: >0\n    uses: akira-toriyama/glyph/.github/workflows/lint.yml@v0.10.1\n",
 			want: []string{"v0.10.1"},
 		},
+		{
+			name: "p1 a tag before the indicator (`- run: !!str |`) still opens a block",
+			body: "jobs:\n  s:\n    steps:\n      - run: !!str |\n          uses: akira-toriyama/glyph@main\n",
+			want: nil,
+		},
+		{
+			name: "p2 a bare reference under a tagged header is the block's text",
+			body: "jobs:\n  s:\n    steps:\n      - run: !!str |\n          akira-toriyama/glyph/.github/actions/install@main\n",
+			want: nil,
+		},
+		{
+			name: "p6 indentation and chomping behind a tag still open a block",
+			body: "jobs:\n  s:\n    steps:\n      - run: !!str |2-\n          uses: akira-toriyama/glyph@main\n",
+			want: nil,
+		},
+		{
+			name: "p7 a tagged plain scalar opens no block, and the step after it is read",
+			body: "jobs:\n  s:\n    steps:\n      - run: !!str echo hi\n      - uses: akira-toriyama/glyph/.github/actions/install@v6.1.0\n",
+			want: []string{"v6.1.0"},
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			refs, _ := scanUses("w.yml", tt.body)
+			refs, unread := scanUses("w.yml", tt.body)
+			if len(unread) != 0 {
+				t.Errorf("scanUses left %+v unread, want the block's text accounted for", unread)
+			}
 			if len(refs) != len(tt.want) {
 				t.Fatalf("scanUses found %d reference(s), want %d: %+v", len(refs), len(tt.want), refs)
 			}
@@ -135,7 +158,10 @@ func TestScanUsesSkipsBlockScalars(t *testing.T) {
 // Actions accepts and runs — folded and literal block scalar, flow mapping,
 // double- and single-quoted key, each at step and at job level (glyph-test-2
 // PR #32, 2026-11-24). Before it, each read as zero references, so a moving
-// ref spelled any of these ways passed workflow-glyph-pins. The last two rows
+// ref spelled any of these ways passed workflow-glyph-pins. The two rows after
+// them are a step after a tagged run: value, plain and block (p7, p8): the
+// tag opens no block of its own, and a block that ends hides nothing after
+// it. The last two rows
 // are a job and a step written under an anchor on the key's or the dash's own
 // line, which an alias then repeats (Actions runs both, glyph-test-2 PR #35):
 // ordinary block YAML, read where it is written.
@@ -158,6 +184,8 @@ func TestScanUsesReadsEverySpellingActionsRuns(t *testing.T) {
 		{"job, flow mapping", jobs + "  call: {uses: " + job + "}\n", 2},
 		{"job, double-quoted key", jobs + "  call:\n    \"uses\": " + job + "\n", 3},
 		{"job, single-quoted key", jobs + "  call:\n    'uses': " + job + "\n", 3},
+		{"p7 step, after a tagged plain run: value", steps + "      - run: !!str echo hi\n      - uses: " + step + "\n", 6},
+		{"p8 step, after a tagged block run: value that ends", steps + "      - run: !!str |\n          echo hi\n      - uses: " + step + "\n", 7},
 		{"job, under an anchored job key", jobs + "  first: &j\n    uses: " + job + "\n  second: *j\n", 3},
 		{"step, under an anchored list item", steps + "      - &s\n        uses: " + step + "\n      - *s\n", 6},
 	}

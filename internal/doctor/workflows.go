@@ -318,8 +318,10 @@ const (
 // explicit `? uses` key with its value on the `:` line, a block or flow value
 // read no other way, a value below an empty uses: (valid YAML, whose run by
 // Actions is unmeasured); (b) text of a block scalar under a key other than
-// uses — one contentLines skips, and a header carrying an anchor is none
-// blockScalarKey reads, so the text below it stays lines of its own; (c) on a
+// uses whose header carries no anchor (carriesAnchor) — one contentLines
+// skips. A header is read behind a tag or an anchor alike, so the text below an
+// anchored one is no line of the workflow either: each reference in it is left
+// to the last loop; (c) on a
 // `key: value` line, or in an entry of a one-line flat flow mapping, whose
 // key is not uses and whose value carries no anchor (carriesAnchor). Any
 // other is unread, quoting its line: the last loop, which names no spelling.
@@ -441,7 +443,7 @@ func scanUses(file, body string) (refs []pinRef, unread []unreadUse) {
 			// leaves the whole line to the last loop.
 			accounted[i] = !open
 		case !uses:
-			if indent, opens := blockScalarKey(line); opens {
+			if indent, opens := blockScalarKey(line); opens && !carriesAnchor(value) {
 				account(i, blockLast(lines, i, indent))
 			} else if !carriesAnchor(value) {
 				account(i, i)
@@ -652,13 +654,16 @@ func contentLines(lines []string, from int) iter.Seq2[int, string] {
 
 // blockScalarKey reports whether a line opens a block scalar (`run: |`,
 // `script: >`, and the `|-` / `|+` / `>-` / `|2` chomping and indentation
-// variants), and at which column its key sits — the column everything deeper
-// belongs to the scalar rather than to the workflow.
+// variants, each also behind a tag, an anchor or both: `run: !!str |`), and at
+// which column its key sits — the column everything deeper belongs to the
+// scalar rather than to the workflow. Whether an anchor leaves the text unread
+// is the caller's to say; here it only opens the block.
 //
 // Only the header is recognised here, never the content: the content is skipped
 // by indentation in contentLines, which is how YAML itself delimits it. A
 // trailing comment after the indicator (`run: | # write the stub`) is legal and
-// does not change the answer, so only the first field is inspected.
+// does not change the answer, so only the first field after the node
+// properties is inspected.
 func blockScalarKey(line string) (int, bool) {
 	trimmed := strings.TrimLeft(line, " \t")
 	if trimmed == "" || strings.HasPrefix(trimmed, "#") {
@@ -677,6 +682,13 @@ func blockScalarKey(line string) (int, bool) {
 		return 0, false
 	}
 	fields := strings.Fields(value)
+	// Node properties come before the content, a tag and an anchor at most one
+	// of each and in either order (YAML 1.2.2 §6.9): `!!str |`, `&a !!str >-`.
+	var props string // the first character of each property passed
+	for len(fields) > 1 && strings.ContainsAny(fields[0][:1], "!&") && !strings.Contains(props, fields[0][:1]) {
+		props += fields[0][:1]
+		fields = fields[1:]
+	}
 	if len(fields) == 0 {
 		return 0, false
 	}
