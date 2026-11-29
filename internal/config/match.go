@@ -65,8 +65,10 @@ type Match struct {
 //
 // The only error is a matched message that yields no usable sigil: the
 // capture is not one of = ~ ^ ! %, or the group captured nothing and the
-// pattern declares no fixed fallback. Both are config bugs surfaced at the
-// first commit that hits them.
+// pattern declares no fixed fallback. Both surface at the first commit that
+// hits them. An empty capture is the message's fault as often as the
+// pattern's (an optional group meets a message with no sigil), so its refusal
+// names both fixes.
 func (c *Config) Match(message string) (Match, error) {
 	for i := range c.Patterns {
 		p := &c.Patterns[i]
@@ -100,7 +102,7 @@ func (c *Config) Match(message string) (Match, error) {
 		case p.fixed != nil:
 			sigil = *p.fixed
 		default:
-			return Match{}, fmt.Errorf("patterns[%d] matched but its %s group captured nothing and no fixed semver_sigil is set", i, sigilGroup)
+			return Match{}, fmt.Errorf("patterns[%d] matched but its %s group captured nothing: write the version sigil where that group sits — or, if this pattern should claim messages that carry none, give it a fixed semver_sigil", i, sigilGroup)
 		}
 
 		return Match{Matched: true, Sigil: sigil, Groups: groups, Warn: p.warn, PatternIndex: i}, nil
@@ -111,11 +113,21 @@ func (c *Config) Match(message string) (Match, error) {
 // submatch is what group gi captured in loc, FindStringSubmatchIndex's
 // answer: "" for no group (gi < 0, participant's answer when none took part)
 // as for one that captured nothing.
+//
+// A capture that ends at a line end leaves that line's CR behind, the rule
+// bump.FirstLine applies to the subject line. A `.` matches `\r`, so over a
+// CRLF message (git keeps the CR only under --cleanup=verbatim) the presets'
+// `(?P<subject>… .+)` would otherwise hand the notes line a subject the
+// FirstLine readers (bump --json, the envelope) never print.
 func submatch(message string, loc []int, gi int) string {
 	if gi < 0 || loc[2*gi] < 0 {
 		return ""
 	}
-	return message[loc[2*gi]:loc[2*gi+1]]
+	start, end := loc[2*gi], loc[2*gi+1]
+	if end > start && message[end-1] == '\r' && (end == len(message) || message[end] == '\n') {
+		end--
+	}
+	return message[start:end]
 }
 
 // participant is the group called name that took part in the match loc

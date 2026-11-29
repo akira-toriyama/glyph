@@ -3,10 +3,12 @@ package cli
 import (
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/akira-toriyama/glyph/v6/internal/testutil"
+	"github.com/akira-toriyama/glyph/v6/internal/walk"
 )
 
 // This file pins the walk's fallback arm (DESIGN §4; internal/walk/expand.go:
@@ -364,6 +366,108 @@ func TestSinceTagUnknownShaFallsBack(t *testing.T) {
 	}
 }
 
+// TestJSONCarriesTheCommitsGitHubHadNotIndexed: each lag ::warning:: names a
+// commit on stderr only, so a --json reader saw a v0.1.1 with nothing to say
+// that GitHub had not indexed what it was read from (t-xr9d). unknown carries
+// exactly the commits those lines name, by full sha and with the arm each
+// took, on every verdict that walks and says them: bump and notes over all
+// three single-parent arms, release and preview over the two that leave the
+// walk complete (an unclaimed one is dropped, and release refuses on it).
+// A walk that met no lag carries no unknown key.
+func TestJSONCarriesTheCommitsGitHubHadNotIndexed(t *testing.T) {
+	type verdict struct {
+		Unknown *[]walk.UnknownCommit `json:"unknown"`
+	}
+	lagRepo := func(t *testing.T, unclaimed bool) (string, map[string]string, []walk.UnknownCommit) {
+		dir, _ := testutil.NewTaggedRepo(t)
+		routes := map[string]string{}
+		var want []walk.UnknownCommit
+		// One commit GitHub knows, so the walk is not the all-unknown shape
+		// a wrong --repo makes, which release refuses.
+		testutil.Commit(t, dir, "akira-toriyama", ":memo:= say so")
+		routes[commitPullsPath(headSHA(t, dir))] = `[]`
+		lag := func(author, message, arm string) {
+			testutil.Commit(t, dir, author, message)
+			sha := headSHA(t, dir)
+			routes[commitPullsPath(sha)] = apiUnknownSHA
+			want = append(want, walk.UnknownCommit{SHA: sha, Arm: arm})
+		}
+		lag("dependabot[bot]", "Bump foo (#5)", walk.ArmExcluded)
+		lag("akira-toriyama", ":bug:~ fix a crash, pushed moments ago", walk.ArmMessage)
+		if unclaimed {
+			lag("akira-toriyama", "no pattern claims this", walk.ArmUnclaimed)
+		}
+		t.Chdir(dir)
+		return dir, routes, want
+	}
+	check := func(t *testing.T, want []walk.UnknownCommit, args ...string) {
+		t.Helper()
+		code, stdout, stderr := runGlyph(t, args...)
+		if code != 0 {
+			t.Fatalf("%v exited %d, want 0\nstderr: %s", args, code, stderr)
+		}
+		got := decodeJSON[verdict](t, stdout)
+		if got.Unknown == nil || !slices.Equal(*got.Unknown, want) {
+			t.Fatalf("%v: unknown = %+v, want %+v\nstdout: %s", args, got.Unknown, want, stdout)
+		}
+		if n := strings.Count(stderr, "is not known to GitHub yet (API lag)"); n != len(want) {
+			t.Fatalf("%v: stderr names %d lagging commit(s), unknown %d — they must be the same commits:\n%s", args, n, len(want), stderr)
+		}
+	}
+	for _, cmd := range []string{"bump", "notes"} {
+		t.Run(cmd, func(t *testing.T) {
+			_, routes, want := lagRepo(t, true)
+			usePR(t, walkServer(t, routes))
+			check(t, want, cmd, "--since-tag", "--json")
+		})
+	}
+	t.Run("release", func(t *testing.T) {
+		_, routes, want := lagRepo(t, false)
+		usePR(t, dryServer(t, routes))
+		check(t, want, "release", "--dry-run", "--json", "--target", goldenTarget)
+	})
+	t.Run("preview", func(t *testing.T) {
+		_, routes, want := lagRepo(t, false)
+		routes[pullCommitsPath(7)] = `[` + apiCommit("aaa1111", "akira-toriyama", ":bug:~ fix a crash") + `]`
+		usePR(t, walkServer(t, routes))
+		check(t, want, "preview", "--pr", "7", "--json")
+	})
+	// A --no-ff merge GitHub has not indexed: no message says what it merged,
+	// so the walk is short and release refuses at 4 instead of emitting a
+	// verdict — bump and notes are the readers that carry it.
+	t.Run("merge", func(t *testing.T) {
+		for _, cmd := range []string{"bump", "notes"} {
+			t.Run(cmd, func(t *testing.T) {
+				dir, routes, want := lagRepo(t, false)
+				testutil.Git(t, dir, "akira-toriyama", "checkout", "-q", "-b", "topic")
+				testutil.Commit(t, dir, "akira-toriyama", ":sparkles:^ add a flag")
+				routes[commitPullsPath(headSHA(t, dir))] = `[]`
+				testutil.Git(t, dir, "akira-toriyama", "checkout", "-q", "main")
+				testutil.Git(t, dir, "akira-toriyama", "merge", "-q", "--no-ff", "-m", "Merge branch 'topic'", "topic")
+				routes[commitPullsPath(headSHA(t, dir))] = apiUnknownSHA
+				want = append(want, walk.UnknownCommit{SHA: headSHA(t, dir), Arm: walk.ArmMerge})
+				usePR(t, walkServer(t, routes))
+				check(t, want, cmd, "--since-tag", "--json")
+				if cmd == "bump" {
+					usePR(t, dryServer(t, routes))
+					if code, _, stderr := runGlyph(t, "release", "--dry-run", "--json", "--target", goldenTarget); code != 4 {
+						t.Fatalf("release over an unindexed merge exited %d, want 4 (the walk is short)\nstderr: %s", code, stderr)
+					}
+				}
+			})
+		}
+	})
+	t.Run("no lag, no key", func(t *testing.T) {
+		dir, base := testutil.NewTaggedRepo(t)
+		testutil.Commit(t, dir, "akira-toriyama", ":bug:~ fix a crash")
+		t.Chdir(dir)
+		code, stdout, stderr := runGlyph(t, "bump", "--range", base+"..HEAD", "--json")
+		if code != 0 || strings.Contains(stdout, `"unknown"`) {
+			t.Fatalf("bump --range = exit %d, want 0 and no unknown key\nstdout: %s\nstderr: %s", code, stdout, stderr)
+		}
+	})
+}
+
 // TestSinceTagFreePrefixBangFallbackIsMajor: no code table classifies the
 // prefix — it is the author's free choice — and the ! sigil alone majors a
 // direct-push fallback commit, so an unknown prefix can never suppress a
@@ -430,10 +534,10 @@ func TestNotesSinceTagUnknownBreakingFallbackHoists(t *testing.T) {
 // buys, against the claim that it makes the dark verdict equal the lit one.
 // Squash guarantees a pull request resolves ALL-OR-NOTHING — one commit on
 // main, and it IS the merge point — but it does NOT guarantee the same verdict
-// with the API dark as with it answering. A multi-commit squash's subject is
-// the PR title, and the fallback classifies that one subject instead of the
-// pull's commits: a :sparkles:+:bug:~ pull titled :bug:~ reads minor live and
-// patch dark.
+// with the API dark as with it answering. The subject of a squash of two or
+// more commits besides merge commits is the PR title, and the fallback
+// classifies that one subject instead of the pull's commits: a
+// :sparkles:+:bug:~ pull titled :bug:~ reads minor live and patch dark.
 //
 // Do NOT golden doctor's prose to pin what squash buys — pin the walk it
 // describes.
@@ -475,10 +579,10 @@ func TestSinceTagSquashMultiCommitDivergesWhenAPIDark(t *testing.T) {
 // TestSinceTagNonGitmojiPRTitleCountsNoneWhenDark is the same divergence at its
 // floor. A PR title carrying no gitmoji at all can still reach main — lint.yml's
 // squash-title step excludes bot pulls, and a repository need not call lint.yml —
-// so under COMMIT_OR_PR_TITLE a multi-commit squash can put a subject no
-// pattern claims on main. Live the pull's commits still decide; dark the
-// subject is dropped from the fold with a warning and the whole release counts
-// none.
+// so under COMMIT_OR_PR_TITLE a squash of two or more commits besides merge
+// commits can put a subject no pattern claims on main. Live the pull's commits
+// still decide; dark the subject is dropped from the fold with a warning and
+// the whole release counts none.
 func TestSinceTagNonGitmojiPRTitleCountsNoneWhenDark(t *testing.T) {
 	dir, _ := testutil.NewTaggedRepo(t)
 	sha := squashCommit(t, dir, "Add a refresh endpoint", 6)

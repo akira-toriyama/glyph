@@ -32,21 +32,15 @@ func newDoctorCmd() *cobra.Command {
 		Use:   "doctor",
 		Short: "Check that this repository satisfies the assumptions glyph's release machinery makes",
 		Long: "doctor answers the question every other glyph command silently assumes: does\n" +
-			"this repository still match the model glyph computes against. The settings it\n" +
-			"reads are invisible from inside a release run, so when one drifts the workflows\n" +
-			"stay green and the verdict is simply wrong, and nothing says a word.\n\n" +
+			"this repository still match the model glyph computes against.\n\n" +
 			"It is READ-ONLY: nothing about the repository, the checkout or the workflows is\n" +
-			"ever modified. Each failing check prints the command that fixes it and leaves\n" +
-			"running it to you.\n\n" +
+			"ever modified. Each failing check prints the command or edit that fixes it\n" +
+			"and leaves making it to you.\n\n" +
 			"The checks, each independent — one it cannot run never stops the others:\n\n" +
 			"  - glyph.toml exists at the checkout's top level and LOADS (valid schema,\n" +
-			"    compilable patterns, a semver_sigil for every match): the config is what\n" +
-			"    every verdict command reads before anything else, so a repository that\n" +
-			"    pins glyph without one has its whole gate down\n" +
+			"    compilable patterns, a semver_sigil for every match)\n" +
 			"  - every [[packages]] path is a directory HEAD records, spelled byte for byte\n" +
-			"    as git records it: a path with no such subtree claims no file, so every\n" +
-			"    commit under the directory meant is attributed to another line or to none —\n" +
-			"    a typo silently moves the verdict\n" +
+			"    as git records it\n" +
 			"  - with [[packages]] declared and no root package (path \".\"), a bare v* tag\n" +
 			"    no declared line holds is advice: such tags baseline no line any more, and\n" +
 			"    the note names the declaration that adopts them. Both package checks\n" +
@@ -54,33 +48,27 @@ func newDoctorCmd() *cobra.Command {
 			"  - the credential can read the repository at all, and what the API itself says\n" +
 			"    about its permissions (never a guess at scopes the API did not report);\n" +
 			"    a credential that could not write releases is advice — only `glyph release`\n" +
-			"    writes, and without the advice the 403 lands after the walk spent its budget\n" +
+			"    writes\n" +
 			"  - squash merging is ENABLED: a squash-merged pull puts exactly ONE commit on\n" +
 			"    main and that commit IS its merge_commit_sha, so it is never half-resolved —\n" +
 			"    no part of it can stand aside for a merge point the walk cannot resolve. The\n" +
-			"    multi-commit landings all have that window. (A dark API is still not free:\n" +
-			"    a MULTI-commit squash carries the PR title — linted by `lint --pr` at the\n" +
-			"    gate, but the fallback still classifies that one subject instead of the\n" +
-			"    pull's commits.)\n" +
+			"    multi-commit landings all have that window.\n" +
 			"  - merge commits / rebase merges are off — advice, not a defect: the walk\n" +
 			"    resolves and expands both (a merge commit from itself, a rebase from its\n" +
 			"    last replayed commit — each what GitHub names merge_commit_sha). What is\n" +
-			"    left is a house convention plus one named, LOUD window per style — a merge\n" +
+			"    left is a recommendation plus one named, LOUD window per style — a merge\n" +
 			"    point GitHub has not indexed yet drops its pull\n" +
 			"    with two warnings (release refuses the incomplete walk at exit 4;\n" +
 			"    bump/notes hand down their verdict without it); a rebase whose listing the\n" +
 			"    walk cannot align — one that dropped a commit it was asked to replay,\n" +
 			"    already upstream or rebased empty — can still fold a replayed commit in\n" +
 			"    twice during API lag.\n" +
-			"    Neither is the silent wrong verdict a failure is reserved for\n" +
 			"  - squash_merge_commit_title=COMMIT_OR_PR_TITLE and\n" +
 			"    squash_merge_commit_message=COMMIT_MESSAGES: these decide whether the commit\n" +
 			"    that lands on main carries a subject the repository's patterns can classify\n" +
 			"  - every `uses: akira-toriyama/glyph/…` in the LOCAL workflows and in every\n" +
-			"    action.yml in the checkout (submodules included) pins a\n" +
-			"    concrete @vX.Y.Z tag (whether the pin is the LATEST release is deliberately\n" +
-			"    NOT checked — glyph-pin-audit.yml in akira-toriyama/.github already owns\n" +
-			"    that question fleet-wide, and two answers to it would be one too many)\n" +
+			"    action.yml / action.yaml in the checkout (submodules included) pins a\n" +
+			"    concrete @vX.Y.Z tag (whether the pin is the LATEST release is not checked)\n" +
 			"  - every caller of a glyph reusable grants the permissions that reusable\n" +
 			"    declares at the release the caller pins: a caller granting less dies as\n" +
 			"    startup_failure before any job runs, which no runtime diagnosis — glyph's\n" +
@@ -95,12 +83,10 @@ func newDoctorCmd() *cobra.Command {
 			"    before the push (it answers once glyph.toml loads; an input set from an\n" +
 			"    expression is could-not-run)\n" +
 			"  - no STALE glyph-written hook is installed (one check per kind: commit-msg,\n" +
-			"    pre-push). Hooks are untracked, so\n" +
-			"    nothing refreshes one: whatever glyph was on PATH the day it was installed\n" +
-			"    froze the exit code it stops a commit on and the arguments it hands lint, and\n" +
-			"    a stale hook still exits 0 — indistinguishable from a clean message. NO hook\n" +
-			"    passes (it is opt-in, and an Actions checkout cannot have one); a hook glyph\n" +
-			"    did not write is advice, because glyph will not overwrite it unasked\n" +
+			"    pre-push). One whose bytes differ from the hook this binary writes fails.\n" +
+			"    NO hook passes (it is opt-in, and an Actions checkout cannot have one); a\n" +
+			"    hook glyph did not write is advice, because glyph will not overwrite it\n" +
+			"    unasked\n" +
 			"  - a current commit-msg hook is also FIRED with a probe message, because\n" +
 			"    byte-identical bytes still prove nothing about the glyph the hook resolves\n" +
 			"    on PATH — the chain is only healthy if the probe comes back with a verdict.\n" +
@@ -112,8 +98,9 @@ func newDoctorCmd() *cobra.Command {
 			"checkout, because a pin is a fact about the tree in front of you — pointing\n" +
 			"--repo elsewhere diagnoses that repository's settings and THIS checkout's pins.\n\n" +
 			"Every check carries a stable machine id — branch on that, never on the prose.\n" +
-			"Exit: 0 = every check passed / 2 = the invocation itself was wrong (a\n" +
-			"malformed --repo, rejected before any request goes out) / 3 = a check\n" +
+			"Exit: 0 = every check passed / 2 = the invocation itself was wrong, rejected\n" +
+			"before any request goes out (no repository to diagnose: no --repo, no\n" +
+			"$GITHUB_REPOSITORY, no GitHub origin; or a malformed --repo) / 3 = a check\n" +
 			"failed (the repository violates a convention glyph enforces, the same class\n" +
 			"as a lint violation) / 4 = every runnable check passed but one could not\n" +
 			"run, which is unverified, not fine / 130 = interrupted.\n" +
@@ -157,7 +144,7 @@ func probeClaimed(ctx context.Context, cfg *config.Config) bool {
 	if cfg == nil {
 		return false
 	}
-	v := cfg.LintAuthoring(cleanup.Apply(doctorProbeMessage, hookCleanupMode(ctx, nil)))
+	v := cfg.LintAuthoring(cleanup.Apply(doctorProbeMessage, hookCleanupMode(ctx, nil)), "")
 	return v.OK
 }
 
@@ -222,7 +209,7 @@ func glyphResolves(ctx context.Context) bool {
 // Current — the one arm whose pass this qualifies — so a checkout with no
 // hook, which is every CI runner, pays no subprocess. nil with a nil error
 // means not read. refless marks the unrecorded remotes whose name git cannot
-// place in a ref, for which set-head is no remedy (review u6-2).
+// place in a ref, for which set-head is no remedy (DESIGN §7).
 func readRemoteHeads(ctx context.Context, prePush hook.Installed) (heads map[string]string, refless map[string]bool, err error) {
 	if prePush.State != hook.Current {
 		return nil, nil, nil
@@ -359,11 +346,12 @@ func doctorRun(ctx context.Context, o doctorOptions) error {
 	// returns, and the probe — whose fire and claim reads hand none back —
 	// through ctx itself (probeAbort). The plain file reads — glyph.toml
 	// (cfgErr), the two hooks, and doctor.Run's own workflow and action files —
-	// take no ctx and carry no signal, so they are not asked. Left unasked, an
-	// interrupted ctx read renders the abort as its check's could-not-run
-	// (exit 4), and an interrupted claim read lets the report finish (exit 0
-	// or 3) — codes the fleet's wrappers read as retryable infra, success or a
-	// violation, on a run the operator stopped.
+	// take no ctx and carry no signal, so they are not asked: a signal landing
+	// in one lets the report finish, and run (root.go) answers 130 for any
+	// code but 0. Left unasked, an interrupted ctx read renders the abort as
+	// its check's could-not-run, and an interrupted claim read lets the report
+	// finish — a report written over a run the operator stopped, which at 0
+	// the fleet's wrappers read as success.
 	if err := firstInterrupt(rerr, herr, terr, tagsErr, treesErr, actionErr, headsErr, probeAbort); err != nil {
 		return err
 	}

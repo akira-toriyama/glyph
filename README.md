@@ -23,7 +23,8 @@ preview — it runs anywhere, not just on rolling-draft repos). See
 
 Squash-and-merge erases history you need. GitHub's
 `squash_merge_commit_title = COMMIT_OR_PR_TITLE` rewrites the squash subject to
-the **PR title** on any multi-commit PR, so the per-commit types are erased from
+the **PR title** on any PR of two or more commits besides merge commits (DESIGN
+§6), so the per-commit types are erased from
 `main`. Every tool that types a release from **commit text** (git-cliff,
 semantic-release, release-please, cocogitto) is fooled by this — a PR titled
 `chore: cleanup` that contained a feature silently ships no minor bump.
@@ -58,9 +59,9 @@ a baseline**.
 
 | command | answer |
 |---|---|
-| `glyph init` | writes a starting `glyph.toml` (`--gemoji` or `--conventional`) at the checkout's top level, from any subdirectory — the file everything else reads; an existing file refuses without `--force` |
-| `glyph lint` | commit-convention gate over `--range`, one `--message`, `--stdin`, or a PR title via `--pr` (the subject a multi-commit squash lands): does one of the repository's patterns claim the message, and does it yield a sigil? |
-| `glyph bump` | the next version — or **"no release"** — from `--range`, `--pr`, or the release-time walk `--since-tag`; a commit no pattern claims refuses the whole range |
+| `glyph init` | writes a starting `glyph.toml` (`--gemoji` or `--conventional`) at the checkout's top level, from any subdirectory — the file lint, bump, notes, preview, release, doctor and hook pre-push read; an existing file refuses without `--force` |
+| `glyph lint` | commit-convention gate over `--range`, one `--message`, `--stdin`, or a PR title via `--pr` (unjudged when the PR holds exactly one commit besides merge commits, whose own subject the squash lands — DESIGN §6): does one of the repository's patterns claim the message, and does it yield a sigil? |
+| `glyph bump` | the next version — or **"no release"** — from `--range`, `--pr`, or the release-time walk `--since-tag`; a commit no pattern claims refuses the whole range. Under `--since-tag` a commit GitHub has not indexed yet (API lag) that no pattern claims counts none and is reported, on stderr and in `--json`'s `unknown`; it does not refuse the range. The published floor is `release`'s check only; `bump` does not read it |
 | `glyph notes` | the release-notes body: `[[note.sections]]` order, one line per commit through the `note.line` template — over `--since-tag`, closed by the range's compare link |
 | `glyph release` | upserts one rolling **draft** release (tag, target, body closed by the range's compare link — `--footer-file` appends a per-repo Markdown footer); publishing — and therefore the tag — stays a human act |
 | `glyph preview` | the whole merge-preview comment for a PR: what merging it does to the version, with the evidence; `--notes` folds the release-notes preview in |
@@ -140,6 +141,13 @@ The flake builds with the Go its locked nixpkgs ships, not with `go.mod`'s
 `toolchain` (`buildGoModule` never downloads a toolchain), so a Go security
 fix reaches this path when `flake.lock` moves to a nixpkgs that carries it.
 
+However glyph got onto the machine, the hooks `glyph hook install` writes, and
+`glyph doctor` where it fires the installed `commit-msg` hook, run whichever
+`glyph` `command -v glyph` finds on `PATH` at that moment, never the binary that
+installed them: with none there, the hook lets the commit through after
+`glyph: not on PATH — skipping the commit-msg lint (CI still enforces it)`, and
+doctor fails its `commit-msg-hook-fires` check.
+
 **GitHub Actions** — either consume a reusable workflow at a pinned release
 tag:
 
@@ -153,7 +161,7 @@ on:
     branches: [main]  # optional — annotates a direct push (exit 3 swallowed there alone; a push it cannot judge still fails)
 permissions:
   contents: read
-  pull-requests: read  # the squash-title lint reads GET /pulls/{n}
+  pull-requests: read  # the squash-title lint reads GET /pulls/{n} and GET /pulls/{n}/commits
 jobs:
   lint:
     uses: akira-toriyama/glyph/.github/workflows/lint.yml@vX.Y.Z  # pin a release tag
@@ -185,15 +193,39 @@ actions are pinned to is not its question.
 glyph init --gemoji     # or --conventional; edit the file freely afterwards
 ```
 
-glyph ships no migration window: a subject no pattern claims is a violation at
-the gate and refuses the release walk, so a repository whose history predates
-the sigil does not teach its grammar to accept the old subjects — it baselines
-the walk with a tag on the last commit before the convention ("Adopting on a
-repository with deep history", below), and the walk never reads past that tag.
+It prints `wrote <path>/glyph.toml (gemoji preset)`. Over an existing file it
+exits 2 and writes nothing: edit that file, or pass `--force` to replace it.
+
+The release walk reads every commit since the highest version tag — the ones
+made before `glyph.toml` existed included — under today's `glyph.toml`, and
+glyph ships no migration window: a commit no pattern claims refuses the walk
+(`bump --since-tag` and `release`, `--dry-run` included, exit 3 with one
+`::error::` per commit). The gate never judges those commits again — it lints
+only what a pull or a push adds — so only the walk needs a base, and a
+repository whose history predates the sigil gives it one rather than teaching
+its grammar to accept the old subjects:
+
+- **A young repository** whose every commit is already convention-shaped (a
+  `:tada:=` bootstrap before the `glyph.toml` commit is) needs no tag. With no
+  version tag the walk starts from `v0.0.0` and reads the whole history, so
+  the first `^` releases `v0.1.0`. That walk asks GitHub about each commit and
+  refuses past 200 of them at exit 4, naming the remedy below.
+- **A repository with deep history** tags the **last commit before the
+  convention** — the parent of the first commit written with a sigil. The
+  walk reads `tag..HEAD`, which leaves the tagged commit out, so a tag on the
+  first convention commit drops that commit from every release. The walk
+  baselines at the highest parseable version tag the released branch holds,
+  so the number must be the highest one: `v0.0.0` on a repository with no
+  version tags (a first `^` above it releases `v0.1.0`), and above the highest
+  existing tag where there are some (`v2.3.1` behind a `v2.3.0`; a lower tag
+  is never the base). Push the tag (`git push origin v0.0.0`) — the walk runs
+  in CI from the checkout's tags, and the draft's compare link needs both
+  ends on GitHub.
 
 **1. Check the repository matches the model:**
 
 ```sh
+export GITHUB_TOKEN="$(gh auth token)"   # doctor reads the repository over the API
 glyph doctor            # read-only; --json for CI
 ```
 
@@ -203,13 +235,31 @@ it every verdict command refuses at exit 2), the squash-merge settings the
 walk assumes, a credential that can read the repository (and, for `release`,
 write it), workflow pins on release tags, caller workflows granting and
 passing what the pinned reusables declare, and the installed hooks (if any)
-written by *this* binary. `glyph doctor --help` lists every check and what
-each one guards. When one of those drifts nothing goes red — the verdict is
-just computed over a repository that no longer matches the model, which is
-exactly what `doctor` exists to catch. Nothing is ever modified. Its exit
-codes are its own subset of the contract, stated in `glyph doctor --help`: a
-failing check is a convention violation, a check that could not run is no
-trustworthy answer — unverified, which is not the same as fine.
+written by *this* binary. `glyph doctor --help` lists every check and its
+severity. When one of those drifts nothing goes red — the verdict is just
+computed over a repository that no longer matches the model, which is exactly
+what `doctor` exists to catch. Its exit codes are its own subset of the
+contract, stated in `glyph doctor --help`.
+
+Success is exit 0 and a summary line with `0 fail` and `0 could not run`.
+Exit 3 is a failed check, printed with its `expected:`, `why:` and `fix:`:
+apply the fix and re-run. Exit 4 is a check that could not run — unverified,
+not fine: with neither `GITHUB_TOKEN` nor `GH_TOKEN` set, GitHub hides the
+repository's merge settings and the five merge-settings checks report
+`unknown`, so export a token that can read the settings, as above. Exit 2 is
+no repository to diagnose: run it in a clone whose `origin` is on GitHub, or
+pass `--repo owner/name`.
+
+The walk assumes squash merges that land `COMMIT_OR_PR_TITLE` with
+`COMMIT_MESSAGES`, and doctor recommends squash-only — merge commits and
+rebase merges off. One call sets all five (each `fix:` line names its own):
+
+```sh
+gh api -X PATCH repos/OWNER/NAME -F allow_squash_merge=true \
+  -F allow_merge_commit=false -F allow_rebase_merge=false \
+  -f squash_merge_commit_title=COMMIT_OR_PR_TITLE \
+  -f squash_merge_commit_message=COMMIT_MESSAGES
+```
 
 **2. Move the lint to the moment you write the message:**
 
@@ -219,14 +269,11 @@ glyph hook install commit-msg      # or name the ones you want
 ```
 
 Two hooks, one gate. `commit-msg` runs `glyph lint --stdin` on the message being
-written. `pre-push` hands git's ref list to `glyph hook pre-push`, which lints the
-commits the push would add that the remote does not already have, and blocks
-**only** when the ref being written is the remote's default branch — anywhere
-else it warns and lets the push through (`glyph hook pre-push --help` says why).
-Neither hook holds a copy of the convention: `glyph hook --help` states what they
-call and what happens without glyph on `PATH`. The verdict `commit-msg` gives is
-the verdict CI will give: glyph
-reduces the message as git's cleanup will before linting it — from the
+written. `pre-push` hands git's ref list to `glyph hook pre-push`, whose --help
+says what it lints and when it blocks. Neither hook holds a copy of the
+convention: `glyph hook --help` states what they call and what happens without
+glyph on `PATH`. The verdict `commit-msg` gives is the verdict CI will give:
+glyph reduces the message as git's cleanup will before linting it — from the
 repository's `commit.cleanup`, `commit.verbose` and comment prefix
 (`core.commentChar`; `auto` is read as `#`), whether an editor runs, and whether
 the commit is a `git merge` (DESIGN §2.1). The gaps are stated rather
@@ -237,6 +284,16 @@ what git cleans by never reaches a hook — a `--cleanup=`, `-v` or
 `--no-verbose` on git's command line among it — so the hook judges those
 commits under the repository's settings, and DESIGN §2.1 lists the cases where
 its verdict and CI's part.
+
+Success is one `<name> hook installed at <path>` line per hook. From then on a
+`git commit` whose message no pattern claims fails, with glyph's exit-3
+envelope on stderr saying what to write instead. `pre-push` blocks only a push
+to the remote's default branch, which it reads from the local
+`refs/remotes/<remote>/HEAD` of the remote pushed to, never over the network;
+in a clone that records none, a violating push goes through with the warning
+`this clone does not record origin's default branch, so nothing in this push
+could block` (naming the remote) — run `git remote set-head origin -a`, with
+that remote's name, and it blocks.
 
 **3. Wire CI** — three callers, each a few lines around one `uses:` pinned
 to a release tag; `glyph doctor` checks that each grants and passes what its
@@ -259,6 +316,9 @@ jobs:
   verdict:
     uses: akira-toriyama/glyph/.github/workflows/pr-verdict.yml@vX.Y.Z  # pin a release tag
 ```
+
+On every pull request it leaves one comment whose first line says what merging
+does to the version and names the next release.
 
 `release.yml` keeps a rolling draft release maintained on every push to
 `main`. Publishing the draft is the release: the tag is created by that human
@@ -290,12 +350,17 @@ appends a per-repo Markdown block (an `## Install` section) after it;
 `app` / `binary` name an artefact the reusable builds and attaches, on a
 macOS runner. Each input's `description:` in `release.yml` is its contract.
 
-The draft is always one a human can publish. Every published release sets a
-**floor** (per line under `[[packages]]`), wherever its commit sits: a
-computed version that is not strictly greater than the highest of them — equal included, because that
-tag is taken, or burned for good if its release was deleted — is refused at
-exit 4 before anything is written, `--dry-run` included, with both versions
-named. DESIGN §4 has the rule and its prices.
+The draft never collides with or regresses below a published `vX.Y.Z`
+release. Each one on the line sets a **floor** (per line under
+`[[packages]]`), wherever its commit sits, and a published pre-release sets
+none: a computed version that is not strictly greater than the highest of
+them — equal included, because that tag is taken — is refused at exit 4 before
+anything is written, `--dry-run` included. The refusal names every published release at or
+above the computed version and how to clear each: one released off the default
+branch by landing its tagged commit with a merge commit, one published by
+mistake by deleting it with its tag. Where immutable releases are on, that
+deletion burns the tag name for good, and the line can never publish that
+version. DESIGN §4 has the rule and its prices.
 
 A tag-push job — a GoReleaser step rendering the body of the tag it was just
 handed — cannot walk with a bare `--since-tag`: at that moment the new tag is
@@ -375,20 +440,33 @@ attaches the same way, per line: iterate the `packages` output
 packages repository before the verdict runs (`glyph doctor` names the pair
 before the push).
 
-Adopting on a repository with deep history? Tag the **last commit before the
-convention** — the parent of the first commit written with a sigil. The walk
-reads `tag..HEAD`, which leaves the tagged commit out, so a tag on the first
-convention commit drops that commit from every release (measured 2026-11-08
-on a scratch repository: a `^` under the tag answered `v0.0.1`; the same tag
-on its parent answers `v0.1.0`). The walk baselines at the highest `v*` tag
-the released branch holds, so the number must be the highest one: `v0.0.0` on
-a repository with no version tags, and above the highest existing tag where
-there are some (`v2.3.1` behind a `v2.3.0`; a lower tag is never the base).
-Push the tag — the walk runs in CI from the checkout's tags, and the draft's
-compare link needs both ends on GitHub. With no tag at all a long history is
-refused past a walk cap (fail-loud, one API round-trip per commit is the cost
-it refuses; the error names this exact remedy) rather than walked unbounded. A
-young repository needs no tag: the first release walks the whole history.
+**4. Open a pull request.** With two or more commits besides merge commits,
+the squash lands the pull's title as the subject on `main`; the version and
+the notes still come from the pull's own commits, which `lint.yml`'s range
+step judges one by one. Its title step judges the title by the same patterns,
+except when the pull holds exactly one commit besides merge commits: the
+squash then lands that commit's own subject, so the title gets no verdict,
+only a `::notice::` saying so. Success is a green lint job and the
+merge-preview comment; exit 3 names each commit, or the title, that no pattern
+claims — reword the commit and force-push, or retitle the pull (the `edited`
+trigger re-runs the title step).
+
+**5. Publish the draft.** Every push to `main` rewrites the draft release for
+the next version. A draft glyph creates opens with this line:
+
+```
+<!-- glyph: notes written ABOVE this line survive every push; glyph rewrites everything BELOW it -->
+```
+
+Notes you write above it are kept byte for byte on every push; everything
+below it is regenerated. It counts only on a line of its own, and a body
+without it keeps nothing above, so leave the line in place. GitHub renders it
+as nothing, so the published release shows no trace of it. Publishing is the
+release — it creates the tag:
+
+```sh
+gh release edit vX.Y.Z --draft=false   # gh finds a draft by its intended tag
+```
 
 ## Commit format
 
@@ -413,17 +491,13 @@ owns what it folds. Examples under the gemoji preset:
 :rocket:% call it 1.0                                    → v1.0.0
 ```
 
-Which code to write is `glyph emoji`'s answer: an ordered dictionary, read
-top to bottom, stop at the first description that fits. It is advice, not
-grammar — `glyph emoji --help` states what it prints and what lint does not
-read.
+Which code to write is `glyph emoji`'s answer; `glyph emoji --help` says how
+to read it and what lint does not read.
 
-**Below 1.0, `!` does not reach 1.0.0.** While the version is `v0.y.z` a
-breaking change steps the minor, and `%` is the only way across: it lands
-exactly on `v1.0.0`, and from 1.x on it is an ordinary major step. A `%`
-commit is still classified as breaking everywhere a level is published,
-because the rule shortens the *step*, not the meaning of the commit (DESIGN §3
-has the arithmetic and what it collapses).
+**Below 1.0, `!` does not reach 1.0.0** — `%` does (`glyph bump --help`
+states the step). A `%` commit is still classified as breaking everywhere a
+level is published, because the rule shortens the *step*, not the meaning of
+the commit (DESIGN §3 has the arithmetic and what it collapses).
 
 Under the conventional preset the sigil sits before the colon, so
 Conventional Commits' own `feat!:` reads as the major sigil unchanged
@@ -556,6 +630,15 @@ path = "."              # optional: the root package keeps the bare vX.Y.Z line
 name = "core"           # its default "." is no preset scope's word: under the presets name is required
 ```
 
+`glyph init` writes this paragraph commented out, and uncommenting its
+entries where they stand is all a declaration takes. Moved, an entry loads
+only where its keys run to the next table header or the end of the file: a
+`[[packages]]` header placed in front of other keys swallows them — the
+top-level ones (`unknown keys packages.schema, …`) or another table's — at
+exit 2, and a header uncommented without its `path` does not load. Declaration order decides
+nothing about which line a commit moves — the longest path wins, below — and
+only orders the per-line output.
+
 A path must also be one git can tag: a segment `git check-ref-format`
 refuses (`a b`, `x.lock`, `.hidden`, `c~d`, …), or a leading `-`, which
 `git tag` refuses, does not load.
@@ -572,6 +655,12 @@ the release walk, and the pre-push hook on the default branch. DESIGN §4.1
 rules 1–3 are the full rule, with the escapes the refusal names. Files come
 from local git for every commit the branch holds and from the API for a
 squash-merged pull's inner commits, one request each.
+In a repository that declares no root package, that is every commit touching
+only root files: `:memo:= …` passes and moves no line, `:memo:(haiku)~ …`
+moves haiku, and `:memo:~ …` is refused at exit 3 by `lint --range`, `bump`
+and the pre-push hook on the default branch, the refusal naming the three
+ways out — name the line in the scope, write `=`, or declare `path = "."`
+with a `name`; off the default branch the pre-push hook warns and exits 0.
 
 `bump` and `notes` then answer per line. **A tag names a line**:
 `--since-tag=haiku/v0.1.0` or `--since-tag=below:haiku/v0.2.0` selects haiku
@@ -580,6 +669,9 @@ alone (what a tag-time notes step needs; a release candidate on the line,
 tag), a bare `--since-tag` walks every line from its own highest tag the
 released branch holds, and `--range` attributes from local git with every
 commit pending on every line.
+`--pr` reads a pull's messages, which carry no files: `bump --pr` and
+`notes --pr` refuse at exit 2 and name `--since-tag` and `--range`, while
+`preview --pr` answers per line, as below.
 A package with no tag yet walks its whole history, and the warning offers a
 baseline where one can be cut: `<prefix>v0.0.0` (`haiku/v0.0.0`) at the
 commit before its first change — `<prefix>vN.0.0` on a line whose path ends
@@ -587,45 +679,21 @@ in a major-version subdirectory (`pubsub/v2` → `pubsub/v2.0.0`) — a tag that
 takes that number, so the line's first release steps from it
 (`pubsub/v2.1.0`); a line whose first change is the root commit has no
 commit before it and is offered none. Past the walk cap the refusal names
-the same tag. On
-stdout `bump` prints the next **tag** of every line that moves, one per line
-(`haiku/v0.2.0`), and exits `1` only when every line folds to none; `--json`
-carries `packages: [{path, current, level, next, tag, commits, reason}]` with the
-scalar `current` / `level` **empty** and `next` absent, as on a none verdict —
-there is no one line for them to describe, so a consumer reading only the
-scalars fails safe provided it reads an absent key as empty
-(`jq -r '.next // empty'`; a plain `.next` prints `null`). In a row `current`
-and `next` are bare versions (`v0.1.1`) and `tag` is the line's tag — the
-declared path is the prefix, a nested line's whole path included
-(`travel/onsen/v0.0.1`), the major folded on a `/vN` path, bare for the root
-package — so upload to `tag`, never to `next`. A line that folds to none
-carries neither `next` nor `tag`, so an all-none walk is a full array with
-no `tag` in it. `notes`
-mirrors it: `packages: [{path, sections}]`, and on stdout one body per line
-under a `# <path>` heading (bare when one line is selected). `--pr` is
-refused on both — a pull's listing carries messages and no files.
+the same tag. Each line answers separately on stdout and in `--json`
+(`glyph bump --help`, `glyph notes --help`); upload to a row's `tag`, never
+its `next`, and read an absent key as empty (`jq -r '.next // empty'`).
+The follow-up job that attaches per line sets `GH_TOKEN: ${{ github.token }}`
+and `GH_REPO: ${{ github.repository }}` — with no checkout, gh cannot tell
+which repository it is in — and runs with `contents: write`, which the
+caller stub grants workflow-wide.
 
-`release` keeps **one rolling draft per line** — `haiku/v0.2.0` and
-`curry/v0.1.1` side by side, each converged on its own tag prefix (never a
-second draft on a line, retagged in place, a line that folds to none loses
-its residual draft — or keeps a `<path>/Unreleased` placeholder with
-`draft_on_none` on), every line's upsert written before any stray is deleted
-(a write that fails on the second line leaves the first standing and exits
-`4`), each line's draft — and each line's `notes --since-tag` body — closing
-its notes with a compare link from that line's own base tag (none for a line
-with no tag), `--footer-file` appended to every draft, and `--json` carrying
-`packages: [{path, current, level, next, tag, body, action, url, commits,
-reason}]` with the scalar `current` / `level` / `action` empty, `next` /
-`tag` / `body` / `url` absent, and `target` shared — omitted, as the single
-line omits it, when no line has a draft to write. Every line's draft points
-at that one `target` — the checkout's HEAD unless `--target` names another
-commit: a line the push did not touch is retargeted too, so the tag GitHub
-cuts when a human publishes its draft lands on that target, not on the
-line's last change. A bare `vX.Y.Z` draft in a
-repository that declares packages but no root package is the single
-line's residue and is deleted with a notice on the first packages run —
-`release --dry-run` names it without deleting it, so move any hand-written
-prose it carried into the line's own draft first. GitHub's
+`release` keeps **one rolling draft per line** (`haiku/v0.2.0` beside
+`curry/v0.1.1`); `glyph release --help` states the upsert order, the per-line
+compare links, the shared `target` and the `--json` shape. A bare `vX.Y.Z`
+draft in a repository that declares packages but no root package is the
+single line's residue and is deleted with a notice on the first packages
+run — `release --dry-run` names it without deleting it, so move any
+hand-written prose it carried into the line's own draft first. GitHub's
 Latest badge lands on whichever line a human published last; glyph never
 sets `make_latest`. A tag that selects one line converges that line alone.
 
@@ -663,7 +731,16 @@ glyph's stderr has a shape too — `::` workflow annotations, then, on a failure
 that is not silent, one JSON error envelope, written last — so read the
 envelope the way the *error envelope* entry in
 [`docs/glossary.md`](docs/glossary.md#6-exit-codes-and-streams) says, never by
-handing stderr whole to `jq`.
+handing stderr whole to `jq`. What a walk's API-lag `::warning::` lines — the
+ones saying a commit `is not known to GitHub yet` — say is on stdout too (the
+direct-push warning, which names lag only as a possible cause, is not):
+`bump`, `notes`, `release` and `preview` `--json` carry
+`unknown: [{sha, arm}]`, the commits GitHub had not indexed, each with the
+arm it took — `message` (read from its own message, which a pattern claims),
+`unclaimed` (no pattern claims it: counted none), `merge` (a merge commit
+whose pull could not be resolved: nothing counted) or `excluded` (an
+`exclude_authors` author's whose pull could not be resolved: nothing
+counted) — and leave the key out when there are none.
 
 ## Working on glyph
 

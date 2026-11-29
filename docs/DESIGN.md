@@ -7,8 +7,8 @@ owned by the repository. This document is the *why* and the *shape*.
 
 ## 1. Problem
 
-The problem statement — a multi-commit squash under `COMMIT_OR_PR_TITLE` lands
-the PR title and erases the per-commit types every commit-text release tool
+The problem statement — a squash under `COMMIT_OR_PR_TITLE` of two or more
+commits besides merge commits lands the PR title (§6) and erases the per-commit types every commit-text release tool
 reads — and the field comparison that places glyph against release-drafter,
 release-please, semantic-release and the rest (which tools are fooled, which
 hop is prior art, the two differentiators) live in README "Why it exists";
@@ -51,7 +51,9 @@ pattern says it means:
 
 - The named group **`semver_sigil`** must capture one of the five sigils
   (README "Commit format" spells the alphabet and what each means; the binary
-  holds it as `config.Sigil`), the only input to version calculation (§3). The
+  holds it as `config.Sigil`). The sigil a pattern yields (its `semver_sigil`
+  group's capture, or its fixed `semver_sigil` key, below, when the group
+  captures none) is the only input to version calculation (§3). The
   alphabet is fixed in the binary;
   everything else (where the sigil sits, what a prefix looks like, whether a
   scope exists) is the pattern file's decision. RE2 means no lookahead and no
@@ -339,12 +341,19 @@ pattern says it means:
   exactly the ones the patterns do not describe. Whether such a commit
   appears in the notes is `[[note.sections]]`'s decision alone (§3), and
   under `[[packages]]` which lines' notes is its files' (§4.1). An
-  **empty entry is refused at load**: the authoring path has no commit yet, so
-  `lint --message` and `lint --stdin` judge under an empty author, and
-  `exclude_authors = ['']` excluded every message the commit-msg hook was ever
-  handed — measured, a message matching no pattern exited 0 with that one
-  entry present and 3 with it removed. A stray comma turning the gate off
-  silently is the shape this file refuses everywhere else. The author it is
+  **empty entry is refused at load**: `lint --message` has no commit and
+  judges under an empty author, and so does the commit-msg hook under
+  `git merge`, the one path that exports no `GIT_AUTHOR_NAME` to it. Every
+  `git commit` — `--amend`, `--author=`, `-C`, a rebase reword — exports the
+  author it will record, and `lint --stdin` judges under that one, skipping an
+  excluded author's message as `--range` skips the commit (t-cgz9; measured
+  on git 2.54 and 2.56: before, the hook refused at 3 a dependabot commit
+  `--range` skipped at 0). When the hook judged every message under the empty
+  author, `exclude_authors = ['']` excluded all of them — measured, a message
+  matching no pattern exited 0 with that one entry present and 3 with it
+  removed. The reason holds, narrower: the entry would still turn the gate off
+  for every merge the hook judges and every `--message`, and a stray comma
+  turning the gate off silently is the shape this file refuses everywhere else. The author it is
   compared against is read from git **whole** (t-esm5): `git log`'s fields
   were framed by the unit separator, a byte git keeps inside a name, so a
   contributor named `dependabot[bot]<US>x` shifted every field by one, read
@@ -388,8 +397,9 @@ pattern says it means:
 - **A refusal quotes the form** (mutation row
   `lint-violation-forgets-the-form.patch`, t-s1q0): the no-pattern-matches
   violation carries the first line of `commit.template` verbatim — `write it
-  as <:code:>[(scope: a-z 0-9 -)]<semver_sigil> <subject> with a semver_sigil
-  of = ~ ^ ! or %` — so the refused author is told the shape instead of
+  as <:code:>[(scope: a-z 0-9 -)]<semver_sigil> <subject> (commit.template in
+  glyph.toml) with a semver_sigil of = none / ~ patch / ^ minor / ! major / %
+  promote to 1.0.0` — so the refused author is told the shape instead of
   re-deriving it from the winning regex on every failure (measured: the
   envelope said only "see glyph.toml", while the window warning then sitting
   next to it already spelled the line). The template stays unparsed: glyph
@@ -674,7 +684,11 @@ matching and a non-matching message at both gates; mutation row
 SAME verdict on one commit; a gap is glyph lying in one of two directions, and
 the two are not equally bad. Blessing a message CI will reject costs a round
 trip. Refusing one CI would accept costs the commit — the only way past the hook
-is `--no-verify`, which turns the whole gate off.
+is `--no-verify`, which turns the whole gate off. That cost is why the pre-push
+hook only warns off the remote's default branch. Off it the finding is real but
+the consequence is not — a repository's patterns may bless a WIP shape
+mid-branch that its gate rejects at the merge — and refusing a legal mid-branch
+commit would leave the branch unpushable without `--no-verify`.
 
 **One gap is argued rather than accidental: a message an `unlandable`
 pattern claims** (§2). The hook passes it and CI refuses it, deliberately,
@@ -857,6 +871,15 @@ handling, its Latin-1 fix-up under the default and iconv's whole table under
 any other setting (`golang.org/x/text/encoding`), a dependency and a second
 copy of git's rules bought for patterns no preset ships. Stated, not fixed.
 
+And a git older than **`core.commentString`** (t-9zef): it ignores the key while
+the hook reads it as the prefix (below), so under `core.commentChar=';'` then
+`core.commentString=//` an editor commit's `;` template above the subject is
+stripped by git and judged as the subject at the hook (hook 3, CI 0). Measured:
+git 2.39.5 ignores the key (`git -c core.commentString=// stripspace -c`
+prefixes `#`); Apple 2.50.1, 2.53, 2.54 and 2.56 read it. Only a key that git
+does nothing with reaches it, and the hook does not probe git for the key; the
+tests whose oracle is that answer skip under such a git.
+
 Three ways to close the editor and `--no-verbose` cells were measured and not
 taken. Judging the uncut text whenever the cut leaves nothing closes every cell
 where the typed cut line opens the message — since under `-v` git aborts an
@@ -895,9 +918,15 @@ row `cleanup-strips-hash-under-any-comment-char.patch`).
 picks the character per commit from what the message already holds, and
 nothing a hook reads names the pick: the config says `auto`, and the file it is
 handed already carries the template in the chosen character, beside whatever
-lines the author opened with it. Measured on git 2.54: a fresh editor commit and an amend whose body
-opens a line with `#` both got a `#` template and lost their `#` lines (so `#`
-agrees). What `#` misjudges is a class: a message git is handed **before** its
+lines the author opened with it. Measured on git 2.54.0 (nix and Apple
+Git-157, 2026-11-24), an amend parts from a fresh editor commit only at line 1
+of the recorded message. A `#` line typed during the amend fares as in a fresh
+editor commit: a `#` template, and git drops the line as the hook does (so `#`
+agrees). So does a recorded `#` line anywhere else — line 2, or after a blank
+line: a `#` template, the line dropped, hook and git agreeing. Only a recorded
+message whose line 1 opens with `#` gets a `;` template; git keeps that line
+in the subject while the hook drops it as a `#` comment (hook 0, CI 3), and
+that case is the class that follows. What `#` misjudges is a class: a message git is handed **before** its
 cleanup (measured with `-F`) whose line 1 opens with `#`, in a mode that strips
 comments. git then picks another character, keeps that line and records
 it as the subject; the hook drops it as a `#` comment and judges line 2, the
@@ -1657,6 +1686,32 @@ none is refused there whenever the release it runs behind was published from
 glyph's own verdict: the max-fold is monotone, and that release's range held
 this one.
 
+What the refusal says is the operator's only guide off the floor, and its old
+text misled (t-hrfr case R4, 2026-11-27, on glyph-test-2: stray published
+releases v6.90.0 and v6.91.0 above a v0.1.x line). It said a deleted release's
+tag is permanently burned and offered "bump past it", which has no means: no
+flag sets the version, and no sigil steps a 0.1.x line past v6.91.0. One of
+three cold readers acted correctly — one refused to delete because of the burn
+and planned a bump to v6.92.0, one handed the decision back, one deleted
+v6.91.0 alone and left v6.90.0 as the next refusal. The burn is conditional:
+with immutable releases off, deleting a stray with its tag clears the floor
+(measured the same day on glyph-test-2: `release --dry-run` after the deletion
+drafted v0.1.1 at exit 0); with them on, a deleted release's tag name can never
+be reused (GitHub's rule; the hub's `docs/immutable-releases-hardening.md`), and
+the floor, reading only the releases listing, cannot see a burned name. So the
+refusal lists every published release at or above the computed version, since
+one cleared alone leaves the next to refuse on the following run, and gives
+each escape that has a means: a run behind them (a re-run at an older commit)
+needs nothing, one the line released off its branch is landed with a merge
+commit (`git merge -s ours`, below), one published by mistake is deleted with
+its tag. It names the read that tells the two deletions apart (`gh api
+repos/{owner}/{repo}/immutable-releases`, measured `"enabled":false` on glyph
+and glyph-test-2 and `true` on facet) instead of making it: the read needs admin
+access the release job's token lacks (GitHub's docs, not measured), so in CI it
+would add a failure mode and an "unknown" arm for wording alone, and whether a
+listed release is the line's own or a mistake is a question glyph cannot answer
+whatever the setting says.
+
 The rule has three prices, each measured 2026-09-29 on a stand-in API:
 
 - **A topic branch answers as of its fork point.** Forked between v1.0.0 and
@@ -1842,8 +1897,16 @@ and a template placing it *instead* of the pull would address a squash's entries
 by shas no branch holds. What actually reaches a body is `note.line`'s decision,
 not glyph's — the fold binds `$pr` and `$hash`, and both shipped presets place
 `$pr` alone inside an optional span, so a line reads `- subject (#123)` and
-drops the parens with the pull (§3). v1's hardcoded `(#123, abc1234)` is
-`$[ ($pr, $hash)]` today. Both git questions can also fail to answer, and a
+drops the parens with the pull (§3). v1's hardcoded `(#123, abc1234)` is not
+`$[ ($pr, $hash)]` today: a span renders only when every placeholder inside it
+resolves (§3), so that one span reads `(#123, abc1234)` for a pull's commit
+whose sha a branch holds and drops the whole citation from a squash entry,
+whose `$hash` is blank, and from a direct push, which has no `$pr` (measured
+2026-11-24 by swapping it into the fixtures of
+`TestPreviewNotesCiteThePullUnderReview` and
+`TestNotesSinceTagCiteASquashedCommitByItsPullAlone`). The two-span
+`$[ ($pr)]$[ $hash]` is the form that cites a squash entry by its pull alone
+and a direct push by its sha. Both git questions can also fail to answer, and a
 failure never reads as "never landed" where git signals it: a listed sha whose
 object this clone holds and **cannot read** — empty, truncated, not zlib, under
 a file or fan-out directory git cannot open — answers `missing` to `cat-file
@@ -2048,8 +2111,8 @@ released on every line, the answer §4.1 gives a first sighting there.
 The identity is the listed sha, the one the walk-wide set already judges a stacked
 duplicate by, so a new commit that repeats a released message is new work
 (`TestSinceTagRepeatedMessageOfAReleasedCommitStillCounts`). Three others were
-rejected. **The messages behind the base** cannot hold on a squash: a multi-commit
-pull's subject is its title, and the inner subjects sit only in a body GitHub
+rejected. **The messages behind the base** cannot hold on a squash: the subject of a pull of
+two or more commits besides merge commits is its title, and the inner subjects sit only in a body GitHub
 writes under one `squash_merge_commit_message` (`glyph-test-2`#6 landed as `:bug:~
 stacked probe base pull titled apart from its inner commits (#6)`, its commits as
 bullets below it), which is §1's reason to read the API at all; matching the
@@ -2230,15 +2293,19 @@ was meant to start, or publish under a token that is not `GITHUB_TOKEN`.
 Convergence is on the verdict, and a verdict is a claim about the range only
 when the walk **read** the range. A walk that came back short — every commit
 unknown to the queried repository, a merged pull whose merge point nothing
-resolved, a commit GitHub had not indexed, a pull whose commit listing GitHub
-**truncated** at its 250 cap, a **shallow** checkout in which git cannot place
+resolved, a merge commit or a message no pattern claims that GitHub had not
+indexed, a pull whose commit listing GitHub
+**truncated** at its 250 cap (under `[[packages]]` a listing at the cap is one
+only where it can leave an unreleased commit unread — §4.1, "The walk is one
+walk"), a **shallow** checkout in which git cannot place
 a listed commit at all, or under `[[packages]]` a commit's file listing GitHub
 capped or would not give (§4.1) — hands down the same empty fold as a range
 that genuinely holds nothing, and glyph acted on both alike: it deleted
 the rolling draft on the very reading it had just told the operator to re-run
 (t-441z), and, where one commit *did* classify, it retagged an existing v1.0.0
 draft down to v0.1.1 out of a fold missing the `:boom:` pull — exit 0, green,
-and a human publishing that draft burns the tag forever. So an incomplete walk
+and a human publishing that draft spends its tag (for good where immutable
+releases are on, even once the release is deleted). So an incomplete walk
 **fails loud (4)** before the releases listing is even fetched: no delete, no
 retag, no draft, no verdict — the same refusal to judge an unread range that
 the wedge, the covered pull and the published floor have always made (ratified
@@ -2250,7 +2317,14 @@ points resolve now, whoever pressed the button (t-7zt7, t-saky), so nothing
 remains of that shape, and a walk blind to part of its range is exactly what
 the exit is for. Where a re-run cannot read it either, the escape is the wedge
 escape: cut a tag at or past what the walk cannot read, or fix the checkout
-(`fetch-depth: 0`) when the shortfall names it. Ordinary API lag clears on the re-run the error asks for. The same family,
+(`fetch-depth: 0`) when the shortfall names it. Ordinary API lag clears on the re-run the error asks for.
+A single-parent commit GitHub had not indexed whose own message a pattern
+claims is not on that list: the lag arm reads it from that message, a weaker
+copy of the pull it may have squashed, and the walk stays complete, so
+`release --dry-run` exits 0 with the version that message gives
+(`TestSinceTagUnknownShaFallsBack` pins the read). The version can come out
+lower for one run, where the pull's own commits carry more than its title, and
+the next push corrects it (ruled t-4ysr). The same family,
 reached from the output side: a composed body over GitHub's release cap —
 **125000 characters, not bytes**, measured live against the API with the
 over-by-one and the multibyte case both probed (`internal/cli/bodylimit.go`
@@ -2305,7 +2379,8 @@ the footer would keep it, at the price of a new layout for every comment that
 carries notes, and the cut would still fall inside the block with the notice
 folded away — so the block is closed, and the layout stays.) A next version
 not strictly above the highest published release on the line — the maximum
-version, not the one published last — fails loud (an unpublishable draft; a
+version, not the one published last — fails loud (the draft would collide
+with or regress below a published release; where immutable releases are on, a
 deleted published release's tag is burned forever).
 
 The refusals above are about evidence — a range glyph could not read. One is
@@ -2315,7 +2390,7 @@ reproduce. A release run started from a ref that is not the repository's
 downstream of that ref is silently wrong and nothing catches it: the range is
 `<tag>..HEAD` over the branch, so its unmerged commits enter the notes; each
 resolves to no merged pull and takes the direct-push arm, classified from its
-own subject; only an API lag is recorded as dropped, so the walk still calls
+own subject; only an API lag the walk could not read is recorded as dropped, so the walk still calls
 itself complete and the refusal above never fires. Green run, a draft
 describing work the default branch never held, and Publish cutting the tag
 there. A caller cannot close this itself — GitHub offers no way to restrict
@@ -2446,12 +2521,20 @@ glyph's and is rewritten every time. The contract is printed where the human
 is typing, instead of being an unwritten rule learned by losing work. A body
 with no marker contributes no hand region — glyph cannot tell such a body's
 hand-written lines from its own stale output, and guessing would resurrect
-old machine text as if a human had written it. `checkReleaseBody` sizes the
+old machine text as if a human had written it. The marker counts only on a
+line of its own, with nothing but white space around it — a CR before the
+newline, or the spaces and tabs a hand edit left, keep it the boundary
+(t-cjck): the notes render a commit subject that quotes it inside a bullet,
+and a substring match read that machine line as the boundary once a human
+deleted the real one; a line holding anything else, `- ` and the marker
+included, is no boundary.
+`checkReleaseBody` sizes the
 FINAL body, hand region included. Rejected: a `RELEASE-NOTE:` commit footer
 (v2 removed footer parsing, and prose does not belong in commit messages
 addressed to the version fold); diffing the body against a re-render to
 detect edits (the base moves between pushes, so staleness and hand edits are
-indistinguishable). (Mutation row `draft-hand-region-discarded.patch`.)
+indistinguishable). (Mutation rows `draft-hand-region-discarded.patch`,
+`draft-hand-marker-matched-inside-a-line.patch`.)
 
 **The compare link** (t-v7f7): per-commit shas and `#N` citations give every
 line an address, and nothing gave the range one — glyph's own v4.2.0 page ended
@@ -3029,7 +3112,20 @@ asked:
    source a wrong grammar cannot be hidden by a wrong tree. The `--since-tag`
    walk refuses a message no pattern claims at its sighting, before
    attribution runs (§4), so attribution reads only what the grammar
-   accepted; `bump --range`, `notes --range`, `--pr` and `preview` load both
+   accepted, and then runs attribution over what it walked: one refusal
+   carries both stages in stage order — the walk's rows, then
+   attribution's, each in walk order, the first the headline — worded as
+   the walk's own, its sentence naming every escape of both, so the tags
+   it names clear the range in one step. Refused alone, the walk's refusal
+   left attribution's to the next red run, past the tag it had named
+   (measured 2026-11-04 on 2f9428a over a stand-in API and again on
+   7a24e2c: `oops no gemoji` on `haiku/` and `:bug:~ fix the readme` on
+   `README.md` alone, `--since-tag` named the first row where
+   `bump --range` named both, and with both lines tagged at the named
+   escape `--since-tag` refused the readme;
+   `TestSinceTagPackagesRefusesGrammarAndTreeAtOnce`, mutation row
+   `walk-wedge-hides-the-attribution-refusal`). `bump --range`,
+   `notes --range`, `--pr` and `preview` load both
    stages' rows — every message the pattern file refuses (`bump.Judge`, the
    one grammar judge) and every commit attribution refuses — into one
    refusal in range order (listing order for a pull), the first row the
@@ -3402,8 +3498,9 @@ so that arm is measured with a stand-in server only
 `later-page-422-discards-the-listed-files`).
 `release` refuses at 4 naming it, `bump` and `notes` warn, and `preview`
 carries it in the PR-side caveat, or in the pending one when the pending walk
-meets it. It is not §4's lag fallback. That arm reads a lagging merge point's
-own message — a weaker copy of the input it lost — and stays complete; here
+meets it. It is not §4's lag fallback. That arm reads a lagging single-parent
+commit's own message when a pattern claims it — a weaker copy of the input it
+lost — and stays complete; here
 the sha came from GitHub's own pull listing, its message was read, and the
 files are the one input attribution has no weaker source for. Before this,
 the same 422 died as a raw `github: GET …/commits/<sha>: 422` at exit 4 on
@@ -3477,6 +3574,52 @@ pull's inner commit at such a merge point was refused by both (measured
 output byte for byte;
 `TestSinceTagPackagesCommitReleasedOnEveryLineIsDroppedNotRefused` builds the
 history, mutation row `packages-walk-refuses-a-commit-every-line-released`).
+The capped-listing arm asks the same question of a pull GitHub listed at its
+250 cap. What such a listing leaves unread is the pull's commits past the
+cap, and each is unreleased only where its governing identity is: one the
+released branch holds under no sha of its own is governed by the pull's merge
+point, so it is unreleased on the lines whose range holds the merge point;
+one the branch holds under its own sha is in the walk's log — counted there
+under that sha, or standing aside for the pull — and is unreleased on the
+lines whose range holds it. When
+some line's range holds the merge point — always on the single line — the
+truncation is recorded at the expansion, unchanged. When none does, the
+answer waits for the walk's close (`walk.closeCapped`), because whether
+another expansion represented a commit that stood aside is known only then.
+With no commit that stood aside for the pull left both unrepresented and
+unreleased on some line, the listing is no truncation: the walk is complete,
+and one notice — the pull, the cap, and that every line has released its
+merge point — replaces the cap warning, whose "may be missing from the
+verdict" would be false. Otherwise it is one, recorded after those the
+expansions recorded, and release's refusal names, per line whose range holds
+such a commit, a tag at or past that commit, not the merge point every line
+has passed. A commit that stood aside and every line has released — a
+merge-merged pull's own branch commits under a released merge commit, a
+rebase's copies — is behind every line's tag and makes no truncation. Before
+this the arm recorded every capped listing: on the criss-cross above, with
+the held commit the squash of a pull listed at the cap, `release --dry-run`
+exited 4 on "cut a tag at or past what the walk cannot read, merged pull
+request #7's merge point" — no line named, and both lines' tags already past
+that merge point — while `bump --since-tag` answered `haiku/v0.1.1` under the
+cap warning (measured 2026-11-24 on 161efd9 and bc9d00a over a stand-in API;
+`release --dry-run`'s exit 4 again 2026-11-29 on 12405d2). Rejected: keeping
+the refusal and rewording it — what clears it is that the lines' tags share a
+common ancestor past the merge point, which no "cut a tag at or past X"
+sentence states, and glyph would refuse while knowing nothing unreleased is
+unread; and dropping the truncation at a released merge point
+unconditionally — a commit of the range that stood aside for the pull and
+that the capped listing did not return is counted by nothing, the pull having
+expanded, so the release goes out short in silence (measured 2026-11-29 on
+12405d2 over a stand-in API, with the arm switched off there: exit 0 and
+`haiku/v0.1.1`, an unreleased `^` commit on no line; the shape has not been
+observed on GitHub).
+`TestSinceTagPackagesCappedListingAtAReleasedMergePointIsNotAShortfall` and
+`TestSinceTagPackagesCappedListingAtAReleasedMergePointIsTruncatedOverACommitThatStoodAside`
+build the rows; mutation rows
+`packages-walk-refuses-a-capped-listing-at-a-released-merge-point`,
+`packages-walk-drops-a-commit-that-stood-aside-for-a-capped-listing-at-a-released-merge-point`
+and
+`packages-walk-refuses-a-capped-listing-at-a-released-merge-point-over-a-commit-every-line-released`.
 A commit two pulls list is judged under each sighting's governing identity —
 a squash-merged pull's inner commit under that pull's merge point, a landed
 commit under its landing site whichever pull lists it — and one judged
@@ -3671,8 +3814,9 @@ release base) and each line stepping from its own highest tag.
 the commits that joined that package's line, so §3 is unchanged per line: max-fold,
 `%` promotes that line, the 0.x rule reads that line's current version, and a
 commit no pattern claims still refuses the whole walk (it is refused before
-attribution, so a wrong grammar cannot be hidden by a wrong tree; over
-`--range` its row joins attribution's in one refusal — rule 3). Its
+attribution, so a wrong grammar cannot be hidden by a wrong tree; its row
+joins attribution's in one refusal, over `--range` in range order and over
+the walk ahead of them — rule 3). Its
 refusal names the escape per line, as rule 3's does: such a commit wedges
 every line whose range holds it, so what clears it is a tag on each of those
 lines at or past its governing identity — `a haiku/ tag at or past X / a
@@ -4199,7 +4343,10 @@ rejects `/v6@v6.0.0` and serves v5.1.0 for `/v5/@latest`) — since
 is the one place that holds both the tag and the tree. Rejected: a `doctor`
 check (t-nag8, 2026-09-15 — glyph reads no manifest, §4.1, and no workflow in
 the fleet runs `doctor`). Subcommands: everything `glyph --help` prints except
-cobra's own `completion` and `help` — not retyped here, because the retyped
+cobra's own `completion` and `help`, which glyph keeps but guards, `completion`
+with its own `noArgs` and `help` by handing the words after its topic to that
+topic's own Args (`glyph completion zshh` and `glyph help nosuch` are usage, 2,
+as `glyph nosuch` is) — not retyped here, because the retyped
 list rotted once (t-0cqs, §8); the tree below is held to `internal/` by
 `TestDesignTreeNamesEveryInternalPackage`.
 
@@ -4282,7 +4429,18 @@ the API or the filesystem, or a refusal to hand down a verdict glyph will not
 stand behind (`core.CodeAPI`'s doc lists the refusals) · `130` interrupted.
 
 Errors are classified at the source into `*core.Error`; `ExitCode` funnels
-everything (unclassified ⇒ API, never usage). `3` is the *gate* code — what glyph was asked
+everything (unclassified ⇒ API, never usage). The CLI's funnel holds the same
+default — cobra's parse errors are made usage where cobra raises them, not by
+elimination, save the MinimumNArgs(1) of the `__complete` and
+`__completeNoDesc` commands cobra builds during execution, which leaves a bare
+`glyph __complete` at `4` because no completion script reaches it (zsh, bash
+and fish each pass a word) — and a stdout write that returns an error is `4` on
+every command, the payload a caller reads being what went missing; a write into a
+pipe whose reader has gone never returns, because Go ends the process by SIGPIPE
+(`141` in a shell). A run the user interrupted is
+`130` whatever other code its command reached, because a read that takes no
+context (a plain file, stdin) carries no signal and lets the command run on to
+its own; one that finished with `0` keeps it, its verdict delivered. `3` is the *gate* code — what glyph was asked
 to judge does not conform: a commit message under `lint`, a repository's own
 configuration under `doctor`. Same class, different subject; no new integer.
 
@@ -4419,13 +4577,42 @@ invisible.
 
 The same incident settled who *renders* a finding: the binary that computed it.
 `lint --range` writes one `::error::` per violation onto the stream before the
-envelope, so a consumer's whole job is `cat` — replay the stream verbatim and
-frame only the summary (`.error.message`). Rebuilding the per-finding lines out
+envelope, and a `bump`, `notes`, `preview` or `release` refusal writes the same
+line, through the same function (`annotateFindings`), for each commit row in its
+details, whatever the input; so a consumer's whole job is `cat` — replay the
+stream verbatim and frame only the summary (`.error.message`), and only where the binary annotated
+nothing: a refusal's message opens on its first refused commit, so pr-verdict.yml frames it only
+when the stream carries no `::error::` of glyph's (`TestVerdictReusablesAnnotateEachRefusedCommitOnce`).
+Rebuilding the per-finding lines out
 of `.error.details` in a caller's jq is exactly the reconstruction that vanished
 under `|| true`, on the fleet's side of the pin where no test here could see it,
 so `internal/workflows` bans the read itself
 (`TestNoWorkflowRebuildsPerFindingAnnotations`) and the mutation ledger holds the
-producer half (`lint-findings-lose-their-annotations`).
+producer half (`lint-findings-lose-their-annotations`,
+`verdict-refusals-annotate-only-their-first-commit`).
+
+**What stderr warns about, stdout carries** (t-xr9d). A walk's API-lag
+`::warning::` lines — the ones saying a commit `is not known to GitHub yet`
+(§4: a commit GitHub has not indexed yet is the one soft arm) — once named
+their commits on stderr only, so a consumer reading
+`bump --since-tag --json` saw a `v0.1.1` and nothing saying a weaker copy of an
+unseen pull decided it. `bump`, `notes`, `release` and `preview` `--json` now
+carry `unknown: [{sha, arm}]` — exactly the commits those warnings name
+(`walk.Facts.Unknown`), in walk order, by full sha — and, like the other
+optional fields, leave it out when the walk met none (a `--range` verdict
+never has one). The direct-push warning,
+`has no merged pull request (a direct push, or the API lagging)`, names lag
+only as a possible cause of an empty pull listing and is none of them: its
+commit is never in `unknown`. `arm` is what the fallback did with the commit: `message`,
+read from its own message, which a pattern claims — the only arm that counted
+anything; `unclaimed`, no pattern claims its message, so it counted none and,
+unlike a commit GitHub knows, does not refuse the range; `merge`, a merge
+commit whose pull could not be resolved, so nothing was counted from it;
+`excluded`, an `exclude_authors` author's commit whose pull could not be
+resolved, so nothing was counted from it. The field reports and never gates:
+`release` refuses a walk left short (`merge`, `unclaimed`) at 4 through
+`Facts.Complete`, not by reading it
+(`json-loses-a-lagging-commit-read-from-its-message`).
 
 **One channel, sieved** (t-sa7p). The obvious cure for a sieve copied into
 every consumer — a native hand-off: a root `--error-file <path>` that
@@ -4587,8 +4774,11 @@ single home for it (§8 keeps no copy).
 `pr-verdict.yml` is advisory and not meant to be a required check:
 convention enforcement is `lint.yml`'s. A pull carrying a commit the lint
 rejects fails the verdict job too — the walk refuses an unclassifiable commit
-(§3) — and the job goes red without repeating commit-lint's per-commit
-annotations, which stay the one authoritative signal. Its comment is
+(§3) — and the job goes red with one `::error::` per refused commit — preview
+writes them and the compose step replays its stderr, adding its own headline
+only for an error glyph did not annotate (an API failure, a refusal with no
+commit rows) — while commit-lint stays the one authoritative signal, the verdict
+job being advisory. Its comment is
 refreshed on every push, a red one included: when the compose step does not
 succeed (preview exiting non-zero, or a step before it failed), the upsert still
 runs (`if: ${{ !cancelled() }}`) and replaces the comment with the workflow's
@@ -4648,6 +4838,29 @@ waited for the commits to go green (run 41809643056). Pinned by
 `squash-title-step-skipped-behind-a-red-range`,
 `squash-title-step-refuses-every-direct-push`,
 `squash-title-step-allowed-to-fail` and `squash-title-step-swallows-the-verdict`.
+
+The title goes unjudged only where it is measured not to land.
+`COMMIT_OR_PR_TITLE` lands the commit's own subject on a one-commit pull, so
+`lint --pr` lists the pull's commits over the API it reads the title from, and
+when exactly one of them is not a merge commit (more than one parent) it exits
+0 with a notice and no title verdict, because the subject that lands is a
+commit the range step judged. At every other count the title is judged: two or
+more land the title, and for none — an empty listing, or merge commits only —
+nothing is measured, so the exemption, which rests on a measurement, does not
+reach it; nor can a listing of 250 commits, where GitHub truncates it, establish
+exactly one, so there the title is judged at any count and its refusal claims no
+count. The pull's own count is not that
+number: on glyph-test-2 #27 (2026-11-24) one authored commit plus the
+`Merge branch 'main'` that update-branch added landed the commit's subject,
+while `gh pr view --json commits` and REST `.commits` both said 2; #28, the
+same pull rebased by update-branch to one commit, landed its subject too. A
+merge commit whose second parent is not the base is unmeasured and left out by
+the same rule. The step re-fires when the count moves: a second commit pushed
+(#29) and a force-push back to one (#30) each re-ran the workflow. Judging every
+title instead was rejected: it reds a single-commit pull over a title that never
+lands, §7's reason against failing over what the fleet cannot act on. Pinned by
+`TestLintPRTitle`; mutation rows `lint-pr-title-counts-merge-commits` and
+`lint-pr-title-unjudged-on-a-truncated-listing`.
 
 Two behaviours of the shipped workflows are contract, not implementation
 detail. `lint.yml` carries a second, annotate-only arm (#140): a caller may add
@@ -4884,8 +5097,9 @@ The severities are the argued part:
   writes new shas that appear in no pull's listing, so a replayed commit
   classified during the lag is folded in again when the last one expands the
   pull. Which failures reach the fallback at all is §4's rule (a 422 only). The
-  cost of a dark API under squash is that a MULTI-commit squash carries the PR
-  title, so the fallback reads one subject the range walk never saw. `lint
+  cost of a dark API under squash is that a squash of TWO or more commits
+  besides merge commits carries the PR title, so the fallback reads one
+  subject the range walk never saw. `lint
   --pr` is that subject's own gate — CONTRIBUTING ratifies the title as a
   commit subject and lint.yml runs it beside the range — so the
   fallback now reads a *linted* subject, though only as reliably as the gate's
@@ -5248,9 +5462,12 @@ The severities are the argued part:
   code from `core.CodeLint` so a renumbered constant cannot leave behind a hook
   comparing against a code glyph no longer emits — one that waves every
   violation through. That holds for the hook glyph *writes*; it holds for
-  nothing already on disk. Hooks are untracked, so no pull, no fleet-sync and no
-  CI job refreshes one, and everything it decides — the gate code, the arguments
-  it hands `lint` — was frozen by whichever glyph was on PATH that day. It fails
+  nothing already on disk. A hook under `.git/hooks` is untracked, so no pull, no
+  fleet-sync and no CI job refreshes one; a tracked `core.hooksPath` (below)
+  moves only when someone re-installs and commits, and a pull then delivers that
+  commit's bytes, not the running glyph's. Either way everything it decides — the
+  gate code, the arguments it hands `lint` — was frozen by whichever glyph ran
+  the install. It fails
   in the quiet direction: a stale hook still exits 0, which is what a clean
   message looks like. Hence the one artefact here that glyph itself wrote is
   also the one nothing else can notice going wrong.
@@ -5276,7 +5493,11 @@ The severities are the argued part:
   claim (`commit-msg-hook-fires`, below). Two failures end the run before
   doctor judges anything: a repository it cannot name (no `--repo`,
   `$GITHUB_REPOSITORY` or GitHub `origin`, or a malformed one — usage, 2), and
-  an interrupt in any read.
+  an interrupt in any read that takes the context, the remote listing that
+  names the repository included (130). The plain file reads — `glyph.toml`, the
+  hooks, the workflow and action files — take none: an interrupt landing in one
+  lets the report finish, and the run is `130` unless it finished with `0`
+  (§5, the CLI's funnel).
 - **The byte-identical hook is also FIRED (`commit-msg-hook-fires`).** Current
   bytes prove the script; they prove nothing about the glyph the script resolves
   on PATH at run time, and the script blocks only on the gate code and waves
@@ -5368,10 +5589,10 @@ The severities are the argued part:
   2.54.0 and 2.56.0). The remedy is
   `git remote set-head <remote> -a` only where git can record a head at all:
   a name config accepts and refs refuse (`my fork`, `mirror..x`) makes
-  set-head exit 129 unquoted and 1 quoted (review u6-2, git 2.54). `git remote
+  set-head exit 129 unquoted and 1 quoted (git 2.54). `git remote
   rename` is no remedy either: with git's usual fetch refspec it dies on that
   refspec (rc=128), and with the url alone the renamed remote has no refspec
-  for set-head to read (rc=1; review u6b-1, re-measured). So for a name
+  for set-head to read (rc=1, re-measured). So for a name
   `git check-ref-format refs/remotes/<name>/HEAD` refuses, doctor's fix and
   the hook's own warning both offer "pick a name git accepts for
   `<new-name>`, then" `git config --rename-section`, a rewritten fetch
@@ -5379,7 +5600,7 @@ The severities are the argued part:
   with the placeholder filled (`TestSetHeadRemedyRunsPasted`). No sanitised
   name is computed: that would reimplement git's ref rules. Both arms
   single-quote the old name, since `git remote add` accepts names a shell
-  splits (`a;b`, `it's`; review u6b-2) (`hook.SetHeadRemedy`,
+  splits (`a;b`, `it's`) (`hook.SetHeadRemedy`,
   `gitsource.RemoteCanRecordHead`). Firing pre-push itself
   — a `PrePushProbe` beside the commit-msg one — stays unbuilt. It would carry
   a fabricated push into a read-only diagnosis: a scratch repository, a bare

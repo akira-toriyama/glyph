@@ -48,12 +48,12 @@ func checkGivenEmpty(cmd *cobra.Command, name, noun, hint string) error {
 // diagnosed the same way whichever command received it.
 const (
 	repoHint    = "omit --repo to use $GITHUB_REPOSITORY (else the origin remote), or name one with --repo=owner/name"
-	currentHint = "omit --current to step from the default (the tag the walk named, else the highest v* tag HEAD contains), or name one with --current=vX.Y.Z"
+	currentHint = "omit --current to step from the default (the tag the walk named, else the highest parseable version tag HEAD contains), or name one with --current=vX.Y.Z"
 )
 
 // currentFlagUsage is the --help line for --current, shared by bump and release
 // because they share currentVersion and therefore share the default.
-const currentFlagUsage = "the version to step from (default: the tag the walk named, else the highest parseable v* tag HEAD contains, else v0.0.0)"
+const currentFlagUsage = "the version to step from (default: the tag the walk named, else the highest parseable version tag HEAD contains, else v0.0.0)"
 
 // checkNamingFlags rejects the empty form of each named flag, before any git or
 // API work. Flags that select the INPUT SOURCE (--range, --pr, --since-tag)
@@ -114,12 +114,35 @@ func checkExclusive(cmd *cobra.Command, names ...string) error {
 	return nil
 }
 
+// typedBool wraps pflag's own bool Value and keeps the text the caller typed
+// after =, so a refusal can quote it: pflag keeps only the parsed value, and
+// `lint --stdin=0` was refused as --stdin=false. Parse errors, the bare-flag
+// form and --help stay pflag's.
+type typedBool struct {
+	pflag.Value
+	typed string
+}
+
+func (b *typedBool) wrap(f *pflag.Flag) { b.Value, f.Value = f.Value, b }
+
+func (b *typedBool) Set(s string) error {
+	if err := b.Value.Set(s); err != nil {
+		return err
+	}
+	b.typed = s
+	return nil
+}
+
+// IsBoolFlag is pflag's marker for a flag that takes no value; the embedded
+// Value interface does not carry it.
+func (b *typedBool) IsBoolFlag() bool { return true }
+
 // addSinceTagFlag wires --since-tag onto a command. The value is optional
 // (pflag's NoOptDefVal grammar): a bare --since-tag resolves the tag itself; a
 // named tag must be attached with = (--since-tag=v1.2.3).
 func addSinceTagFlag(cmd *cobra.Command, target *string, verb string) {
 	cmd.Flags().StringVar(target, "since-tag", "",
-		verb+" every merged PR's individual (pre-squash) commits on main since a tag (bare --since-tag: the highest v* tag HEAD contains; --since-tag=TAG names one; --since-tag=below:TAG resolves the highest version tag HEAD contains strictly below TAG)")
+		verb+" every merged PR's individual (pre-squash) commits on main since a tag (bare --since-tag, which is --since-tag=auto: the highest parseable version tag HEAD contains, its v optional; --since-tag=TAG names one, a tag literally named auto as refs/tags/auto; --since-tag=below:TAG resolves the highest parseable version tag HEAD contains strictly below TAG)")
 	cmd.Flags().Lookup("since-tag").NoOptDefVal = walk.Auto
 }
 
@@ -170,10 +193,22 @@ func noArgs(cmd *cobra.Command, args []string) error {
 			valued = true
 		}
 	})
+	hint := ""
 	if valued {
-		return core.Usagef("%s takes no arguments (got %q) — quote a flag value that holds spaces", cmd.CommandPath(), args[0])
+		hint = " — quote a flag value that holds spaces"
 	}
-	return core.Usagef("%s takes no arguments (got %q)", cmd.CommandPath(), args[0])
+	return core.Usagef("%s takes no arguments (got %q)%s%s", cmd.CommandPath(), args[0], hint, detachedBoolHint(args[0]))
+}
+
+// detachedBoolHint is the clause a refusal of a stray `true` or `false`
+// carries: `--json false` sets --json to true and leaves the word behind, so
+// dropping the word alone inverts what the reader meant. pflag does not report
+// flag order, so the clause cannot name the flag the word followed.
+func detachedBoolHint(arg string) string {
+	if arg != "true" && arg != "false" {
+		return ""
+	}
+	return " — a bool flag takes its value attached: --<flag>=" + arg
 }
 
 // checkLineSelection refuses --current unless exactly one line is selected:
@@ -187,5 +222,5 @@ func checkLineSelection(current string, lines []walk.LineWalk) error {
 	for _, l := range lines {
 		names = append(names, l.TagLine.Label())
 	}
-	return core.Usagef("--current names one version, and this walk answers for %d lines (%s) — select one line with --since-tag=<prefix>vX.Y.Z (or below:), or drop --current", len(lines), strings.Join(names, ", "))
+	return core.Usagef("--current names one version, and this walk answers for %d lines (%s) — select one line with --since-tag=<prefix>vX.Y.Z or --since-tag=below:<prefix>vX.Y.Z, or drop --current", len(lines), strings.Join(names, ", "))
 }

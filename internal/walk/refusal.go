@@ -2,6 +2,7 @@ package walk
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/akira-toriyama/glyph/v6/internal/bump"
@@ -86,6 +87,11 @@ func placeEscape(owner, repo string, number int, mergePoint, offending string) e
 	}
 }
 
+// unmergedReword closes both walk refusals that say a commit is already on a
+// published branch, walkRefusal's and attributionWedge's: one string, so the
+// two cannot drift (walkRefusal's doc has why the sentence exists).
+const unmergedReword = "On a branch that has not merged, reword each refused commit there instead — these escapes are for commits already merged or pushed to the released branch."
+
 // walkRefusal is the walk's one refusal, built once the whole range is
 // walked: the first refused commit's sentence and where it sits, the count
 // of the rest, every refused commit in details, and every distinct escape —
@@ -101,17 +107,34 @@ func placeEscape(owner, repo string, number int, mergePoint, offending string) e
 // one tag. "Cut a release tag there" cleared no line: a bare tag is no
 // line's, and one line's tag left the other wedged (t-wjbs, measured
 // 2026-10-26; DESIGN §4.1).
-func (w *walk) walkRefusal() error {
-	first := w.wedges[0]
+//
+// attributed is what the partition refused over the walked commits, after
+// the walk: each is one more wedge after the walk's own, placed as the walk
+// places a refused commit (newWedge) — its escape is its governing identity,
+// the base attributionWedge names for it — so the sentence names every
+// escape of both stages and the tags it names clear the range in one step.
+// Refused alone, the walk's wedges left attribution's refusal to the next red
+// run, past the tag the first one named (t-aveg, measured 2026-11-04).
+//
+// The closing sentence scopes every escape to the released branch: the walk
+// also runs over a branch that has not merged (bump --since-tag on a topic
+// branch, release --dry-run from a non-default ref), where the commit can
+// still be reworded and a hand-cut tag is the wrong way out (review G2-1).
+func (w *walk) walkRefusal(attributed []placementRefusal) error {
+	refused := slices.Clip(w.wedges)
+	for _, r := range attributed {
+		refused = append(refused, newWedge(r.row, w.owner, w.repo, r.c.Pull, r.c.mergePoint, onMain(r.c.Raw.SHA, w.inRange)))
+	}
+	first := refused[0]
 	more := ""
-	if n := len(w.wedges) - 1; n > 0 {
+	if n := len(refused) - 1; n > 0 {
 		more = fmt.Sprintf(" (+%d more refused commit(s), all in details)", n)
 	}
-	rows := make([]bump.Refusal, 0, len(w.wedges))
+	rows := make([]bump.Refusal, 0, len(refused))
 	var escapes []string
 	named := map[string]bool{}
 	held := make(lineBases, len(w.ranges.lines))
-	for _, wd := range w.wedges {
+	for _, wd := range refused {
 		rows = append(rows, wd.row)
 		for _, e := range wd.escapes {
 			if named[e.base] {
@@ -138,8 +161,8 @@ func (w *walk) walkRefusal() error {
 		cut = fmt.Sprintf("Cut %s by hand, or name such a tag with --since-tag=<prefix>vX.Y.Z (DESIGN §4.1)", lineTags(w.ranges.lines, held))
 	}
 	return core.Lintf(
-		"commit %.7s: %s%s — %s; the commit is already on a published branch and cannot be rewritten, so %s. The walk must start AT OR PAST %s. %s",
-		first.row.SHA, first.row.Detail, more, first.where, wedges, strings.Join(escapes, ", and AT OR PAST "), cut).WithDetails(rows)
+		"commit %.7s: %s%s — %s; the commit is already on a published branch and cannot be rewritten, so %s. The walk must start AT OR PAST %s. %s. %s",
+		first.row.SHA, first.row.Detail, more, first.where, wedges, strings.Join(escapes, ", and AT OR PAST "), cut, unmergedReword).WithDetails(rows)
 }
 
 // Outranks reports whether the refusal already found (found says one was) is
