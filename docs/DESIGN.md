@@ -2360,11 +2360,11 @@ pull that lists it is where it landed, whichever pull lists it later
 (`TestSinceTagReadBackNamesTheFirstLanding`, mutation row
 `walk-read-back-names-the-last-pull-that-lists-a-sha`).
 
-**The range drops a sha another pull landed before anything judges it.** The
-landing a read-back names is outside the range whether or not the range also
-holds the sha, so the range drops it with the footprint's own notice, before
-anything judges it. What is left aligns again: a rebase drops what its base
-already put upstream (above), so the run ending at the merge point is the
+**The range drops a sha a pull behind the base landed, before anything judges
+it.** The landing a read-back names is outside the range whether or not the
+range also holds the sha, so the range drops it with the footprint's own notice,
+before anything judges it. What is left aligns again: a rebase drops what its
+base already put upstream (above), so the run ending at the merge point is the
 stacked pull's own (mutation row
 `walk-stacked-rebase-leaves-the-rest-unaligned`).
 
@@ -2479,9 +2479,9 @@ live fire, which previews the merged #10 and #11 of `glyph-monorepo-test` at
 `TestPullSideReadsAMergedPullAsItsOwn`, mutation row
 `pr-side-reads-a-merged-pull-as-another-pull`).
 
-**The PR side costs a lookup per commit between fork and `HEAD` and a listing
-per pull.** The price is one lookup per commit between the fork and `HEAD`, less
-the listing's own — a checkout standing on the pull's branch holds them in the
+**The PR side's price is two requests per merged pull in the window, as a
+rule.** The price is one lookup per commit between the fork and `HEAD`, less the
+listing's own — a checkout standing on the pull's branch holds them in the
 window, and an open pull's commit names no merged pull — plus one listing per
 pull that resolves, a page per 100 commits it lists, so two requests per merged
 pull in the window as a rule: a pull cut from the tip pays nothing
@@ -2489,22 +2489,23 @@ pull in the window as a rule: a pull cut from the tip pays nothing
 `pr-side-asks-about-the-pulls-own-commits`), a stale one its age in commits, on
 every push.
 
-**The PR side reads nothing back past `walkCap` commits and warns once.** The PR
-side's window grows with the pull's staleness and serves no release, so it is
-bounded where the untagged arm is (§4.1, "Only the untagged arm is capped"):
-past `walkCap` (200) commits — the union of the listing's fork windows, a commit
-two forks reach counted once (`TestPullSideCapCountsTheUnionOfItsForkWindows`,
-mutation row `pr-side-cap-counts-a-commit-per-fork-window`) — nothing is read
-back, and one warning says the listing is read whole and a commit another pull
-landed may count as this pull's own, with the remedy a pull still open has — a
-rebase onto the released branch moves the fork — and none for a merged pull,
-whose window only grows (`TestPullSideStaleBeyondTheCapReadsNothingBack`,
-mutation row `pr-side-reads-back-past-the-cap`). Under the bound the PR side
-costs at most 200 lookups and one listing per pull that resolves, beside the
-pull's own: 401 requests where every commit behind the pull is a merge point,
-and one more for each further page of a listing past 100 commits, three pages at
-GitHub's cap of 250 (`TestPullSidePriceAtTheBound`: 402, one listing of 101) —
-of the Actions token's 1,000 an hour, beside the pending walk's own.
+**Past `walkCap` commits the PR side reads nothing back and warns once; under
+it, at most 200 lookups.** The PR side's window grows with the pull's staleness
+and serves no release, so it is bounded where the untagged arm is (§4.1, "Only
+the untagged arm is capped"): past `walkCap` (200) commits — the union of the
+listing's fork windows, a commit two forks reach counted once
+(`TestPullSideCapCountsTheUnionOfItsForkWindows`, mutation row
+`pr-side-cap-counts-a-commit-per-fork-window`) — nothing is read back, and one
+warning says the listing is read whole and a commit another pull landed may
+count as this pull's own, with the remedy a pull still open has — a rebase onto
+the released branch moves the fork — and none for a merged pull, whose window
+only grows (`TestPullSideStaleBeyondTheCapReadsNothingBack`, mutation row
+`pr-side-reads-back-past-the-cap`). Under the bound the PR side costs at most
+200 lookups and one listing per pull that resolves, beside the pull's own: 401
+requests where every commit behind the pull is a merge point, and one more for
+each further page of a listing past 100 commits, three pages at GitHub's cap of
+250 (`TestPullSidePriceAtTheBound`: 402, one listing of 101) — of the Actions
+token's 1,000 an hour, beside the pending walk's own.
 
 **The PR side pays twice for its overlap with preview's pending walk.**
 preview's pending walk reads the range's merge points on its own account; the
@@ -2628,16 +2629,16 @@ lower for one run, where the pull's own commits carry more than its title, and
 the next push corrects it (ruled t-4ysr).
 
 **A release body over GitHub's release cap fails loud (4) before anything is
-written.** The same family, reached from the output side: a composed body over
-GitHub's release cap — **125000 characters, not bytes**, measured live against
-the API with the over-by-one and the multibyte case both probed
-(`internal/cli/bodylimit.go` keeps the method beside the number) — **fails loud
-(4) before anything is written**, dry run included. The walk read the whole
-range, so a truncated body would publish a wrong document as the release; and
-without the guard the run computes its verdict, spends the write's retry
-schedule on a POST GitHub always 422s, and exits 4 anyway — one draft later. The
-escape is the wedge escape again: cut an intermediate tag so the next walk, and
-its body, is smaller.
+written.** The same family as the incomplete walk's refusal, reached from the
+output side: a composed body over GitHub's release cap — **125000 characters,
+not bytes**, measured live against the API with the over-by-one and the
+multibyte case both probed (`internal/cli/bodylimit.go` keeps the method beside
+the number) — **fails loud (4) before anything is written**, dry run included.
+The walk read the whole range, so a truncated body would publish a wrong
+document as the release; and without the guard the run computes its verdict,
+spends the write's retry schedule on a POST GitHub always 422s, and exits 4
+anyway — one draft later. The escape is the wedge escape again: cut an
+intermediate tag so the next walk, and its body, is smaller.
 
 **The preview's sticky comment takes the OPPOSITE degradation and truncates at
 its cap.** The preview's sticky comment takes the OPPOSITE degradation —
@@ -2784,10 +2785,11 @@ already gone.** DELETE is idempotent and the id is what glyph asked to remove,
 so failing there aborted the upsert over work that had succeeded (t-yq7m).
 
 **The rolling draft is WRITTEN FIRST and the stale drafts are converged after
-it.** t-yq7m fixed one shape of that; **the order is the general fix**, so as of
-v1.0.0 the rolling draft is WRITTEN FIRST and the stale drafts are converged
-after it. Measured before the reorder, against an API answering every `DELETE`
-with 503: the run burned the whole 1s→4s→16s schedule, exited 4, and sent the
+it.** t-yq7m fixed one shape of a failed delete aborting the upsert over work
+that had succeeded; **the order is the general fix**, so as of v1.0.0 the
+rolling draft is WRITTEN FIRST and the stale drafts are converged after it.
+Measured before the reorder, against an API answering every `DELETE` with 503:
+the run burned the whole 1s→4s→16s schedule, exited 4, and sent the
 `PATCH` **zero** times — a delete spent the run's only chance to land the notes.
 The mirror image was lost too: with the delete first, a failed write left the
 strays already gone, so the run destroyed state and landed nothing.
@@ -2808,10 +2810,11 @@ succeeded: on a **none** verdict the delete is the entire action, so it still
 fails loud, and an interrupt is never absorbed on either path.
 
 **A none-verdict delete whose retry finds 404 says its claim is unconfirmed.**
-The price is named rather than hidden — a 404 is also how GitHub answers for a
-repository the credential can no longer see, and on a none verdict there is no
-following write to catch that, so such a run reports the draft as *found already
-gone* instead of *deleted* and says the claim is unconfirmed.
+The price of counting a retry's 404 as done is named rather than hidden — a 404
+is also how GitHub answers for a repository the credential can no longer see,
+and on a none verdict there is no following write to catch that, so such a run
+reports the draft as *found already gone* instead of *deleted* and says the
+claim is unconfirmed.
 
 **A 404 on a delete's FIRST attempt is untouched, and the listing hands each
 release down once.** A 404 on the FIRST attempt is untouched: that one is the id
