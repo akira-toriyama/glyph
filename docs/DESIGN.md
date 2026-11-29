@@ -3839,346 +3839,371 @@ really does alter every package's behaviour touches every package's files, and
 rule 1 already answers it.
 
 **Where the files come from.** For a commit the released branch holds — the
-fallback arm, a merge-merged pull's landed commits, and every commit a
-`--range` fold reads — local git answers (`git diff-tree`), free. One such
-commit local git cannot answer for: a shallow clone's **boundary**, whose
-parents the clone does not hold. git reads it as a root, and `--root` answered
-its whole tree as its own diff (measured: `curry/b haiku/a` where the full
-clone says `curry/b`), so a `--depth 1` clone's `lint --range HEAD` found a
-carrier for a shared-only `^` and exited 0 where the full clone refuses it at
-3, and the walk moved every line the tree touched (t-esm5). `DiffTreeFiles`
-answers the boundary **unreadable** — told from a true root by the commit
-object's own header, which still names the parent git no longer reaches, since
-`.git/shallow` lists a true root inside the depth as well (measured; mutation
-row `gitsource-shallow-boundary-refuses-a-true-root.patch`) — and the
-walk places it by **rules 2–3 over no file**, the rule for a file listing
-GitHub will not give at all (below): a scope naming a package carries the
-commit there, a refusal is withheld and the commit carried nowhere, and one
-warning says which happened and that no file was read to confirm it; lint
-judges its message and warns that its attribution went unchecked
+fallback arm, a merge-merged pull's landed commits, and every commit a `--range`
+fold reads — local git answers (`git diff-tree`), free. One such commit local
+git cannot answer for: a shallow clone's **boundary**, whose parents the clone
+does not hold. `DiffTreeFiles` answers the boundary **unreadable** — told from a
+true root by the commit object's own header, which still names the parent git no
+longer reaches, since `.git/shallow` lists a true root inside the depth as well
+(measured; mutation row `gitsource-shallow-boundary-refuses-a-true-root.patch`)
+— and the walk places it by **rules 2–3 over no file**, the rule for a file
+listing GitHub will not give at all (below): a scope naming a package carries
+the commit there, a refusal is withheld and the commit carried nowhere, and one
+warning says which happened and that no file was read to confirm it; lint judges
+its message and warns that its attribution went unchecked
 (`TestDiffTreeFilesAtAShallowBoundaryIsUnreadable`,
 `TestPackagesWalkPlacesAShallowBoundaryByScopeAndSigil`,
-`TestLintRangePackagesAtAShallowBoundaryIsNotReadAsTheWholeTree`; mutation
-rows `gitsource-shallow-boundary-diffs-its-whole-tree.patch`,
+`TestLintRangePackagesAtAShallowBoundaryIsNotReadAsTheWholeTree`; mutation rows
+`gitsource-shallow-boundary-diffs-its-whole-tree.patch`,
 `packages-walk-carries-a-scoped-shallow-boundary-on-no-line.patch`,
 `packages-walk-refuses-a-shallow-boundary-over-no-file.patch`,
 `lint-attribution-exits-at-a-shallow-boundary.patch`). A caller that does not
-ask gets the answer as a git failure, 4, never as a diff.
+ask gets the answer as a git failure, 4, never as a diff. git reads the boundary
+as a root, and `--root` answered its whole tree as its own diff (measured:
+`curry/b haiku/a` where the full clone says `curry/b`), so a `--depth 1` clone's
+`lint --range HEAD` found a carrier for a shared-only `^` and exited 0 where the
+full clone refuses it at 3, and the walk moved every line the tree touched
+(t-esm5).
 
-That placement **overturns the first cut** (#253), which carried the boundary
-on no line whatever its scope and called it the capped listing's answer with
-nothing read. It was not: #250 had already ruled that a listing with nothing
-read still lets a scope carry (below), so one shallow walk placed an unlisted
-`:bug:(curry)~` on curry and a boundary `:bug:(curry)~` on no line, where the
-full clone carries both (found by #253's integration review, 2026-10-04;
-measured again before this rule, curry patch over one commit of the two —
+**One arm of the walk withholds for a truncated listing, a 422 and a shallow
+boundary alike.** One arm of the walk now withholds for a truncated listing, a
+422 and a boundary alike, so the three cannot come to place a commit two ways
+again. The shallow boundary's placement **overturns the first cut** (#253),
+which carried the boundary on no line whatever its scope and called it the
+capped listing's answer with nothing read. It was not: #250 had already ruled
+that a listing with nothing read still lets a scope carry (below), so one
+shallow walk placed an unlisted `:bug:(curry)~` on curry and a boundary
+`:bug:(curry)~` on no line, where the full clone carries both (found by #253's
+integration review, 2026-10-04; measured again before this rule, curry patch
+over one commit of the two —
 `TestSinceTagPackagesPlacesABoundaryAndAnUnlistedCommitAlike`). No incident
 stood behind "no line" itself; the incident was the whole-tree read, and that
-stays closed. One arm of the walk now withholds for a truncated listing, a
-422 and a boundary alike, so the three cannot come to place a commit two ways
-again. The rule was put to an independent refutation before it was taken
-(t-esm5, 2026-10-05) and held: replaying glyph-monorepo-test's history with
-each version-claiming commit in turn as the boundary, scope and sigil placed
-4 of 11 as the full clone does and "no line" none, and moved no line the full
-clone would not. Its price is named, and pinned by the first test's last
-two cases: a scope the unread files **contradict** moves the line it names —
-`:bug:(haiku)~` over a file under `curry/`, or over one the root package
-owns, steps haiku where the full clone refuses at 3 — which is what a claimed
-merge commit already does in a full clone (below; measured in the same run
-against the files its branch touched) and a scoped 422 since #250. Carrying
-nothing was the other consistent rule, and it would have taken #250's scope
-arm with it. What moves is a report, never a write: under `[[packages]]`, a
-`bump` or `notes` over a shallow checkout whose boundary names a package
-answers at 0 with that line where it answered 1 with every line none — no new
-code — and steps from v0.0.0 where the clone fetched no tag, which a `--depth
-1` clone does not (v0.0.1 where the full clone says v0.1.1; the same test).
-A since-tag walk over a shallow checkout is an incomplete walk already (§4),
-so `release` refuses it at 4 and `bump`/`notes` warn. That shortfall is the
-checkout's and stays the checkout's: a boundary is recorded as no unread
-listing, whose remedy — a tag past the commit — is the wrong one where the
-full history is the right one. Recorded as one, `release` refused it in a
-422's words, naming a pull request that does not exist and a tag to cut past
-the boundary (`TestReleasePackagesShallowBoundaryIsTheCheckoutsShortfall`;
-mutation row
+stays closed. The rule was put to an independent refutation before it was taken
+(t-esm5, 2026-10-05) and held: replaying glyph-monorepo-test's history with each
+version-claiming commit in turn as the boundary, scope and sigil placed 4 of 11
+as the full clone does and "no line" none, and moved no line the full clone
+would not. Its price is named, and pinned by the first test's last two cases: a
+scope the unread files **contradict** moves the line it names — `:bug:(haiku)~`
+over a file under `curry/`, or over one the root package owns, steps haiku where
+the full clone refuses at 3 — which is what a claimed merge commit already does
+in a full clone (below; measured in the same run against the files its branch
+touched) and a scoped 422 since #250. Carrying nothing was the other consistent
+rule, and it would have taken #250's scope arm with it.
+
+**A shallow boundary moves a report, never a write, and its shortfall stays the
+checkout's.** What moves is a report, never a write: under `[[packages]]`, a
+`bump` or `notes` over a shallow checkout whose boundary names a package answers
+at 0 with that line where it answered 1 with every line none — no new code — and
+steps from v0.0.0 where the clone fetched no tag, which a `--depth 1` clone does
+not (v0.0.1 where the full clone says v0.1.1; the same test). A since-tag walk
+over a shallow checkout is an incomplete walk already (§4), so `release` refuses
+it at 4 and `bump`/`notes` warn. That shortfall is the checkout's and stays the
+checkout's: a boundary is recorded as no unread listing, whose remedy — a tag
+past the commit — is the wrong one where the full history is the right one.
+Recorded as one, `release` refused it in a 422's words, naming a pull request
+that does not exist and a tag to cut past the boundary
+(`TestReleasePackagesShallowBoundaryIsTheCheckoutsShortfall`; mutation row
 `packages-walk-records-a-shallow-boundary-as-an-unread-listing.patch`).
 
-For the squash arm, whose listed shas exist on no branch, the API does:
+**The API answers the files of a squash-arm commit no branch holds.** For the
+squash arm, whose listed shas exist on no branch, the API does:
 `GET /repos/{o}/{r}/commits/{sha}` returns the commit's own files for a sha no
 branch holds — **measured** 2026-09-10 on glyph-test #83 (inner `2aff743`,
-unknown to local git, answered with one file where the pull's net diff had
-two). So the price of attribution is one round trip per squash-arm inner
-commit that is placed by its files — every one the fold reads and, since
+unknown to local git, answered with one file where the pull's net diff had two).
+
+**The price of attribution is one round trip per squash-arm inner commit placed
+by its files.** So the price of attribution is one round trip per squash-arm
+inner commit that is placed by its files — every one the fold reads and, since
 t-sr1c, every one an `exclude_authors` author wrote, a bot's bump inside a
-human's pull being placed by its diff like any other's; a skip is placed
-nowhere and never asked for — on top of §4's one per merge point and one per
-pull: a squash-merged pull of *k* such commits costs 2 + *k* requests where
-it cost 2 (measured 2026-09-10 on glyph-monorepo-test, pulls #1 and #2 of one
-and two commits: seven requests, four of them the merge points and the
-listings; and 2026-09-26 in the fixture, a pull of one human and one
-dependabot commit: four requests where the first cut paid three). A pull
-whose merge point an excluded author wrote, and whose listing holds excluded
-authors' commits alone, is not expanded (§4, "The author excludes a message,
-never a merge point"), so the routine dependabot squash — authored by
-`dependabot[bot]`, as GitHub writes it — is placed by its landed net diff from
-local git and no file is asked for: it costs §4's two requests, the lookup and
-the listing that says nobody else committed to it, and a bot's direct push the
-lookup alone. With someone else's commit in its listing it is priced as any
-pull, 2 + *k* (measured 2026-11-15 in the fixture: two requests for the bot's
-own squash, four for one carrying a human's fix beside the bump;
-`TestSinceTagPackagesExcludedAuthorsSquashIsPricedByWhoCommittedToIt`).
-Nothing else in the walk changes price, and a repository without
-`[[packages]]` pays nothing new because no file is ever asked for. The
-whole-history cap (`walk.walkCap`) still counts commits, not requests: a
-capped first walk of a packages repository may cost up to twice the cap. The
-endpoint pages its file list at 300 per page (`Link: rel="next"`, followed)
-and stops at 3000 — **measured** 2026-09-10 on torvalds/linux's 17k-file root
+human's pull being placed by its diff like any other's; a skip is placed nowhere
+and never asked for — on top of §4's one per merge point and one per pull: a
+squash-merged pull of *k* such commits costs 2 + *k* requests where it cost 2
+(measured 2026-09-10 on glyph-monorepo-test, pulls #1 and #2 of one and two
+commits: seven requests, four of them the merge points and the listings; and
+2026-09-26 in the fixture, a pull of one human and one dependabot commit: four
+requests where the first cut paid three). A pull whose merge point an excluded
+author wrote, and whose listing holds excluded authors' commits alone, is not
+expanded (§4, "The author excludes a message, never a merge point"), so the
+routine dependabot squash — authored by `dependabot[bot]`, as GitHub writes it —
+is placed by its landed net diff from local git and no file is asked for: it
+costs §4's two requests, the lookup and the listing that says nobody else
+committed to it, and a bot's direct push the lookup alone. With someone else's
+commit in its listing it is priced as any pull, 2 + *k* (measured 2026-11-15 in
+the fixture: two requests for the bot's own squash, four for one carrying a
+human's fix beside the bump;
+`TestSinceTagPackagesExcludedAuthorsSquashIsPricedByWhoCommittedToIt`). Nothing
+else in the walk changes price, and a repository without `[[packages]]` pays
+nothing new because no file is ever asked for. The whole-history cap
+(`walk.walkCap`) still counts commits, not requests: a capped first walk of a
+packages repository may cost up to twice the cap.
+
+**A commit whose file listing reaches the 3000 cap is an incomplete walk.** The
+endpoint pages its file list at 300 per page (`Link: rel="next"`, followed) and
+stops at 3000 — **measured** 2026-09-10 on torvalds/linux's 17k-file root
 commit: `rel="last"` at page 10, page 11 empty; a commit whose listing reaches
-that cap is an **incomplete walk** in the sense §4 already defines (a package
-it touched past the cap is unreachable, not absent), recorded in the walk's
-`Facts` as `filesCapped` beside `truncated`, so `Complete()` is false and a writing
-command refuses (exit 4). Two corollaries, both ratified with t-c6r5 and
-t-ft7p after the first cut got them wrong. A refusal attribution would hand
-down over a truncated listing — no carrier, or a scope naming a package that
-owns none of the *visible* files — is **withheld**: both are claims about files
-the walk could not read (the package past the cap may be exactly the one
-named), so the commit is carried nowhere and the walk's own incompleteness
-answers, never the gate code; measured before the fix, a capped commit under
-no package exited **3** with the wedge remedy, which would have cut a tag past
-a commit whose true attribution the cap had hidden, and `lint.yml`'s push arm
-would have swallowed it as a merged violation. And the cap counts the
-**entries** GitHub listed, not the names returned: a rename is one entry under
-two names, so a whole listing of 1500 renames is whole — counted by name it was
-refused at 4 with a remedy a re-run could never satisfy. A listing GitHub will
-not give at all is the same shortfall with nothing read (t-esm5).
-`GET /commits/{sha}` answers a sha it does not know with 422 `No commit found
-for SHA: <sha>` — the same status and message `commits/{sha}/pulls` gives, the
-bodies differing only in `documentation_url` (both measured 2026-09-29) — so
-`IsCommitUnknown` reads both, and `listFiles`, the one reader the walk and
-`preview` share, takes the answer as a capped listing with nothing listed:
-the walk's `Facts` record it as `filesUnknown` beside `filesCapped`, and a refusal
-attribution would hand down over the empty listing is withheld as over a
-truncated one. An unscoped commit claiming a version impact is therefore
-carried nowhere, while a scope naming a package still carries the commit
-there — rule 2, the non-refusal answer a truncated listing already lets stand.
-A 422 on a later page keeps the files the pages before it listed, by the
-capped listing's own rule — attribution runs over what GitHub did list, the
-listing is recorded as unread, and only the refusal that needs the whole
-listing is withheld — though no live trigger for a later-page 422 is known,
-so that arm is measured with a stand-in server only
+that cap is an **incomplete walk** in the sense §4 already defines (a package it
+touched past the cap is unreachable, not absent), recorded in the walk's `Facts`
+as `filesCapped` beside `truncated`, so `Complete()` is false and a writing
+command refuses (exit 4).
+
+**A refusal over a truncated file listing is withheld, and the file cap counts
+entries.** Two corollaries, both ratified with t-c6r5 and t-ft7p after the first
+cut got them wrong. A refusal attribution would hand down over a truncated
+listing — no carrier, or a scope naming a package that owns none of the
+*visible* files — is **withheld**: both are claims about files the walk could
+not read (the package past the cap may be exactly the one named), so the commit
+is carried nowhere and the walk's own incompleteness answers, never the gate
+code; measured before the fix, a capped commit under no package exited **3**
+with the wedge remedy, which would have cut a tag past a commit whose true
+attribution the cap had hidden, and `lint.yml`'s push arm would have swallowed
+it as a merged violation. And the cap counts the **entries** GitHub listed, not
+the names returned: a rename is one entry under two names, so a whole listing of
+1500 renames is whole — counted by name it was refused at 4 with a remedy a
+re-run could never satisfy.
+
+**A listing GitHub will not give at all is the same shortfall with nothing
+read.** (t-esm5) `GET /commits/{sha}` answers a sha it does not know with 422
+`No commit found for SHA: <sha>` — the same status and message
+`commits/{sha}/pulls` gives, the bodies differing only in `documentation_url`
+(both measured 2026-09-29) — so `IsCommitUnknown` reads both, and `listFiles`,
+the one reader the walk and `preview` share, takes the answer as a capped
+listing with nothing listed: the walk's `Facts` record it as `filesUnknown`
+beside `filesCapped`, and a refusal attribution would hand down over the empty
+listing is withheld as over a truncated one. An unscoped commit claiming a
+version impact is therefore carried nowhere, while a scope naming a package
+still carries the commit there — rule 2, the non-refusal answer a truncated
+listing already lets stand. A 422 on a later page keeps the files the pages
+before it listed, by the capped listing's own rule — attribution runs over what
+GitHub did list, the listing is recorded as unread, and only the refusal that
+needs the whole listing is withheld — though no live trigger for a later-page
+422 is known, so that arm is measured with a stand-in server only
 (`TestSinceTagPackagesLaterPage422KeepsTheListedFiles`; mutation row
-`later-page-422-discards-the-listed-files`).
-`release` refuses at 4 naming it, `bump` and `notes` warn, and `preview`
-carries it in the PR-side caveat, or in the pending one when the pending walk
-meets it. It is not §4's lag fallback. That arm reads a lagging single-parent
-commit's own message when a pattern claims it — a weaker copy of the input it
-lost — and stays complete; here
-the sha came from GitHub's own pull listing, its message was read, and the
-files are the one input attribution has no weaker source for. Before this,
-the same 422 died as a raw `github: GET …/commits/<sha>: 422` at exit 4 on
-every command that asked — `release`, `bump`, `notes`, and `preview`'s whole
-comment (measured on the unfixed source by the tests below) — the one unread
-input the walk handed back unclassified, against `CommitFiles`' own contract.
-A re-run clears neither shortfall for certain — a capped listing is capped
-again, and a 422 clears only once GitHub lists the commit — so each clause
-carries its own remedy: the wedge escape per line whose range holds the
+`later-page-422-discards-the-listed-files`). `release` refuses at 4 naming it,
+`bump` and `notes` warn, and `preview` carries it in the PR-side caveat, or in
+the pending one when the pending walk meets it. It is not §4's lag fallback.
+That arm reads a lagging single-parent commit's own message when a pattern
+claims it — a weaker copy of the input it lost — and stays complete; here the
+sha came from GitHub's own pull listing, its message was read, and the files are
+the one input attribution has no weaker source for. Before this, the same 422
+died as a raw `github: GET …/commits/<sha>: 422` at exit 4 on every command that
+asked — `release`, `bump`, `notes`, and `preview`'s whole comment (measured on
+the unfixed source by the tests below; mutation rows
+`unlisted-commit-files-die-as-a-raw-api-error`, `commit-files-status-flattened`)
+— the one unread input the walk handed back unclassified, against `CommitFiles`'
+own contract.
+
+**An unread listing's remedy is the wedge escape per line, after a re-run for
+a 422.** A re-run clears neither shortfall for certain — a capped listing is
+capped again, and a 422 clears only once GitHub lists the commit — so each
+clause carries its own remedy: the wedge escape per line whose range holds the
 commit (a `<line>` tag at or past the pull's merge point), after a re-run for
 the 422 (`TestSinceTagPackagesUnlistedFilesAreAnIncompleteWalk`,
 `TestPreviewPackagesUnlistedFilesAreCaveated`,
-`TestReleasePackagesCappedRefusalIsNotTheGateCode`; mutation rows
-`unlisted-commit-files-die-as-a-raw-api-error`,
-`commit-files-status-flattened`, `unread-listing-remedy-is-a-rerun`).
-That escape is the act the t-c6r5 sentence above calls the harm, and it is
-offered knowingly: whoever cuts the tag settles the commit's version impact
-on each line by hand, because glyph never reads its files. What t-c6r5
-rejected was the escape handed down as the gate code — exit 3, blaming the
-message, over a conclusion the cap had made uncertain; here it comes at 4,
-beside a walk that says it is incomplete, as the one remedy left when no input
-glyph can read supplies the files.
-Attribution is per commit and never per pull.
-`GET /pulls/{N}/files` — one call, the pull's net diff — was rejected twice
-over: a pull touching two packages with a `^` in one and a `~` in the other
-would bump both lines by the higher sigil, which discards exactly the
-per-commit typing §1 exists for; and the net diff is not the sum of the
-commits (a change made and undone inside the pull is absent from it), so it
-cannot even attribute the commits it would replace. The version follows the
-commits, not the diff — the stance the single line has always taken. Merge
-commits are attributed to nothing and their diff is never asked for: under
-the presets a skip pattern already drops them, and a merge commit some other
-pattern claims is judged on its scope and sigil alone (rules 2–3), the same
-as any commit whose diff touches no package — with a root package declared
-too, and its refusal says it is a merge commit's (above). A file is asked
-about under
-both names of a rename (`git diff-tree --no-renames`; the API's
-`previous_filename`), which is what rule 1's "a rename across two modules
-moves both lines" needs — with detection on, the line the file left would
-never hear of it.
+`TestReleasePackagesCappedRefusalIsNotTheGateCode`; mutation row
+`unread-listing-remedy-is-a-rerun`). That escape is the act the t-c6r5 sentence
+above calls the harm, and it is offered knowingly: whoever cuts the tag settles
+the commit's version impact on each line by hand, because glyph never reads its
+files. What t-c6r5 rejected was the escape handed down as the gate code — exit
+3, blaming the message, over a conclusion the cap had made uncertain; here it
+comes at 4, beside a walk that says it is incomplete, as the one remedy left
+when no input glyph can read supplies the files.
 
-**The walk is one walk.** Each package's range is `<its base>..HEAD`, its
-base resolved exactly as §4 resolves the single line's — the highest parseable
-tag carrying the package's prefix that HEAD contains (`walk.LatestVersionTag` per
+**Attribution is per commit and never per pull.** `GET /pulls/{N}/files` — one
+call, the pull's net diff — was rejected twice over: a pull touching two
+packages with a `^` in one and a `~` in the other would bump both lines by the
+higher sigil, which discards exactly the per-commit typing §1 exists for; and
+the net diff is not the sum of the commits (a change made and undone inside the
+pull is absent from it), so it cannot even attribute the commits it would
+replace. The version follows the commits, not the diff — the stance the single
+line has always taken.
+
+**Merge commits are attributed to nothing and their diff is never asked for.**
+Merge commits are attributed to nothing and their diff is never asked for: under
+the presets a skip pattern already drops them, and a merge commit some other
+pattern claims is judged on its scope and sigil alone (rules 2–3), the same as
+any commit whose diff touches no package — with a root package declared too, and
+its refusal says it is a merge commit's (above).
+
+**A file is asked about under both names of a rename.** A file is asked about
+under both names of a rename (`git diff-tree --no-renames`; the API's
+`previous_filename`), which is what rule 1's "a rename across two modules moves
+both lines" needs — with detection on, the line the file left would never hear
+of it.
+
+**The walk is one walk.** Each package's range is `<its base>..HEAD`, its base
+resolved exactly as §4 resolves the single line's — the highest parseable tag
+carrying the package's prefix that HEAD contains (`walk.LatestVersionTag` per
 prefix; a `curry/` tag never baselines `haiku`, mutation row
-`packages-tag-of-one-line-baselines-another.patch`), else no tag and the
-whole history. The walk runs once over the **union** of those ranges (the
-range from the bases' common ancestor to `HEAD`, which contains the union),
-resolving each merge point once, and the range question becomes *in which
-lines* a sha is unreleased rather than a boolean (each line's own
-`base..HEAD` set, read from local git, free); a listed commit **joins**
-package p's line when it is placed on p **and** its governing on-branch
-commit (its landing site, else its pull's merge point) is unreleased on p's
-line. A commit the union holds that is released on every line — possible
-where the common ancestor sits before both bases — is walked, because the
-union had to contain it, and dropped with a notice. It is dropped before
-the walk judges its message — its refusal of a message no pattern claims
-included; a commit GitHub has not indexed is still read on §4's lag arm,
-whose drop is the API's shortfall and no judgment — on the released branch
-and inside a pull alike, by the governing identity of each sighting
-(`walk.judges`): at an identity every line has released, a refusal could
-only name an escape every line has taken. #274 moved that refusal ahead of
-the partition the drop runs in, and the shape regressed. Lines tagged on two
-merges of each other's branches — a criss-cross, so the bases have two best
-common ancestors and the union starts at the one `git merge-base --octopus`
-picks — walk the other, and a direct push there no pattern claims went from
-v5.0.0's notice and exit 0 to exit 3 on `bump`, `notes` and
-`release --dry-run`, plain and `--json`, and on `preview`; a squash-merged
+`packages-tag-of-one-line-baselines-another.patch`), else no tag and the whole
+history. The walk runs once over the **union** of those ranges (the range from
+the bases' common ancestor to `HEAD`, which contains the union), resolving each
+merge point once, and the range question becomes *in which lines* a sha is
+unreleased rather than a boolean (each line's own `base..HEAD` set, read from
+local git, free); a listed commit **joins** package p's line when it is placed
+on p **and** its governing on-branch commit (its landing site, else its pull's
+merge point) is unreleased on p's line. N walks over overlapping ranges would
+resolve the same pulls N times for the same answers, and were rejected on cost
+alone.
+
+**A commit the union holds and every line released is dropped, not refused.** A
+commit the union holds that is released on every line — possible where the
+common ancestor sits before both bases — is walked, because the union had to
+contain it, and dropped with a notice. It is dropped before the walk judges its
+message — its refusal of a message no pattern claims included; a commit GitHub
+has not indexed is still read on §4's lag arm, whose drop is the API's shortfall
+and no judgment — on the released branch and inside a pull alike, by the
+governing identity of each sighting (`walk.judges`): at an identity every line
+has released, a refusal could only name an escape every line has taken. #274
+moved that refusal ahead of the partition the drop runs in, and the shape
+regressed. Lines tagged on two merges of each other's branches — a criss-cross,
+so the bases have two best common ancestors and the union starts at the one
+`git merge-base --octopus` picks — walk the other, and a direct push there no
+pattern claims went from v5.0.0's notice and exit 0 to exit 3 on `bump`, `notes`
+and `release --dry-run`, plain and `--json`, and on `preview`; a squash-merged
 pull's inner commit at such a merge point was refused by both (measured
-2026-10-26 on 82aebc5 over a stand-in API, where the fix answers v5.0.0's
-output byte for byte;
+2026-10-26 on 82aebc5 over a stand-in API, where the fix answers v5.0.0's output
+byte for byte;
 `TestSinceTagPackagesCommitReleasedOnEveryLineIsDroppedNotRefused` builds the
 history, mutation row `packages-walk-refuses-a-commit-every-line-released`).
-The capped-listing arm asks the same question of a pull GitHub listed at its
-250 cap. What such a listing leaves unread is the pull's commits past the
-cap, and each is unreleased only where its governing identity is: one the
-released branch holds under no sha of its own is governed by the pull's merge
-point, so it is unreleased on the lines whose range holds the merge point;
-one the branch holds under its own sha is in the walk's log — counted there
-under that sha, or standing aside for the pull — and is unreleased on the
-lines whose range holds it. When
-some line's range holds the merge point — always on the single line — the
-truncation is recorded at the expansion, unchanged. When none does, the
-answer waits for the walk's close (`walk.closeCapped`), because whether
-another expansion represented a commit that stood aside is known only then.
-With no commit that stood aside for the pull left both unrepresented and
-unreleased on some line, the listing is no truncation: the walk is complete,
-and one notice — the pull, the cap, and that every line has released its
-merge point — replaces the cap warning, whose "may be missing from the
-verdict" would be false. Otherwise it is one, recorded after those the
-expansions recorded, and release's refusal names, per line whose range holds
-such a commit, a tag at or past that commit, not the merge point every line
-has passed. A commit that stood aside and every line has released — a
-merge-merged pull's own branch commits under a released merge commit, a
-rebase's copies — is behind every line's tag and makes no truncation. Before
-this the arm recorded every capped listing: on the criss-cross above, with
-the held commit the squash of a pull listed at the cap, `release --dry-run`
+
+**A capped listing at a released merge point truncates only over an
+unrepresented, unreleased commit.** The capped-listing arm asks the same
+question of a pull GitHub listed at its 250 cap. What such a listing leaves
+unread is the pull's commits past the cap, and each is unreleased only where its
+governing identity is: one the released branch holds under no sha of its own is
+governed by the pull's merge point, so it is unreleased on the lines whose range
+holds the merge point; one the branch holds under its own sha is in the walk's
+log — counted there under that sha, or standing aside for the pull — and is
+unreleased on the lines whose range holds it. When some line's range holds the
+merge point — always on the single line — the truncation is recorded at the
+expansion, unchanged. When none does, the answer waits for the walk's close
+(`walk.closeCapped`), because whether another expansion represented a commit
+that stood aside is known only then. With no commit that stood aside for the
+pull left both unrepresented and unreleased on some line, the listing is no
+truncation: the walk is complete, and one notice — the pull, the cap, and that
+every line has released its merge point — replaces the cap warning, whose "may
+be missing from the verdict" would be false
+(`TestSinceTagPackagesCappedListingAtAReleasedMergePointIsNotAShortfall` builds
+the row; mutation row
+`packages-walk-refuses-a-capped-listing-at-a-released-merge-point`). Otherwise
+it is one, recorded after those the expansions recorded, and release's refusal
+names, per line whose range holds such a commit, a tag at or past that commit,
+not the merge point every line has passed
+(`TestSinceTagPackagesCappedListingAtAReleasedMergePointIsTruncatedOverACommitThatStoodAside`
+builds the row; mutation row
+`packages-walk-drops-a-commit-that-stood-aside-for-a-capped-listing-at-a-released-merge-point`).
+A commit that stood aside and every line has released — a merge-merged pull's
+own branch commits under a released merge commit, a rebase's copies — is behind
+every line's tag and makes no truncation (mutation row
+`packages-walk-refuses-a-capped-listing-at-a-released-merge-point-over-a-commit-every-line-released`).
+Before this the arm recorded every capped listing: on the criss-cross above,
+with the held commit the squash of a pull listed at the cap, `release --dry-run`
 exited 4 on "cut a tag at or past what the walk cannot read, merged pull
 request #7's merge point" — no line named, and both lines' tags already past
 that merge point — while `bump --since-tag` answered `haiku/v0.1.1` under the
 cap warning (measured 2026-11-24 on 161efd9 and bc9d00a over a stand-in API;
-`release --dry-run`'s exit 4 again 2026-11-29 on 12405d2). Rejected: keeping
-the refusal and rewording it — what clears it is that the lines' tags share a
-common ancestor past the merge point, which no "cut a tag at or past X"
-sentence states, and glyph would refuse while knowing nothing unreleased is
-unread; and dropping the truncation at a released merge point
-unconditionally — a commit of the range that stood aside for the pull and
-that the capped listing did not return is counted by nothing, the pull having
-expanded, so the release goes out short in silence (measured 2026-11-29 on
-12405d2 over a stand-in API, with the arm switched off there: exit 0 and
-`haiku/v0.1.1`, an unreleased `^` commit on no line; the shape has not been
-observed on GitHub).
-`TestSinceTagPackagesCappedListingAtAReleasedMergePointIsNotAShortfall` and
-`TestSinceTagPackagesCappedListingAtAReleasedMergePointIsTruncatedOverACommitThatStoodAside`
-build the rows; mutation rows
-`packages-walk-refuses-a-capped-listing-at-a-released-merge-point`,
-`packages-walk-drops-a-commit-that-stood-aside-for-a-capped-listing-at-a-released-merge-point`
-and
-`packages-walk-refuses-a-capped-listing-at-a-released-merge-point-over-a-commit-every-line-released`.
-A commit two pulls list is judged under each sighting's governing identity —
-a squash-merged pull's inner commit under that pull's merge point, a landed
-commit under its landing site whichever pull lists it — and one judged
-sighting refuses it: the refusal names the escape of every judged sighting,
-never one at an identity every line released (measured 2026-10-27
-on 36b7c53: a commit the held pull and two pending pulls list is refused
-naming both pending pulls' merge points). The first cut
-judged it at its first sighting only: a stacked pull listing again an
-unclaimed commit the held pull listed first met the "already represented"
-arm, and the union walk answered 0 where v5.0.0, ba484da and the line's own
-walk answered 3 (t-wjbs design-1, measured 2026-10-27;
-`TestSinceTagPackagesStackedPullJudgesEachSighting` takes the two pulls in
-both orders, mutation rows
-`packages-walk-skips-a-later-sighting-it-never-judged` and
+`release --dry-run`'s exit 4 again 2026-11-29 on 12405d2). Rejected: keeping the
+refusal and rewording it — what clears it is that the lines' tags share a common
+ancestor past the merge point, which no "cut a tag at or past X" sentence
+states, and glyph would refuse while knowing nothing unreleased is unread; and
+dropping the truncation at a released merge point unconditionally — a commit of
+the range that stood aside for the pull and that the capped listing did not
+return is counted by nothing, the pull having expanded, so the release goes out
+short in silence (measured 2026-11-29 on 12405d2 over a stand-in API, with the
+arm switched off there: exit 0 and `haiku/v0.1.1`, an unreleased `^` commit on
+no line; the shape has not been observed on GitHub).
+
+**A commit two pulls list is judged under each sighting's governing identity.**
+A commit two pulls list is judged under each sighting's governing identity — a
+squash-merged pull's inner commit under that pull's merge point, a landed commit
+under its landing site whichever pull lists it — and one judged sighting refuses
+it: the refusal names the escape of every judged sighting, never one at an
+identity every line released (measured 2026-10-27 on 36b7c53: a commit the held
+pull and two pending pulls list is refused naming both pending pulls' merge
+points). The first cut judged it at its first sighting only: a stacked pull
+listing again an unclaimed commit the held pull listed first met the "already
+represented" arm, and the union walk answered 0 where v5.0.0, ba484da and the
+line's own walk answered 3 (t-wjbs design-1, measured 2026-10-27;
+`TestSinceTagPackagesStackedPullJudgesEachSighting` takes the two pulls in both
+orders, mutation rows `packages-walk-skips-a-later-sighting-it-never-judged` and
 `packages-walk-names-an-escape-every-line-passed`).
-The line a CLAIMED commit two pulls list joins, and the identity it is
-counted under, is its first sighting in walk order; every later listing is
-the stacked duplicate, counted once (the walk's "already represented"
-notice). For squash-merged pulls that order is landing order — a squash
-commit is dated at its merge — so the first sighting is where the content
-first reached the released branch, and a first sighting at an identity every
-line released means the content shipped under an earlier tag: a later pull
-listing it again adds nothing to any line, and the partition drops it with
-its notice. A base pull behind the union itself is no sighting, and §4's
-read-back reaches the same answer ("A stacked pull lists what its base landed").
-Ratified 2026-11-03 (t-ge91) over two alternatives. Counting it
-at every judged sighting counts shipped content again: a stacked pull steps a
-line for a change the held pull's tag already carries (measured the same day
-with that mutation on the reviewer's pk-dev3b fixture, the held pull walked
-first: haiku/v0.1.1 for an inner fix released as haiku/v0.1.0, where the rule
-answers no release). Ordering the two identities by ancestry
-(`merge-base --is-ancestor`) puts a second order inside a walk that is
-otherwise commit-date order, and falls back to that order wherever the
-identities are not ancestors of each other — the criss-cross's held commit
+
+**A claimed commit two pulls list counts once, at its first sighting in walk
+order.** The line a CLAIMED commit two pulls list joins, and the identity it is
+counted under, is its first sighting in walk order; every later listing is the
+stacked duplicate, counted once (the walk's "already represented" notice). For
+squash-merged pulls that order is landing order — a squash commit is dated at
+its merge — so the first sighting is where the content first reached the
+released branch, and a first sighting at an identity every line released means
+the content shipped under an earlier tag: a later pull listing it again adds
+nothing to any line, and the partition drops it with its notice. A base pull
+behind the union itself is no sighting, and §4's read-back reaches the same
+answer ("A stacked pull lists what its base landed"). Ratified 2026-11-03
+(t-ge91) over two alternatives. Counting it at every judged sighting counts
+shipped content again: a stacked pull steps a line for a change the held pull's
+tag already carries (measured the same day with that mutation on the reviewer's
+pk-dev3b fixture, the held pull walked first: haiku/v0.1.1 for an inner fix
+released as haiku/v0.1.0, where the rule answers no release). Ordering the two
+identities by ancestry (`merge-base --is-ancestor`) puts a second order inside a
+walk that is otherwise commit-date order, and falls back to that order wherever
+the identities are not ancestors of each other — the criss-cross's held commit
 and a side branch's merge point are not
-(`TestSinceTagPackagesStackedPullCountsAClaimedCommitOnce` takes both
-orders, mutation row
-`packages-walk-counts-a-claimed-commit-at-every-sighting`).
-N walks over overlapping
-ranges would resolve the same pulls N times for the same answers, and were
-rejected on cost alone. The whole-history cap applies to
-the union walk as it does today, and its remedy gains a package form the
-error names: a package with no tag of its own — the common case of a package
-added to an old repository — is baselined by cutting the tag the refusal
-names **at the commit before its first change** (README "Packages":
-`<prefix>v0.0.0` on a free line, `<prefix>vN.0.0` on a locked one), a tag that
-says "nothing of this line was released before here". The warning under the
-cap says first that the walk proceeds without a tag, then the remedy, and
-the remedy **names its price**: a baseline is a release like any other and
-takes its number, so the line's first release steps from it — `pubsub/v2.1.0`
-after a `pubsub/v2.0.0` baseline and a `^`, where the unbaselined line's
-first release is `pubsub/v2.0.0` itself (t-ngac, measured 2026-11-04 on
-2f9428a: `git tag pubsub/v2.0.0 $DECL` as the warning said, then
-`pubsub/v2.1.0`). Kept, and priced, over two alternatives: a baseline-only
-tag shape (`pubsub/v2.0.0-baseline`, or a `below:`-like marker) is machinery
-for a skipped number, and a candidate tag is a question, never an answer
-(above) — it could not be a floor; and a per-line cap exception on an
-untagged line walks what the cap exists to refuse. The remedy is named
-**only for a line that has a commit to cut it at**: the walk asks git for
-the line's first change over its own files (its path with every nested
-package excluded, rule 1's ownership; `walk.baselineOn`,
+(`TestSinceTagPackagesStackedPullCountsAClaimedCommitOnce` takes both orders,
+mutation row `packages-walk-counts-a-claimed-commit-at-every-sighting`).
+
+**The whole-history cap's remedy baselines an untagged package and names its
+price.** The whole-history cap applies to the union walk as it does today, and
+its remedy gains a package form the error names: a package with no tag of its
+own — the common case of a package added to an old repository — is baselined by
+cutting the tag the refusal names **at the commit before its first change**
+(README "Packages": `<prefix>v0.0.0` on a free line, `<prefix>vN.0.0` on a
+locked one), a tag that says "nothing of this line was released before here".
+The warning under the cap says first that the walk proceeds without a tag, then
+the remedy, and the remedy **names its price**: a baseline is a release like any
+other and takes its number, so the line's first release steps from it —
+`pubsub/v2.1.0` after a `pubsub/v2.0.0` baseline and a `^`, where the
+unbaselined line's first release is `pubsub/v2.0.0` itself (t-ngac, measured
+2026-11-04 on 2f9428a: `git tag pubsub/v2.0.0 $DECL` as the warning said, then
+`pubsub/v2.1.0`; `TestSinceTagPackagesUntaggedLineWalksTheWholeHistory`,
+mutation row `packages-baseline-remedy-hides-its-cost`). Kept, and priced, over
+two alternatives: a baseline-only tag shape (`pubsub/v2.0.0-baseline`, or a
+`below:`-like marker) is machinery for a skipped number, and a candidate tag is
+a question, never an answer (above) — it could not be a floor; and a per-line
+cap exception on an untagged line walks what the cap exists to refuse.
+
+**The baseline remedy is named only for a line that has a commit to cut it at.**
+The remedy is named **only for a line that has a commit to cut it at**: the walk
+asks git for the line's first change over its own files (its path with every
+nested package excluded, rule 1's ownership; `walk.baselineOn`,
 `gitsource.Checkout.FirstChange`), and a line whose first change is a root
-commit — glyph-monorepo-test-2's two lines, both added by root `8da42f0` —
-gets the single line's sentence, since "the commit before that line's first
-change" named a commit that does not exist (t-vc5w, measured 2026-11-04;
-`TestSinceTagPackagesRootFirstChangeNamesNoBaseline`,
-`TestSinceTagPackagesUntaggedLineWalksTheWholeHistory`; mutation rows
-`packages-baseline-named-at-a-root-first-change`,
-`packages-baseline-remedy-hides-its-cost`). Saying "at the root commit
-itself" was rejected: a baseline there releases the root commit's own
-changes to the line as the baseline, which is not "nothing of this line was
-released before here". A line whose first change the clone cannot read gets
-neither sentence: within a shallow clone the oldest commit touching a path
-the boundary's tree holds is the boundary itself, whose whole tree git reads
-as its diff ("Where the files come from"), so `FirstChange` answers it as
-`DiffTreeFiles` does — unreadable, `IsShallowBoundary` — and the warning
-says no baseline can be named for the line because its first change lies at
-or past the boundary, where the first cut read the boundary as a parentless
-root and said the single line's sentence (measured 2026-11-08;
-`TestFirstChangeAtAShallowBoundaryIsUnreadable`,
+commit — glyph-monorepo-test-2's two lines, both added by root `8da42f0` — gets
+the single line's sentence, since "the commit before that line's first change"
+named a commit that does not exist (t-vc5w, measured 2026-11-04;
+`TestSinceTagPackagesRootFirstChangeNamesNoBaseline`; mutation row
+`packages-baseline-named-at-a-root-first-change`). Saying "at the root commit
+itself" was rejected: a baseline there releases the root commit's own changes to
+the line as the baseline, which is not "nothing of this line was released before
+here".
+
+**No baseline is named for a line whose first change the clone cannot read.** A
+line whose first change the clone cannot read gets neither sentence: within a
+shallow clone the oldest commit touching a path the boundary's tree holds is the
+boundary itself, whose whole tree git reads as its diff ("Where the files come
+from"), so `FirstChange` answers it as `DiffTreeFiles` does — unreadable,
+`IsShallowBoundary` — and the warning says no baseline can be named for the line
+because its first change lies at or past the boundary, where the first cut read
+the boundary as a parentless root and said the single line's sentence (measured
+2026-11-08; `TestFirstChangeAtAShallowBoundaryIsUnreadable`,
 `TestSinceTagPackagesBaselinePastAShallowBoundaryIsNotNamed`; mutation rows
 `gitsource-first-change-reads-a-shallow-boundary-as-a-root`,
-`packages-baseline-fails-at-a-shallow-boundary`). The line's own files are
-pinned as glyph's construction, not only as git's reading of a pathspec: a
-nested package is not its parent's first change, the path is read from the
-top level whatever the working directory, the root package is the tree minus
-every other package, and a line no commit touches has no baseline — four
-decisions a mutation left green until the review of #361
+`packages-baseline-fails-at-a-shallow-boundary`).
+
+**A line's own files are glyph's construction, not only git's reading of a
+pathspec.** The line's own files are pinned as glyph's construction, not only as
+git's reading of a pathspec: a nested package is not its parent's first change,
+the path is read from the top level whatever the working directory, the root
+package is the tree minus every other package, and a line no commit touches has
+no baseline — four decisions a mutation left green until the review of #361
 (`TestLinePathspec`,
 `TestSinceTagPackagesNestedPackageIsNotItsParentsFirstChange`,
 `TestSinceTagPackagesBaselineReadsThePathFromTheTopLevel`,
@@ -4187,98 +4212,105 @@ decisions a mutation left green until the review of #361
 `packages-baseline-counts-a-nested-package-as-its-parents-first-change`,
 `packages-baseline-reads-the-path-from-the-working-directory`,
 `packages-baseline-root-package-owns-every-line`,
-`packages-baseline-named-for-a-line-no-commit-touches`). Past the cap the
-refusal's escape is built from the same answer (`walk.Escape`): `preview`,
-which has no `--since-tag`, says "cut the tag named above" where a baseline
-was named, and for a line no baseline can precede names the line's own first
-release cut by hand — the one floor left for it, a release like any other.
-"Cut the tag named above" alone dangled over a root-declared line, and on a
-pull touching a baselined line beside one, cutting the baseline as told
-cleared nothing: the re-run refused again, for the root line, naming nothing
-(measured 2026-11-08;
-`TestPreviewPackagesCapRefusalNamesAnEscapeForEveryUntaggedLine`, which
-follows the advice and re-runs, and
+`packages-baseline-named-for-a-line-no-commit-touches`).
+
+**Past the cap, the refusal names an escape for every untagged line.** Past the
+cap the refusal's escape is built from the same answer (`walk.Escape`):
+`preview`, which has no `--since-tag`, says "cut the tag named above" where a
+baseline was named, and for a line no baseline can precede names the line's own
+first release cut by hand — the one floor left for it, a release like any other.
+"Cut the tag named above" alone dangled over a root-declared line, and on a pull
+touching a baselined line beside one, cutting the baseline as told cleared
+nothing: the re-run refused again, for the root line, naming nothing (measured
+2026-11-08; `TestPreviewPackagesCapRefusalNamesAnEscapeForEveryUntaggedLine`,
+which follows the advice and re-runs, and
 `TestPreviewPackagesCapRefusalNamesPreviewsOwnRemedy`; mutation rows
 `preview-cap-escape-names-a-tag-nobody-named`,
 `preview-cap-escape-names-an-empty-hand-release`,
 `preview-cap-escape-sends-a-locked-line-to-the-free-line`).
 
-**Only the untagged arm is capped**, and the tagged arm's missing cap is a
-decision (t-n5tw R3); the one other bounded read is the PR side's read-back
+**Only the untagged arm is capped, and the tagged arm's missing cap is a
+decision.** (t-n5tw R3) The one other bounded read is the PR side's read-back
 window, which serves no release either and shares the arm's bound (§4, "A
-stacked pull lists what its base landed"). A tagged range is the unreleased
-work a release exists to read, so it is walked whatever its length, and so is
-the read-back behind its base. That holds for the single line's
-range (measured 2026-09-29 on a stand-in API: 300 commits past the tag, 300
-lookups, exit 0) and for the union's, whose length is the **oldest** base's
-range. So one line whose last tag is old prices every bare walk, and every
-`release`, by everything behind that tag: a lookup per merge point, a listing
-per resolved pull, and under packages a file read per squash-arm inner commit
-placed by its files — about two requests per commit where the commits are
-squash-merged pulls. Measured the same day: on the stand-in API a line tagged
-251 commits back took a bare `bump --since-tag` to 251 lookups for one
-commit on any line, and google-cloud-go's union over the lines a 2026-09-13
-survey declared started at one line's `auth/oauth2adapt/v0.2.8`, cut
-2025-03-20 — 1,843 commits to main as it stood on 2026-09-13 (`git rev-list
---count`, re-run 2026-09-29; 1,888 to main as of 2026-09-29), 1,797 of them
-pull-shaped, some 3,600 requests by that structure before any file read (an
-estimate).
+stacked pull lists what its base landed"). A tagged range is the unreleased work
+a release exists to read, so it is walked whatever its length, and so is the
+read-back behind its base. That holds for the single line's range (measured
+2026-09-29 on a stand-in API: 300 commits past the tag, 300 lookups, exit 0) and
+for the union's, whose length is the **oldest** base's range. So one line whose
+last tag is old prices every bare walk, and every `release`, by everything
+behind that tag: a lookup per merge point, a listing per resolved pull, and
+under packages a file read per squash-arm inner commit placed by its files —
+about two requests per commit where the commits are squash-merged pulls.
+Measured the same day: on the stand-in API a line tagged 251 commits back took a
+bare `bump --since-tag` to 251 lookups for one commit on any line, and
+google-cloud-go's union over the lines a 2026-09-13 survey declared started at
+one line's `auth/oauth2adapt/v0.2.8`, cut 2025-03-20 — 1,843 commits to main as
+it stood on 2026-09-13 (`git rev-list --count`, re-run 2026-09-29; 1,888 to main
+as of 2026-09-29), 1,797 of them pull-shaped, some 3,600 requests by that
+structure before any file read (an estimate).
 
-A cap there refuses releases with no honest remedy, because a tagged line's
-base moves only by releasing it. The saving on offer — skipping a pull whose
-landed diff misses a line — is closed twice over: the net diff is not the sum
-of the commits (the pull-level attribution rejected above), and rule 2 lets a
-shared-only inner commit's scope name a line its diff never touches, so no
-local prefilter can prove a pull quiet. So the price is named, not capped.
-Past the token's hourly budget the walk exits 4 on the rate limit, retried and
-then surfaced (`github.retryable`), never answered short. A tag that names a
-line walks that line's range alone (1 lookup for the fresh line beside the
-251, measured the same day), and `preview` resolves over the touched lines
-only (t-60dc, below).
+A cap there refuses releases with no honest remedy, because a tagged line's base
+moves only by releasing it. The saving on offer — skipping a pull whose landed
+diff misses a line — is closed twice over: the net diff is not the sum of the
+commits (the pull-level attribution rejected above), and rule 2 lets a
+shared-only inner commit's scope name a line its diff never touches, so no local
+prefilter can prove a pull quiet. So the price is named, not capped. Past the
+token's hourly budget the walk exits 4 on the rate limit, retried and then
+surfaced (`github.retryable`), never answered short. A tag that names a line
+walks that line's range alone (1 lookup for the fresh line beside the 251,
+measured the same day), and `preview` resolves over the touched lines only
+(t-60dc, below).
 
-The fleet's exposure, measured 2026-09-29: the longest tagged walk is
+**The fleet's longest tagged walk is dotfiles', and it has not hit the rate
+limit.** The fleet's exposure, measured 2026-09-29: the longest tagged walk is
 dotfiles', 192 commits past v0.2.0 (cut 2026-07-20) — 192 lookups, its 4
 dependabot commits among them (§4, "The author excludes a message, never a merge
 point"), plus up to 148 listings for its pull-shaped subjects and 4 for the
 dependabot commits, about 345 requests per release run (an estimate from local
-git, recounted 2026-11-15 from the same figures).
-That job runs on `github.token`, and every preview on a dotfiles pull walks the
-same range for its pending side, all against the repository's 1,000 requests
-an hour (the `GITHUB_TOKEN` limit GitHub documents): about three verdict runs
-in one hour reach it. It has not been hit — dotfiles' last eight release runs
-and six preview runs are green, and canon's latest failed release (run
-36527828384) was a 403 on a `PATCH`, not the rate limit — but it grows, 37
-commits in the last 30 days. A line whose draft is never published adds every
-commit to every walk, which is t-354v's untagged-arm cost, delayed; the remedy
-is publishing. glyph-monorepo-test's union is 23 of its 42 commits.
+git, recounted 2026-11-15 from the same figures). That job runs on
+`github.token`, and every preview on a dotfiles pull walks the same range for
+its pending side, all against the repository's 1,000 requests an hour (the
+`GITHUB_TOKEN` limit GitHub documents): about three verdict runs in one hour
+reach it. It has not been hit — dotfiles' last eight release runs and six
+preview runs are green, and canon's latest failed release (run 36527828384) was
+a 403 on a `PATCH`, not the rate limit — but it grows, 37 commits in the last 30
+days. A line whose draft is never published adds every commit to every walk,
+which is t-354v's untagged-arm cost, delayed; the remedy is publishing.
+glyph-monorepo-test's union is 23 of its 42 commits.
 
-No new flag: `--since-tag=TAG` and `below:TAG` keep their meanings and gain
-one reading — **a tag names a line.** A prefixed TAG selects that package alone
-(the verdict, the notes and the draft are that line's, and the other lines are
-not converged), which is what tag-time note rendering needs (`goreleaser.yml`
-already runs `notes --since-tag=below:TAG` from the tagged commit); a bare
-`--since-tag` walks every line; a tag on a line no `[[packages]]` entry
-declares — `fish/v1.0.0`, or a bare `v1.0.0` with no root package — is usage
-(exit 2), never a walk of some other line; a tag that is not version-shaped on
-any line names no line, so every line walks from it and steps from its own
-highest tag, as the single line does. **Version-shaped** is `parseBaseVersion`'s
-question, the one `below:` has always asked of its bound: a release candidate
-or a build-metadata tag on a declared line (`haiku/v3.0.0-rc.1`) names that
-line, and the line steps from its highest *plain* tag — a candidate is a
-question, never an answer (t-s5n4) — exactly as the single line falls back for
-a tag that names no base. The first cut asked the plain form `ParseVersion`'s
-question instead, so `haiku/v3.0.0-rc.1` was "not a version on any line": every
-line of the live-fire harness walked `haiku/v3.0.0-rc.1..HEAD`, each sibling
-re-folding what it had released and stepping past its own highest tag with
-nothing on stderr — the accident the per-line base exists to prevent, reached
-through the flag — and `fish/v1.0.0-rc.1` died in git at exit 4 instead of at
-the usage guard (t-gt9n, measured 2026-09-11; mutation row
-`packages-candidate-tag-walks-every-line`). `--current` is accepted only when one
-line is selected, refused at exit 2 otherwise: with two lines it would name a
-version for a verdict that has two. `--pr` on `bump` and `notes` is refused
-under packages for the reason the lint paragraph gives — a pull's listing
-carries messages and no files — and `--range` answers per line from local
-git, every commit unreleased on every line (a `--range` fold names no
+**No new flag: a tag names a line.** No new flag: `--since-tag=TAG` and
+`below:TAG` keep their meanings and gain one reading — **a tag names a line.** A
+prefixed TAG selects that package alone (the verdict, the notes and the draft
+are that line's, and the other lines are not converged), which is what tag-time
+note rendering needs (`goreleaser.yml` already runs
+`notes --since-tag=below:TAG` from the tagged commit); a bare `--since-tag`
+walks every line; a tag on a line no `[[packages]]` entry declares —
+`fish/v1.0.0`, or a bare `v1.0.0` with no root package — is usage (exit 2),
+never a walk of some other line; a tag that is not version-shaped on any line
+names no line, so every line walks from it and steps from its own highest tag,
+as the single line does.
+
+**Version-shaped is `parseBaseVersion`'s question, the one `below:` asks of its
+bound.** **Version-shaped** is `parseBaseVersion`'s question, the one `below:`
+has always asked of its bound: a release candidate or a build-metadata tag on a
+declared line (`haiku/v3.0.0-rc.1`) names that line, and the line steps from its
+highest *plain* tag — a candidate is a question, never an answer (t-s5n4) —
+exactly as the single line falls back for a tag that names no base. The first
+cut asked the plain form `ParseVersion`'s question instead, so
+`haiku/v3.0.0-rc.1` was "not a version on any line": every line of the live-fire
+harness walked `haiku/v3.0.0-rc.1..HEAD`, each sibling re-folding what it had
+released and stepping past its own highest tag with nothing on stderr — the
+accident the per-line base exists to prevent, reached through the flag — and
+`fish/v1.0.0-rc.1` died in git at exit 4 instead of at the usage guard (t-gt9n,
+measured 2026-09-11; mutation row `packages-candidate-tag-walks-every-line`).
+
+**Under packages `--current` needs one line selected, `--pr` on `bump` and
+`notes` is refused, and `--range` answers per line.** `--current` is accepted
+only when one line is selected, refused at exit 2 otherwise: with two lines it
+would name a version for a verdict that has two. `--pr` on `bump` and `notes` is
+refused under packages for the reason the lint paragraph gives — a pull's
+listing carries messages and no files — and `--range` answers per line from
+local git, every commit unreleased on every line (a `--range` fold names no
 release base) and each line stepping from its own highest tag.
 
 **The fold, the step, the exit.** `bump.Fold` runs once per package over
