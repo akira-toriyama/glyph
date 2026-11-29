@@ -1130,10 +1130,10 @@ not symmetry for its own sake: a constant `v1.0.0` would sit at or below every
 published 1.x release and `draftplan.CheckPublishedFloor` would refuse the
 release outright (exit 4).
 
-**In 0.x, `!` and `^` produce the same version.** That collapse is accepted:
-`v0.y.z` has two moving digits and the lattice has three moving rungs, so some
-pair must collapse, and the pair chosen keeps `~` distinct — a fix and a break
-are the two a reader most needs to tell apart.
+**In 0.x, `!` and `^` therefore produce the same version.** That collapse is
+accepted: `v0.y.z` has two moving digits and the lattice has three moving rungs,
+so some pair must collapse, and the pair chosen keeps `~` distinct — a fix and a
+break are the two a reader most needs to tell apart.
 
 **The preview's headline states the 0.x collapse rather than drawing it.** A
 `!` pull over a pending `^` reads *raises **major** — the next release
@@ -1176,15 +1176,14 @@ release body), `internal/preview`'s `rank`/`icon` (the pull request is told it
 (any word but `major` reads as false, fleet-wide). None of those is a failure
 anyone would see.
 
-**A non-excluded commit no pattern claims, or an `unlandable` pattern claims,
-refuses the WHOLE range.** (ratified Q2; mutation row
-`bump-unmatched-commit-folds-as-silent-none.patch`) Folded as none instead, a
-commit stops existing for versioning the moment someone's regex misses it —
-the silent hole v2 exists to close. A commit an `unlandable` pattern claims is
-refused the same way (§2), with that pattern's reason as the refusal's detail.
-The refusal is the lint class (exit 3), walks the whole range before it goes
-out (one red run carries every finding — the v1 three-red-runs incident, kept
-fixed), and is exempted exactly twice: `exclude_authors` (checked BEFORE
+**A non-excluded commit no pattern claims refuses the WHOLE range.** (ratified
+Q2; mutation row `bump-unmatched-commit-folds-as-silent-none.patch`) Folded as
+none instead, a commit stops existing for versioning the moment someone's regex
+misses it — the silent hole v2 exists to close. A commit an `unlandable` pattern
+claims is refused the same way (§2), with that pattern's reason as the refusal's
+detail. The refusal is the lint class (exit 3), walks the whole range before it
+goes out (one red run carries every finding — the v1 three-red-runs incident,
+kept fixed), and is exempted exactly twice: `exclude_authors` (checked BEFORE
 matching — mutation row `bump-author-exclusion-waits-for-a-match.patch`) and
 the release walk's API-lag fallback (§4 — a squash subject during lag is not a
 message anyone wrote, so it is dropped and recorded in the walk facts, never a
@@ -1196,10 +1195,10 @@ every section whose filter matches it; mutation row
 `notes-first-section-wins.patch` — dedupe on first placement and section order
 silently decides which section owns a commit).
 
-**An unmatched commit renders through the bot fallback in an author section.**
-An unmatched commit — one an `unlandable` pattern claims included — has no
-level, so it can only surface through an author section, rendered through the
-same `note.line` template with `$subject` bound to its raw first line — the
+**An unmatched commit can only surface through an author section, as the bot
+fallback.** An unmatched commit — one an `unlandable` pattern claims included —
+has no level, so it can only surface through an author section, rendered through
+the same `note.line` template with `$subject` bound to its raw first line — the
 ratified bot fallback.
 
 **`skip` is total: no section at all, which is what separates it from
@@ -1323,6 +1322,7 @@ and a lone CR line ending,
 the placeholder, and the construct's line and column;
 `config.checkLineLeavesNothingOpen` has the table of renders;
 `TestLoadRefusesAConstructOpenAtAPlaceholder`,
+`TestLoadAcceptsAConstructClosedBeforeAPlaceholder`,
 `TestNotesRefusesATemplateThatLeavesAConstructOpen`; mutation rows: one for
 each of the six refusals, in its construct's block below, and the ledger's
 other `config-note-line-` rows from `config-note-line-tag-named-by-a-value` on,
@@ -1333,10 +1333,11 @@ value lands inside it. Five constructs follow, each measured through
 `glyph notes --range` and `POST /markdown` (gfm) on a template that loaded at
 c06e426.
 
-**A template's HTML tag stays open until a `>` outside a quoted value.**
-(mutation row `config-note-line-leaves-a-tag-open`) `- x <$subject` with the
-subject `i>live</i> y` rendered a live `<i>` that stayed open into the next
-item, `- x <i $subject>` with `title=a` rendered `<i title="a">`, and
+**A template's HTML tag is open to the next `>` outside a quoted value; nothing
+closes `<!`, `<?` or one holding a second `<`.** (mutation row
+`config-note-line-leaves-a-tag-open`) `- x <$subject` with the subject
+`i>live</i> y` rendered a live `<i>` that stayed open into the next item,
+`- x <i $subject>` with `title=a` rendered `<i title="a">`, and
 `- x <a title=">" $subject>k</a>` with `href=//evil.example` rendered that
 href. A tag is open from a `<` that a letter or `/` follows, or that the
 placeholder itself follows, to the next `>` outside a quoted attribute value.
@@ -1346,8 +1347,9 @@ the comment ending at the value's `-->` with its first backtick inside, and
 `- x <a '<i x='> $subject` with `` ` '> @octocat ` `` the same, GitHub reading
 the second `<` as the tag.
 
-**Open link text, or a placeholder right behind its `]`, is refused.**
-(mutation rows `config-note-line-leaves-link-text-open`,
+**Link text is open while a `[` has no `]` of its own, and its `]` refuses a
+placeholder right behind it.** (mutation rows
+`config-note-line-leaves-link-text-open`,
 `config-note-line-value-behind-a-closing-bracket`)
 `- [$subject](https://example.com)` with `click](https://evil.example) y`
 rendered a link to evil.example: the value's `]` closes the link text, and
@@ -1368,8 +1370,8 @@ the text — and they start with a backtick, a `<` and a nested `[`, so the rule
 is complete without reading any of them. A template that means one of them as
 text there escapes it (`` \` ``, `\<`, `\[`), or moves it out of the link text.
 
-**A link destination, or a definition, is open from behind a `]` that closes a
-`[`.** (mutation row `config-note-line-leaves-a-destination-open`)
+**A `(` right behind a `]` that closes a `[` opens a link destination, and a `:`
+a definition.** (mutation row `config-note-line-leaves-a-destination-open`)
 `- [x]($subject)` with `https://evil.example` rendered a link there,
 `- ![x]($subject)` an image proxied from the value's host, and
 `- [x]: $subject` a link reference definition.
@@ -1427,30 +1429,30 @@ link whose text holds a backtick, a `<` or a
 and a badge, `- [![b](https://img.example/b.png)](https://example.com) $subject`,
 do not load, and go behind the last placeholder too.
 
-**A backslash escapes an opener, except inside an open tag.** A backslash makes
-the opener behind it text, as at GitHub, and inside an open tag it does not, as
-in HTML.
+**In a `note.line` template a backslash escapes an opener, except inside an open
+tag.** A backslash makes the opener behind it text, as at GitHub, and inside an
+open tag it does not, as in HTML.
 
-**Nothing may be open under any reading of spans and earlier placeholders.**
-The loader sees no commit, so it reads an optional span as rendered and as
-dropped and an earlier placeholder as a value and as empty, and nothing may be
-open under any of those readings.
+**No construct may be open where a placeholder begins, under any reading of
+spans and earlier placeholders.** The loader sees no commit, so it reads an
+optional span as rendered and as dropped and an earlier placeholder as a value
+and as empty, and nothing may be open under any of those readings.
 
-**A closed construct, an escaped or trailing opener and `@$author` load.**
-(`TestLoadAcceptsAConstructClosedBeforeAPlaceholder`) What loads, measured with
-the same values: a construct the template closed (`- x <b>$subject</b>` and
-`- x <b>y</b> $subject` render the value as text, `- [x] $subject` and
-`- &#64; $subject` no link and no mention, `- [x](https://example.com) $subject`
-and `- see https://example.com/ $subject` the template's link and the value as
-text behind it), a `<` no tag starts at (`- x < $subject`, `- x <1$subject`),
-an escaped opener (`- x \<$subject`, `- \[$subject]`, `- https\://$subject`,
-`- www\.$subject`, `- \&#64;$subject`), an opener behind the last placeholder,
-and the shipped `@$author`: a mention the template wrote is no URL.
+**A closed construct, a `<` no tag starts at, an escaped or trailing opener and
+`@$author` load.** What loads, measured with the same values: a construct the
+template closed (`- x <b>$subject</b>` and `- x <b>y</b> $subject` render the
+value as text, `- [x] $subject` and `- &#64; $subject` no link and no mention,
+`- [x](https://example.com) $subject` and `- see https://example.com/ $subject`
+the template's link and the value as text behind it), a `<` no tag starts at
+(`- x < $subject`, `- x <1$subject`), an escaped opener (`- x \<$subject`,
+`- \[$subject]`, `- https\://$subject`, `- www\.$subject`, `- \&#64;$subject`),
+an opener behind the last placeholder, and the shipped `@$author`: a mention the
+template wrote is no URL.
 
-**Escaping the value harder, narrowing the guarantee and exempting a fixed host
-are rejected.** Rejected: escaping the value harder (no escape of the value
-closes a construct it stands inside — the `https\://` above), narrowing the
-README's guarantee to the shipped presets (it holds for every template the
+**Escaping the value harder, narrowing the README's guarantee and exempting a
+fixed host are rejected.** Rejected: escaping the value harder (no escape of the
+value closes a construct it stands inside — the `https\://` above), narrowing
+the README's guarantee to the shipped presets (it holds for every template the
 loader accepts), and a destination that loads where the template fixed the
 host (the value is inside a link either way, and the backtick above needs no
 host).
@@ -1606,7 +1608,8 @@ Across the local fleet clones the two gits' `%(trailers:key=Co-authored-by)`
 answers are identical on all 33,640 commits (measured 2026-11-08), so the
 version decides the gate and the oracle, not a credit the fleet has seen.
 
-**The trailer oracle is the commit reader, not `git interpret-trailers --parse`.**
+**The trailer oracle is the commit reader, not `git
+interpret-trailers --parse`.**
 (mutation row `divider-hides-the-block-below-it.patch`) The two share every
 rule but one: interpret-trailers reads a message being written or a patch
 mail, where a `---` line starts the diff, so it discards everything from the
@@ -1684,8 +1687,9 @@ at exit 0), so it is refused at load, exit 2 (t-dzxw, measured 2026-11-09
 under git 2.54.0 and 2.56.0; mutation row
 `trailer-token-loader-admits-a-name-git-never-reads.patch`).
 
-**A trailer block holds prose only beside a git-generated line, a quarter being
-trailers.** (mutation rows `signed-off-block-voided-by-one-prose-line.patch`,
+**A trailer block holds prose only beside a git-generated line, at least a
+quarter being trailers.** (mutation rows
+`signed-off-block-voided-by-one-prose-line.patch`,
 `continuation-under-prose-is-not-prose.patch`,
 `git-generated-prefix-without-its-space.patch`) A block is the trailers when
 every line of it is a trailer, a continuation or a comment — one prose line
