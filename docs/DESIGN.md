@@ -1076,11 +1076,11 @@ a workflow is `ci`, a fix inside check.sh is `tooling`, a fix to a test is
 `tests`.
 
 **Some codes are deliberately absent from the dictionary, each for a stated
-reason; for the rest the fleet never used, absence is the whole statement.**
-Those with a reason are listed with it each time, so nobody re-adds them as an
-oversight: `:boom:` — breaking is the sigil's job, and a `:boom:` prefix repeats
-`!` while hiding the kind (a removal that breaks is `:fire:!`, a feature that
-breaks is `:sparkles:!`; README's example moved accordingly);
+reason; for the rest of gitmoji's 75 the fleet never used, absence is the whole
+statement.** Those with a reason are listed with it each time, so nobody re-adds
+them as an oversight: `:boom:` — breaking is the sigil's job, and a `:boom:`
+prefix repeats `!` while hiding the kind (a removal that breaks is `:fire:!`, a
+feature that breaks is `:sparkles:!`; README's example moved accordingly);
 `:globe_with_meridians:` — the fleet is English only with no stored translations
 (doc-consistency-policy); `:twisted_rightwards_arrows:` — the presets skip merge
 commits, so nothing is ever written with it; `:rotating_light:` as a kind of its
@@ -4375,10 +4375,11 @@ that must not act (mutation rows
 `release-packages-scalar-verdict-describes-one-line.patch`).
 
 **Under packages the top-level `commits` lists every participating commit;
-`notes`' verdict leaves its top-level `sections` empty.** With packages
-declared, the top-level `commits` lists every **participating** commit — a
-shared-only `=` among them, in no line but read — and `notes`' verdict mirrors
-the shape: `packages: [{path, sections}]` with the top-level `sections` empty.
+`notes`' verdict carries its `sections` per package, the top-level `sections`
+empty.** With packages declared, the top-level `commits` lists
+every **participating** commit — a shared-only `=` among them, in no line but
+read — and `notes`' verdict mirrors the shape: `packages: [{path, sections}]`
+with the top-level `sections` empty.
 
 **On stdout, `bump` prints a tag per moving line and `notes` a body per line.**
 On stdout, `bump` prints the next **tag** of every line that moves, one per line
