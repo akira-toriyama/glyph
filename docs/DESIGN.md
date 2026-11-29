@@ -3246,10 +3246,6 @@ inside glyph falls to the same objection.
 
 ### 4.1 Packages — independently versioned lines in one repository
 
-The decisions below are ratified so that each task inherits them instead of
-re-deriving them; the paragraphs that describe measured behaviour say so, and
-the rest is the design.
-
 **Packages are shipped, and the fleet pins a tag that carries them.** Designed
 2026-09-10 (t-99rf); what landed, task by task — the `[[packages]]` schema in
 `internal/config`, the attribution rule as `internal/attribution`, and
@@ -3282,17 +3278,19 @@ CLAUDE.md).
 
 **A binary older than the packages schema refuses the file.** That is §2's
 strict decoder — an old pinned binary must refuse a grammar it cannot read,
-never ignore it.
+never ignore it. The decisions below are ratified so that each task inherits
+them instead of re-deriving them; the paragraphs that describe measured
+behaviour say so, and the rest is the design.
 
-**A package is a declared subtree with its own version line.** A *package* is a
-declared subtree of the repository with its own version line: its own tags, its
-own walk base, its own rolling draft. Everything §4 says about the walk —
-footprints, the covered ledger, the incomplete-walk refusal, the wedge — is
-about *which commits are unreleased*, and none of it changes; what packages add
-is one question asked of every walked commit before the fold, *which line does
-this commit move?*, and then the fold, the version step and the draft
-convergence run once per line. README "Packages" shows the declaration, and
-`glyph init` writes it as a commented paragraph.
+**A package is a declared subtree with its own version line; the walk is
+unchanged.** A *package* is a declared subtree of the repository with its own
+version line: its own tags, its own walk base, its own rolling draft. Everything
+§4 says about the walk — footprints, the covered ledger, the incomplete-walk
+refusal, the wedge — is about *which commits are unreleased*, and none of it
+changes; what packages add is one question asked of every walked commit before
+the fold, *which line does this commit move?*, and then the fold, the version
+step and the draft convergence run once per line. README "Packages" shows the
+declaration, and `glyph init` writes it as a commented paragraph.
 
 **A repository with no `[[packages]]` is one line, its verdicts unchanged.** A
 repository with no `[[packages]]` is one line with no name, and every verdict it
@@ -3321,21 +3319,22 @@ beside `pubsub/v1.9.1`, etcd `client/v3/` tags `client/v3.6.0`). So
 root-level `path = "v2"` is the bare v2.\* line the same way
 (`config.Package.tagPrefix`, `Config.LineOf`; mutation rows
 `major-subdirectory-kept-in-the-tag-prefix`, `line-reads-tags-of-every-major`).
+The first cut derived `pubsub/v2/` and gave the module a tag line nothing in the
+Go ecosystem reads any more: the five tags left there from before the line moved
+to `pubsub/v2.x` (the last `pubsub/v2/v2.2.1`), so a current of v2.2.1, and a
+`^` on #13457 that drafted `pubsub/v2/v2.3.0` — a version published as
+`pubsub/v2.3.0` months earlier and two minors *behind* the `pubsub/v2.5.0` due
+after `v2.4.0`, under a name `go get` never resolves; the published floor could
+not catch it because it read the same dead prefix (t-z9d3; measured 2026-10-19
+with the GitHub API: `pubsub/v2.3.0` 2025-10-22, `v2.4.0` 2026-02-04, #13457
+merged 2026-03-11, `v2.5.0` 2026-03-19).
 
 **Every reader of tags asks its question on a line, prefix and major together.**
 Every reader of tags — the walk base, the published floor, the managed drafts,
 `--since-tag`'s line selection — asks its question on a *line*, prefix and major
 together, so two lines on one prefix never read each other's tags, and a locked
 line's placeholder draft is `<path>/Unreleased` (under the path, the one name
-that is unambiguously its). The first cut derived `pubsub/v2/` and gave the
-module a tag line nothing in the Go ecosystem reads any more: the five tags left
-there from before the line moved to `pubsub/v2.x` (the last `pubsub/v2/v2.2.1`),
-so a current of v2.2.1, and a `^` on #13457 that drafted `pubsub/v2/v2.3.0` — a
-version published as `pubsub/v2.3.0` months earlier and two minors *behind* the
-`pubsub/v2.5.0` due after `v2.4.0`, under a name `go get` never resolves; the
-published floor could not catch it because it read the same dead prefix (t-z9d3;
-measured 2026-10-19 with the GitHub API: `pubsub/v2.3.0` 2025-10-22, `v2.4.0`
-2026-02-04, #13457 merged 2026-03-11, `v2.5.0` 2026-03-19).
+that is unambiguously its).
 
 **A locked line starts at `vN.0.0` and refuses a step that would leave its
 major.** Two steps follow from a locked line holding one major: its **first
@@ -3433,14 +3432,14 @@ commit can name, and a load error is what `glyph-toml-loads` already carries).
 the match (`config.participant`), reading `FindStringSubmatchIndex`, which tells
 a group whose alternative was not taken (`-1 -1`) from one that captured nothing
 (`0 0`), so a group under either alternative reaches attribution and the speller
-is the alternation of every group of the name (under a repeat, where both groups
-can take part, the higher-indexed one answers whichever turn came last —
-`participant`'s comment has the measurement; mutation rows
+is the alternation of every group of the name (mutation rows
 `scope-speller-reads-only-the-first-group` and
 `scope-speller-reads-only-the-last-group`, the pair that replaced
 `packages-name-counts-a-shadowed-scope-group` when t-wmk2 overturned the
-last-group reading, below). Refusing a repeated name at load was not taken: it
-narrows the author's regex for a reading the engine already offers. Read with
+last-group reading, below; under a repeat, where both groups can take part, the
+higher-indexed one answers whichever turn came last — `participant`'s comment
+has the measurement). Refusing a repeated name at load was not taken: it narrows
+the author's regex for a reading the engine already offers. Read with
 `FindStringSubmatch`, which fills a repeated name in index order, the later
 group's empty stood in for the earlier one's capture: under
 `^(?P<semver_sigil>[=~^!%]) :[a-z]+: .+|^:[a-z]+:(?P<semver_sigil>[=~^!%]) .+`,
@@ -3473,7 +3472,7 @@ file whose patterns capture no scope at all is exempt, not refused — whether a
 scope exists is the pattern file's decision (§2), and its packages are placed by
 their paths alone (mutation row `packages-scopeless-grammar-refuses-names`).
 
-**The loader refuses what no message can spell and claims nothing more.** The
+**The loader refuses a name no message can spell and claims nothing more.** The
 scope group's own alphabet is necessary, not sufficient: context around the
 group (a lazy quantifier, an overlapping neighbour) can still keep a word it
 spells from being captured whole.
@@ -3562,14 +3561,15 @@ cut a tag on every line (measured the same day;
 `TestBumpRangePackagesAttributionRefusalIsTheAuthoringOne`, mutation row
 `packages-range-refusal-claims-a-published-branch`).
 
-**On every source a wrong grammar cannot be hidden by a wrong tree.** The
-`--since-tag` walk refuses a message no pattern claims at its sighting, before
-attribution runs (§4), so attribution reads only what the grammar accepted, and
-then runs attribution over what it walked: one refusal carries both stages in
-stage order — the walk's rows, then attribution's, each in walk order, the first
-the headline — worded as the walk's own, its sentence naming every escape of
-both, so the tags it names clear the range in one step. Refused alone, the
-walk's refusal left attribution's to the next red run, past the tag it had named
+**The `--since-tag` walk carries both stages' rows in one refusal.** On every
+source a wrong grammar cannot be hidden by a wrong tree. The `--since-tag` walk
+refuses a message no pattern claims at its sighting, before attribution runs
+(§4), so attribution reads only what the grammar accepted, and then runs
+attribution over what it walked: one refusal carries both stages in stage order
+— the walk's rows, then attribution's, each in walk order, the first the
+headline — worded as the walk's own, its sentence naming every escape of both,
+so the tags it names clear the range in one step. Refused alone, the walk's
+refusal left attribution's to the next red run, past the tag it had named
 (measured 2026-11-04 on 2f9428a over a stand-in API and again on 7a24e2c:
 `oops no gemoji` on `haiku/` and `:bug:~ fix the readme` on `README.md` alone,
 `--since-tag` named the first row where `bump --range` named both, and with both
@@ -3671,15 +3671,15 @@ root declaration takes a name, since `path = "."` alone does not load there
 (above). Whether it would is asked of the loader's own check, put to the default
 `.` over every pattern whose groups a commit binds, a `warn` pattern included
 (`TestSayableRootNeedsNameIsTheLoadersAnswer` puts each grammar to the loader
-itself). It is not read off where the message could be reworded to (below),
-which leaves `warn` patterns out: read that way, a file whose only scope group
-sits in a `warn` pattern was told `path = "."` declares the root package, and
-the file so written exits 2 at `lint --range`, `bump` and `preview` alike
-(measured 2026-10-05).
+itself; mutation row `refusal-declares-a-root-package-the-loader-refuses`). It
+is not read off where the message could be reworded to (below), which leaves
+`warn` patterns out: read that way, a file whose only scope group sits in a
+`warn` pattern was told `path = "."` declares the root package, and the file so
+written exits 2 at `lint --range`, `bump` and `preview` alike (measured
+2026-10-05).
 `TestLintRangePackagesRootDeclarationTakesANameWhereTheLoaderAsksOne` takes the
 declaration as worded under that grammar and under one that captures no scope,
-and `TestLintRangePackagesRawRevertNamesTheEscapesThatWork` under the presets
-(mutation row `refusal-declares-a-root-package-the-loader-refuses`).
+and `TestLintRangePackagesRawRevertNamesTheEscapesThatWork` under the presets.
 
 **The escapes are asked of this commit, not of the file.** (t-mfny (A)) The
 loader holds the file to "some scope group spells every name" (above); which
@@ -3774,15 +3774,15 @@ was false wherever another message of the pattern reaches the fixed `=` —
 `chore: …` under `(?:fix(?P<semver_sigil>[~^!])|chore): ` passes (measured the
 same day; mutation row `refusal-says-no-message-of-the-pattern-can-pass`).
 
-**A scope that contradicts the tree is refused, judged by ownership.** (t-mfny
-(C), t-n5tw 4; ratified 2026-09-29) Two things the rules deliberately do not do.
-A scope that **contradicts** the tree — files only under `curry/`, scope
-`haiku`, a version sigil — is refused the same way, on the same reasoning as
-rule 3: the scope is checked only when it names a package, so `(ci)`, `(deps)`
-and every free-form scope in the fleet stay untouched, and a scope naming a
-package that owns none of the commit's files is an authoring error the gate can
-see. *Owns* is rule 1's word — the longest prefix — and the check asks nothing
-else. With `travel` and `travel/onsen` declared, `(travel)~` on a commit
+**A scope that contradicts the tree is refused, judged by ownership.** Two
+things the rules deliberately do not do. A scope that **contradicts** the tree —
+files only under `curry/`, scope `haiku`, a version sigil — is refused the same
+way, on the same reasoning as rule 3: the scope is checked only when it names a
+package, so `(ci)`, `(deps)` and every free-form scope in the fleet stay
+untouched, and a scope naming a package that owns none of the commit's files is
+an authoring error the gate can see. *Owns* is rule 1's word — the longest
+prefix — and the check asks nothing else (t-mfny (C), t-n5tw 4; ratified
+2026-09-29). With `travel` and `travel/onsen` declared, `(travel)~` on a commit
 touching only `travel/onsen/o.md` is a contradiction, and so is the root
 package's name on a file a declared package owns. Measured 2026-10-05 at
 135eead: each is refused at exit 3, while `(onsen)~` or no scope moves
@@ -3798,18 +3798,19 @@ scope no commit can contradict. And a parent's scope over its nested package's
 files asks for the cascade rejected below: refused, the author is told;
 accepted, the request is dropped with nothing said.
 
-**The contradiction refusal speaks ownership: each file with the package that
-owns it.** What was wrong was the sentence. It said the commit "does not touch"
-`travel` while naming files under `travel/onsen`, and it printed root-owned
-files as lying "under ." (t-n5tw 5). The refusal speaks ownership: one file per
-line the commit does move, named with the package that owns it
+**The contradiction refusal speaks ownership, one file per line the commit
+moves.** The refusal speaks ownership: one file per line the commit does move,
+named with the package that owns it
 (`travel/onsen/o.md belongs to onsen (travel/onsen)`; the root package is called
 that), the files no package owns counted and never said to belong to anything,
 then the scopes of those lines that the claiming pattern can write — and "drop
 the scope" only where this message, its scope dropped, was run through the
 patterns and came back that pattern's (above)
 (`TestContradictionNamesTheOwnersAndTheScopesThatWork`,
-`TestLintRangePackagesContradictionOffersNoDropWhereTheScopeIsRequired`).
+`TestLintRangePackagesContradictionOffersNoDropWhereTheScopeIsRequired`). What
+was wrong was the sentence. It said the commit "does not touch" `travel` while
+naming files under `travel/onsen`, and it printed root-owned files as lying
+"under ." (t-n5tw 5).
 
 **The contradiction check takes rule 3's exemption with its reasoning.** (t-n5tw
 R2; ratified 2026-09-29) What the check guards is a message that claims one line
@@ -3830,11 +3831,12 @@ scope on a `=` is the author's taste, and lint has none (§2)
 `attribution-contradiction-refuses-a-none`).
 
 **There is no `all` scope and no "shared moves everything" arm.** And — the
-second thing — the rules have neither: knope has the first, and the second was
-the obvious default. A shared-only `~` that steps every line is fixed versioning
-entering through the back door, and the independent mode exists so that a line
-moves for its own reasons. A change that really does alter every package's
-behaviour touches every package's files, and rule 1 already answers it.
+second thing — the rules have neither: knope has the `all` scope, and the
+"shared moves everything" arm was the obvious default. A shared-only `~` that
+steps every line is fixed versioning entering through the back door, and the
+independent mode exists so that a line moves for its own reasons. A change that
+really does alter every package's behaviour touches every package's files, and
+rule 1 already answers it.
 
 **Where the files come from.** For a commit the released branch holds — the
 fallback arm, a merge-merged pull's landed commits, and every commit a
