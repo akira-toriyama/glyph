@@ -5,8 +5,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/akira-toriyama/glyph/v6/internal/config"
-	"github.com/akira-toriyama/glyph/v6/internal/core"
+	"github.com/akira-toriyama/glyph/v7/internal/config"
+	"github.com/akira-toriyama/glyph/v7/internal/core"
 )
 
 // LevelOf maps a sigil onto the bump lattice. The mapping is the

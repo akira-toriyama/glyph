@@ -17,7 +17,7 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/akira-toriyama/glyph/v6/internal/config"
+	"github.com/akira-toriyama/glyph/v7/internal/config"
 )
 
 // RequireGit fails the test when git is not on PATH. Never a skip: every

@@ -113,7 +113,7 @@ gh attestation verify glyph_*.tar.gz --repo akira-toriyama/glyph
 **go install**
 
 ```sh
-go install github.com/akira-toriyama/glyph/v6/cmd/glyph@latest
+go install github.com/akira-toriyama/glyph/v7/cmd/glyph@latest
 ```
 
 **From a checkout**

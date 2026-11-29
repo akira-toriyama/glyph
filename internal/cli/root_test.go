@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/akira-toriyama/glyph/v6/internal/core"
-	"github.com/akira-toriyama/glyph/v6/internal/testutil"
+	"github.com/akira-toriyama/glyph/v7/internal/core"
+	"github.com/akira-toriyama/glyph/v7/internal/testutil"
 	"github.com/spf13/cobra"
 )
 

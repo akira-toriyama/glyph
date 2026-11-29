@@ -4,11 +4,11 @@ import (
 	"context"
 	"strings"
 
-	"github.com/akira-toriyama/glyph/v6/internal/bump"
-	"github.com/akira-toriyama/glyph/v6/internal/config"
-	"github.com/akira-toriyama/glyph/v6/internal/core"
-	"github.com/akira-toriyama/glyph/v6/internal/gitsource"
-	"github.com/akira-toriyama/glyph/v6/internal/walk"
+	"github.com/akira-toriyama/glyph/v7/internal/bump"
+	"github.com/akira-toriyama/glyph/v7/internal/config"
+	"github.com/akira-toriyama/glyph/v7/internal/core"
+	"github.com/akira-toriyama/glyph/v7/internal/gitsource"
+	"github.com/akira-toriyama/glyph/v7/internal/walk"
 )
 
 // This file is the --range read lint, bump and notes share, and the count

@@ -25,9 +25,9 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/akira-toriyama/glyph/v6/internal/bump"
-	"github.com/akira-toriyama/glyph/v6/internal/config"
-	"github.com/akira-toriyama/glyph/v6/internal/gitsource"
+	"github.com/akira-toriyama/glyph/v7/internal/bump"
+	"github.com/akira-toriyama/glyph/v7/internal/config"
+	"github.com/akira-toriyama/glyph/v7/internal/gitsource"
 )
 
 // glyphRepo is the owner/name whose references must be pinned. Matched on the

@@ -5,7 +5,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/akira-toriyama/glyph/v6/internal/github"
+	"github.com/akira-toriyama/glyph/v7/internal/github"
 )
 
 // PullExpansion records one merged pull the walk expanded and how many of

@@ -9,7 +9,7 @@ index 13ddf0e..645e8d9 100644
 +	"path/filepath"
  	"strings"
  
- 	"github.com/akira-toriyama/glyph/v6/internal/config"
+ 	"github.com/akira-toriyama/glyph/v7/internal/config"
 @@ -128,5 +129,5 @@ func initPath(ctx context.Context) (string, error) {
  	case err != nil:
  		return "", err

@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/akira-toriyama/glyph/v6/internal/testutil"
+	"github.com/akira-toriyama/glyph/v7/internal/testutil"
 )
 
 // TestFirstChangeReadsTheOldestCommitTouchingThePathspec: the baseline a

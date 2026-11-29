@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/akira-toriyama/glyph/v6/internal/testutil"
+	"github.com/akira-toriyama/glyph/v7/internal/testutil"
 )
 
 // prTrigger matches the `pull_request` key of a workflow's own `on:` block — two

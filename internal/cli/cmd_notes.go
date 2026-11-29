@@ -6,11 +6,11 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/akira-toriyama/glyph/v6/internal/config"
-	"github.com/akira-toriyama/glyph/v6/internal/core"
-	"github.com/akira-toriyama/glyph/v6/internal/gitsource"
-	"github.com/akira-toriyama/glyph/v6/internal/notes"
-	"github.com/akira-toriyama/glyph/v6/internal/walk"
+	"github.com/akira-toriyama/glyph/v7/internal/config"
+	"github.com/akira-toriyama/glyph/v7/internal/core"
+	"github.com/akira-toriyama/glyph/v7/internal/gitsource"
+	"github.com/akira-toriyama/glyph/v7/internal/notes"
+	"github.com/akira-toriyama/glyph/v7/internal/walk"
 	"github.com/spf13/cobra"
 )
 

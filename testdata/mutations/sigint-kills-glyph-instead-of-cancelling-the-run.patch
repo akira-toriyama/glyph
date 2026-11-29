@@ -10,8 +10,8 @@ index 641931e..acd2fe2 100644
 -	"os/signal"
 -	"syscall"
  
- 	"github.com/akira-toriyama/glyph/v6/internal/core"
- 	"github.com/akira-toriyama/glyph/v6/internal/version"
+ 	"github.com/akira-toriyama/glyph/v7/internal/core"
+ 	"github.com/akira-toriyama/glyph/v7/internal/version"
 @@ -43,7 +40,7 @@ import (
  // work (subprocesses and HTTP requests) rather than orphaning it; once cancelled
  // the default signal disposition is restored so a second Ctrl-C hard-kills.

@@ -14,8 +14,8 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/akira-toriyama/glyph/v6/internal/core"
-	"github.com/akira-toriyama/glyph/v6/internal/hook"
+	"github.com/akira-toriyama/glyph/v7/internal/core"
+	"github.com/akira-toriyama/glyph/v7/internal/hook"
 )
 
 // checkHook asks whether a STALE glyph-written hook of kind k is

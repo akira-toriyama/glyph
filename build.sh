@@ -14,7 +14,7 @@ COMMIT="$(git rev-parse --short HEAD 2>/dev/null || echo unknown)"
 # run, so a rebuild of one commit prints one date. Empty outside a checkout:
 # `glyph version` then prints no date.
 DATE="$(TZ=UTC0 git log -1 --format=%cd --date=format-local:%Y-%m-%dT%H:%M:%SZ 2>/dev/null || true)"
-PKG="github.com/akira-toriyama/glyph/v6/internal/version"
+PKG="github.com/akira-toriyama/glyph/v7/internal/version"
 
 mkdir -p bin
 go build -trimpath \
