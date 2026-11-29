@@ -731,10 +731,11 @@ and under `-v` a scissors line with the entire diff below it.
 **`cleanup.Apply` reduces the hook's file to the message git will record.** Only
 the authoring path calls it (`--stdin`, and doctor's replay of it).
 
-**Every reader of local history judges the text the hook judged.** A `--range`
-walk reads `git log %B`, which git has already cleaned — into git's shape, not
-the hook's: git records a cleaned message with a closing newline, and
-`cleanup.Apply` returns the text without one. `gitsource` strips exactly that
+**Every reader of local history but the trailer parser judges the text
+the hook judged.** A `--range` walk reads `git log %B`, which git has
+already cleaned — into git's shape, not the hook's: git records a
+cleaned message with a closing newline, and `cleanup.Apply` returns the
+text without one. `gitsource` strips exactly that
 one newline where it parses a record, so every reader of local history —
 `lint --range`, the pre-push hook, `bump`, `notes`, `release` and `preview`'s
 walk — judges the text the hook judged (the one reader of the other text is the
@@ -851,7 +852,7 @@ would a `(?s)` `warn`, `unlandable` or `skip` pattern — judged against code
 (mutation row `cleanup-keeps-the-diff-git-commit-v-wrote.patch`). A cut line git
 did not write is one the author typed, byte for byte.
 
-**The cut grid is asked of real git as TEXT, not verdict.**
+**The hook-cut grid is asked of real git as TEXT, not verdict.**
 (`TestHookCutMatchesGit`) Under a subject-anchored grammar a message and its
 cut-short form get the same answer. `TestHookVerdictMatchesWhatGitRecords` stays
 green under the old rule (measured); its `-v` row judges under a `$`-anchored
@@ -897,7 +898,12 @@ property (§5): the hook holds no knowledge, it asks glyph.
 settings.** What stays wrong, and is not claimed fixed: a flag on git's COMMAND
 LINE reaches neither the config nor the environment (measured), so the hook
 judges a per-commit override under the repository's settings.
-`git commit --cleanup=<mode>` is judged under `commit.cleanup`.
+`git commit --cleanup=<mode>` is judged under `commit.cleanup`. The rest of
+what stays wrong, and is not claimed fixed, is in the three blocks that follow:
+"`-v` with no editor, and `--no-verbose` under `commit.verbose`, cut
+differently at the hook", "Under an editor without verbose, outside scissors,
+only the hook cuts at a typed cut line" and "An exported `GIT_EDITOR=:` makes
+the hook judge the template git strips" (below).
 
 **`-v` with no editor, and `--no-verbose` under `commit.verbose`, cut
 differently at the hook.** `-v` with no editor cuts a typed cut line in git and
@@ -933,13 +939,13 @@ exported `GIT_EDITOR=:` (`GIT_EDITOR=: git commit --amend`) is git's no-editor
 marker to the hook while git runs its editor cleanup, so the hook judges the
 template git strips (measured).
 
-**The message encoding gap is stated, not fixed: glyph does not transcode.**
-(t-gh5t) The hook judges the message file's bytes as written, while `--range`
-reads `git log --encoding=UTF-8`, which hands over what git recorded, re-encoded
-into UTF-8 (§2's `exclude_authors` bullet, t-esm5), so a pattern that reads past
-ASCII moves between them in two shapes, both measured 2026-11-08 under
-git 2.54.0 and 2.56.0 with `pattern = '^(?P<semver_sigil>[=~^!%]) [\p{L} ]+$'`
-and `~ café crème`:
+**The message encoding gap is stated, not fixed: glyph does not transcode the
+hook's message.** (t-gh5t) The hook judges the message file's bytes as written,
+while `--range` reads `git log --encoding=UTF-8`, which hands over what git
+recorded, re-encoded into UTF-8 (§2's `exclude_authors` bullet, t-esm5), so a
+pattern that reads past ASCII moves between them in two shapes, both measured
+2026-11-08 under git 2.54.0 and 2.56.0 with
+`pattern = '^(?P<semver_sigil>[=~^!%]) [\p{L} ]+$'` and `~ café crème`:
 
 - under the default encoding, a message that is not UTF-8 is rewritten at commit
   time — git reads the invalid bytes as Latin-1 and records their UTF-8 (`\351`
@@ -1064,16 +1070,17 @@ license, `:see_no_evil:` ignore) sit above the broad ones (`:bug:`,
 a workflow is `ci`, a fix inside check.sh is `tooling`, a fix to a test is
 `tests`.
 
-**The codes the dictionary leaves out are deliberately absent.** They are listed
-with the reason each time, so nobody re-adds them as an oversight: `:boom:` —
-breaking is the sigil's job, and a `:boom:` prefix repeats `!` while hiding the
-kind (a removal that breaks is `:fire:!`, a feature that breaks is
-`:sparkles:!`; README's example moved accordingly); `:globe_with_meridians:` —
-the fleet is English only with no stored translations (doc-consistency-policy);
-`:twisted_rightwards_arrows:` — the presets skip merge commits, so nothing is
-ever written with it; `:rotating_light:` as a kind of its own — a warning fix is
-polish. The rest of gitmoji's 75 that the fleet never used (`:poop:`, `:beers:`,
-`:egg:` …) are neither entries nor absorbed: absence is the whole statement.
+**Some codes are deliberately absent from the dictionary, each for a stated
+reason.** They are listed with the reason each time, so nobody re-adds them as
+an oversight: `:boom:` — breaking is the sigil's job, and a `:boom:` prefix
+repeats `!` while hiding the kind (a removal that breaks is `:fire:!`, a
+feature that breaks is `:sparkles:!`; README's example moved accordingly);
+`:globe_with_meridians:` — the fleet is English only with no stored
+translations (doc-consistency-policy); `:twisted_rightwards_arrows:` — the
+presets skip merge commits, so nothing is ever written with it;
+`:rotating_light:` as a kind of its own — a warning fix is polish. The rest of
+gitmoji's 75 that the fleet never used (`:poop:`, `:beers:`, `:egg:` …) are
+neither entries nor absorbed: absence is the whole statement.
 
 **The dictionary's renderability has an oracle: GitHub's `GET /emojis` answer.**
 Renderability has an oracle, because the one failure that matters — a listed
