@@ -223,6 +223,12 @@ func TestScanUsesSaysWhatItCannotRead(t *testing.T) {
 		{"a plain value on the line below an empty uses:", "jobs:\n  c:\n    uses:\n      " + ref + "\n", 1},
 		{"a step's plain value below its empty uses:", "jobs:\n  a:\n    steps:\n      - uses: # c\n          " + ref + "\n", 1},
 		{"a plain value below an empty uses: of another repository", "jobs:\n  c:\n    uses:\n      actions/checkout@v4\n", 0},
+		// A comment is cut where an arm answers for the line or where it is
+		// certain; the last loop cannot vouch for a # behind a quote.
+		{"a comment behind a quoted name: value (arm c)", "jobs:\n  a:\n    steps:\n      - name: \"x\" # " + ref + "\n", 0},
+		{"a whole-line comment among steps", "jobs:\n  a:\n    steps:\n      # uses: " + ref + "\n      - run: echo hi\n", 0},
+		{"a comment behind a run: value, no quote before it", "jobs:\n  a:\n    steps:\n      - run: echo hi # " + ref + "\n", 0},
+		{"h5 a comment behind a keyless quoted item", "jobs:\n  a:\n    steps:\n      - \"x\" # " + ref + "\n", 1},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -315,6 +321,8 @@ func TestScanUsesShapes(t *testing.T) {
 		{"whole-line comment", "#   uses: akira-toriyama/glyph/.github/workflows/lint.yml@main", "", false},
 		{"indented comment", "      # uses: akira-toriyama/glyph/.github/workflows/lint.yml@main", "", false},
 		{"inline mention", "    with: # uses: akira-toriyama/glyph/.github/workflows/lint.yml@main", "", false},
+		// Arm (a) answers for the whole line: the comment's moving ref is prose.
+		{"a comment naming a moving ref behind a quoted pin", `  - uses: "akira-toriyama/glyph/.github/actions/install@v6.1.0" # see akira-toriyama/glyph/.github/actions/install@main`, "v6.1.0", false},
 		// A sibling repository whose NAME merely starts with the glyph prefix.
 		// A prefix match would sweep glyph-test in and diagnose the wrong repo.
 		{"sibling repo", "    uses: akira-toriyama/glyph-test/.github/workflows/lint.yml@main", "", false},
@@ -738,8 +746,23 @@ func TestCheckWorkflowPinsWithoutADirectoryIsUnknown(t *testing.T) {
 // read this step, which runs install off a moving ref, as zero references
 // (exit 0). PyYAML reads one mapping with both keys.
 func TestScanUsesReadsAStepBehindAnEscapedQuote(t *testing.T) {
-	body := "on: push\njobs:\n  a:\n    runs-on: ubuntu-latest\n    steps:\n" +
-		`      - {name: "say \" #hi", uses: akira-toriyama/glyph/.github/actions/install@main}` + "\n"
+	scanUsesReadsTheStep(t, `- {name: "say \" #hi", uses: akira-toriyama/glyph/.github/actions/install@main}`)
+}
+
+// TestScanUsesReadsAStepBehindAPlainApostrophe is z20: while the comment cut
+// opened a quote at any quote character, the apostrophe in a plain `don't`
+// took the next real quote for its close, the ` #` inside 'x #y' cut the
+// line, and the step read as zero references, exit 0. PyYAML reads one
+// mapping with every key.
+func TestScanUsesReadsAStepBehindAPlainApostrophe(t *testing.T) {
+	scanUsesReadsTheStep(t, `- {name: don't, id: 'x #y', uses: akira-toriyama/glyph/.github/actions/install@main}`)
+}
+
+// scanUsesReadsTheStep holds scanUses to reading step, a job's one step, as
+// exactly its install@main reference with nothing unread.
+func scanUsesReadsTheStep(t *testing.T, step string) {
+	t.Helper()
+	body := "on: push\njobs:\n  a:\n    runs-on: ubuntu-latest\n    steps:\n      " + step + "\n"
 	refs, unread := scanUses("w.yml", body)
 	if len(refs) != 1 || len(unread) != 0 {
 		t.Fatalf("scanUses read %+v and left %+v unread, want exactly the step's reference", refs, unread)

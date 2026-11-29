@@ -526,8 +526,10 @@ func lockDir(t *testing.T, dir string) {
 // the caller checks share. Inside a double-quoted scalar a backslash escapes
 // the next character: read `\"` as the closing quote and the ` #` after it cut
 // the line, so `- {name: "say \" #hi", uses: …@main}` read as zero references,
-// exit 0. A quote opening at any quote character, a plain scalar's apostrophe
-// among them, is kept on purpose (DESIGN §7): it errs toward not cutting.
+// exit 0. A quote opens only where a scalar begins, by flowSyntax's walk:
+// when the cutter opened one at a plain scalar's apostrophe, the next real
+// quote read as its close and `- {name: don't, id: 'x #y', uses: …@main}` was
+// cut at the ` #` inside 'x #y', zero references, exit 0 (z20).
 func TestWithoutCommentCutsOnlyOutsideAScalar(t *testing.T) {
 	const ins = "akira-toriyama/glyph/.github/actions/install@main"
 	tests := []struct {
@@ -543,7 +545,9 @@ func TestWithoutCommentCutsOnlyOutsideAScalar(t *testing.T) {
 		{"a # inside quotes, then a comment", `binary: "a # b"  # c`, `binary: "a # b"`},
 		{"a # with no space before it", "binary: a#b", "binary: a#b"},
 		{"a whole-line comment", "# uses: " + ins, ""},
-		{"an apostrophe in a plain scalar opens a quote", "- don't # see " + ins, "- don't # see " + ins},
+		{"an apostrophe in a plain scalar is text", "- don't # see " + ins, "- don't"},
+		{"z20 an apostrophe in a plain scalar does not close the next quote", `- {name: don't, id: 'x #y', uses: ` + ins + `}`, `- {name: don't, id: 'x #y', uses: ` + ins + `}`},
+		{"z21 a double quote in a plain scalar does not close the next quote", `- {name: say "hi, id: "x #y", uses: ` + ins + `}`, `- {name: say "hi, id: "x #y", uses: ` + ins + `}`},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -560,20 +564,37 @@ func TestWithoutCommentCutsOnlyOutsideAScalar(t *testing.T) {
 // over a call nobody read. Each check grades it as it grades the same call
 // named plain ok.
 func TestCallerChecksReadACallBehindAnEscapedQuote(t *testing.T) {
+	callerChecksGradeLikeTheControl(t, "call: {name: \"a \\\" #b\", ", "call: {name: ok, ")
+}
+
+// TestCallerChecksReadACallBehindAPlainApostrophe is z22: while the cutter
+// opened a quote at a plain scalar's apostrophe, `call: {name: don't, if:
+// 'x #y', uses: …/lint.yml@main}` was cut at the ` #` inside 'x #y' and both
+// caller checks passed over a call nobody read.
+func TestCallerChecksReadACallBehindAPlainApostrophe(t *testing.T) {
+	callerChecksGradeLikeTheControl(t, "call: {name: don't, if: 'x #y', ", "call: {name: ok, if: ok, ")
+}
+
+// callerChecksGradeLikeTheControl holds both caller checks to grading the
+// flow-mapped job call that opens with head as they grade it opened with
+// control, which neither check passes.
+func callerChecksGradeLikeTheControl(t *testing.T, head, control string) {
+	t.Helper()
 	const call = "uses: akira-toriyama/glyph/.github/workflows/lint.yml@main}\n"
-	escaped := map[string]string{".github/workflows/w.yml": "on: push\njobs:\n  call: {name: \"a \\\" #b\", " + call}
-	control := map[string]string{".github/workflows/w.yml": "on: push\njobs:\n  call: {name: ok, " + call}
+	file := func(h string) map[string]string {
+		return map[string]string{".github/workflows/w.yml": "on: push\njobs:\n  " + h + call}
+	}
 	checks := map[string]func(string) Check{
 		"workflow-caller-permissions": func(r string) Check { return permsAt(r, true, "dev") },
 		"workflow-caller-inputs":      func(r string) Check { return inputsAt(r, true, "dev") },
 	}
 	for id, at := range checks {
-		want := at(checkoutAt(t, control))
+		want := at(checkoutAt(t, file(control)))
 		if want.Status == StatusPass {
 			t.Fatalf("%s: the control passes (%q), so this row cannot tell a read call from a skipped one", id, want.Observed)
 		}
-		if got := at(checkoutAt(t, escaped)); got.Status != want.Status || got.Observed != want.Observed {
-			t.Errorf("%s: %s %q behind the escaped quote, want %s %q as the control reads it", id, got.Status, got.Observed, want.Status, want.Observed)
+		if got := at(checkoutAt(t, file(head))); got.Status != want.Status || got.Observed != want.Observed {
+			t.Errorf("%s: %s %q behind %q, want %s %q as the control reads it", id, got.Status, got.Observed, head, want.Status, want.Observed)
 		}
 	}
 }

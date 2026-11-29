@@ -4978,11 +4978,13 @@ The severities are the argued part:
   on a line (a)–(c) cannot place is reported as a reference doctor does not
   read although Actions runs nothing there: a continuation line of a scalar
   that spans lines, quoted or plain; a line of a flow collection that spans
-  lines and holds no `uses`; a keyless list item; and a trailing comment after
-  a quote character in a plain scalar, because the comment cutter opens a
-  quote at any quote character rather than risk a cut inside a real scalar —
-  each clears on a `key: value` line of its own (c) or inside a block scalar
-  (b). And a reference a double-quoted scalar assembles with escapes or a line
+  lines and holds no `uses`; a keyless list item; and a trailing comment
+  behind a quote character, on a line the reader does not otherwise account
+  for (`- "x" # …@main`, row h5) — the reader cannot vouch for a `#` that
+  follows a quote character, so on such a line it takes a comment only from a
+  `#` that starts the line or follows whitespace with no quote character
+  before it — each clears on a `key: value` line of its own (c) or inside a
+  block scalar under a key (b). And a reference a double-quoted scalar assembles with escapes or a line
   continuation has no token in the text, so doctor does not see it.
   The
   owner/repo match is case-insensitive because GitHub's resolution is —
