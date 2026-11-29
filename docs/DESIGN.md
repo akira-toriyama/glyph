@@ -324,9 +324,9 @@ target, the topic branch and the stacked branch alike, lint and bump refuse at
 3; the autosquashed packages history lints 0 with both lines at minor; and the
 reworded commit lints 0 and bumps patch.
 
-**The `fixup!` reason's reword condition is what autosquash did, not where the
-target lives.** The first wording, "when its target is already merged or
-released", named no escape for the stacked branch, whose target is neither
+**The `fixup!`/`squash!` reason's reword condition is what autosquash did, not
+where the target lives.** The first wording, "when its target is already merged
+or released", named no escape for the stacked branch, whose target is neither
 (mutation row `presets-fixup-reword-conditioned-on-place.patch`).
 
 **`skip` keeps one meaning in the presets.** `skip` so keeps one meaning in the
@@ -466,15 +466,15 @@ mechanism than the problem (`TestPresetFormNamesTheScopeAlphabet`, mutation row
 
 **`[commit]` carries only `template`.** (t-85y9; ruled 2026-10-06 in epic
 e-13fj, a major) The `style` label named a grammar the patterns alone decide.
-The `style` label every preset wrote beside it through v5.1.0 (`"gemoji"`,
-`"conventional"`) left the schema and both presets because nothing ever read it:
-at every tag from v3.0.0 to v5.0.0 its only mentions in non-test Go code are the
-two struct fields it decoded into, and v5.0.0 built from its tag lints alike
-with the line deleted from the gemoji preset — 0 on a valid subject, 3 on a
-violation (both measured 2026-10-21, `git grep` over the tags and `lint --stdin`
-in a throwaway repository). Nothing stands in for it — no special-case message,
-no shim, no schema bump: `schema = 1` stays, because no key a valid file needs
-changed its meaning.
+The `style` label every preset wrote beside `template` through v5.1.0
+(`"gemoji"`, `"conventional"`) left the schema and both presets because nothing
+ever read it: at every tag from v3.0.0 to v5.0.0 its only mentions in non-test
+Go code are the two struct fields it decoded into, and v5.0.0 built from its tag
+lints alike with the line deleted from the gemoji preset — 0 on a valid subject,
+3 on a violation (both measured 2026-10-21, `git grep` over the tags and
+`lint --stdin` in a throwaway repository). Nothing stands in for it — no
+special-case message, no shim, no schema bump: `schema = 1` stays, because no
+key a valid file needs changed its meaning.
 
 **The strict loader refuses `commit.style` as every undeclared key.** The strict
 loader refuses `commit.style` as it refuses every key the schema does not
@@ -552,7 +552,7 @@ nothing: a paragraph's leading blanks do not render (mutation row
 
 **A template's own opener stays the template's.** `## $subject` is its heading.
 
-**With no bullet too, a template's own opener stays the template's.** Setext
+**Under a template with no bullet too, a value opens no block.** Setext
 underlines and table delimiter rows are included: both live on a template's
 later line (`- a\n  ===` renders `<li><h1>`, `- release\n  ---:` a table with
 `release` as its header) (`TestBlockOpenerOwnership`; mutation row
