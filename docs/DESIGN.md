@@ -3895,7 +3895,8 @@ checkout's.** What moves is a report, never a write: under `[[packages]]`, a
 `bump` or `notes` over a shallow checkout whose boundary names a package answers
 at 0 with that line where it answered 1 with every line none — no new code — and
 steps from v0.0.0 where the clone fetched no tag, which a `--depth 1` clone does
-not (v0.0.1 where the full clone says v0.1.1; the same test). A since-tag walk
+not (v0.0.1 where the full clone says v0.1.1; the test whose last two cases pin
+the boundary's price, above). A since-tag walk
 over a shallow checkout is an incomplete walk already (§4), so `release` refuses
 it at 4 and `bump`/`notes` warn. That shortfall is the checkout's and stays the
 checkout's: a boundary is recorded as no unread listing, whose remedy — a tag
@@ -3961,9 +3962,9 @@ the names returned: a rename is one entry under two names, so a whole listing of
 1500 renames is whole — counted by name it was refused at 4 with a remedy a
 re-run could never satisfy.
 
-**A listing GitHub will not give at all is the same shortfall with nothing
-read.** (t-esm5) `GET /commits/{sha}` answers a sha it does not know with 422
-`No commit found for SHA: <sha>` — the same status and message
+**A file listing GitHub will not give at all is a capped listing's shortfall
+with nothing read.** (t-esm5) `GET /commits/{sha}` answers a sha it does not
+know with 422 `No commit found for SHA: <sha>` — the same status and message
 `commits/{sha}/pulls` gives, the bodies differing only in `documentation_url`
 (both measured 2026-09-29) — so `IsCommitUnknown` reads both, and `listFiles`,
 the one reader the walk and `preview` share, takes the answer as a capped
@@ -3987,7 +3988,9 @@ sha came from GitHub's own pull listing, its message was read, and the files are
 the one input attribution has no weaker source for. Before this, the same 422
 died as a raw `github: GET …/commits/<sha>: 422` at exit 4 on every command that
 asked — `release`, `bump`, `notes`, and `preview`'s whole comment (measured on
-the unfixed source by the tests below; mutation rows
+the unfixed source by `TestSinceTagPackagesUnlistedFilesAreAnIncompleteWalk`,
+`TestPreviewPackagesUnlistedFilesAreCaveated` and
+`TestReleasePackagesCappedRefusalIsNotTheGateCode`; mutation rows
 `unlisted-commit-files-die-as-a-raw-api-error`, `commit-files-status-flattened`)
 — the one unread input the walk handed back unclassified, against `CommitFiles`'
 own contract.
@@ -3997,16 +4000,15 @@ a 422.** A re-run clears neither shortfall for certain — a capped listing is
 capped again, and a 422 clears only once GitHub lists the commit — so each
 clause carries its own remedy: the wedge escape per line whose range holds the
 commit (a `<line>` tag at or past the pull's merge point), after a re-run for
-the 422 (`TestSinceTagPackagesUnlistedFilesAreAnIncompleteWalk`,
-`TestPreviewPackagesUnlistedFilesAreCaveated`,
-`TestReleasePackagesCappedRefusalIsNotTheGateCode`; mutation row
-`unread-listing-remedy-is-a-rerun`). That escape is the act the t-c6r5 sentence
-above calls the harm, and it is offered knowingly: whoever cuts the tag settles
-the commit's version impact on each line by hand, because glyph never reads its
-files. What t-c6r5 rejected was the escape handed down as the gate code — exit
-3, blaming the message, over a conclusion the cap had made uncertain; here it
-comes at 4, beside a walk that says it is incomplete, as the one remedy left
-when no input glyph can read supplies the files.
+the 422 (the first and last of the three tests in "A file listing GitHub will
+not give at all is a capped listing's shortfall with nothing read", above;
+mutation row `unread-listing-remedy-is-a-rerun`). That escape is the act the
+t-c6r5 sentence above calls the harm, and it is offered knowingly: whoever cuts
+the tag settles the commit's version impact on each line by hand, because glyph
+never reads its files. What t-c6r5 rejected was the escape handed down as the
+gate code — exit 3, blaming the message, over a conclusion the cap had made
+uncertain; here it comes at 4, beside a walk that says it is incomplete, as the
+one remedy left when no input glyph can read supplies the files.
 
 **Attribution is per commit and never per pull.** `GET /pulls/{N}/files` — one
 call, the pull's net diff — was rejected twice over: a pull touching two
@@ -4068,7 +4070,8 @@ history, mutation row `packages-walk-refuses-a-commit-every-line-released`).
 
 **A capped listing at a released merge point truncates only over an
 unrepresented, unreleased commit.** The capped-listing arm asks the same
-question of a pull GitHub listed at its 250 cap. What such a listing leaves
+question, in which lines a sha is unreleased, of a pull GitHub listed at its 250
+cap. What such a listing leaves
 unread is the pull's commits past the cap, and each is unreleased only where its
 governing identity is: one the released branch holds under no sha of its own is
 governed by the pull's merge point, so it is unreleased on the lines whose range
@@ -4095,7 +4098,8 @@ builds the row; mutation row
 A commit that stood aside and every line has released — a merge-merged pull's
 own branch commits under a released merge commit, a rebase's copies — is behind
 every line's tag and makes no truncation (mutation row
-`packages-walk-refuses-a-capped-listing-at-a-released-merge-point-over-a-commit-every-line-released`).
+`packages-walk-refuses-a-capped-listing-at-a-released-merge-point-over-a-commit-every-line-released`,
+whose row the two tests above build too).
 Before this the arm recorded every capped listing: on the criss-cross above,
 with the held commit the squash of a pull listed at the cap, `release --dry-run`
 exited 4 on "cut a tag at or past what the walk cannot read, merged pull
@@ -4185,7 +4189,8 @@ itself" was rejected: a baseline there releases the root commit's own changes to
 the line as the baseline, which is not "nothing of this line was released before
 here".
 
-**No baseline is named for a line whose first change the clone cannot read.** A
+**A line whose first change the clone cannot read gets neither the baseline nor
+the single line's sentence.** A
 line whose first change the clone cannot read gets neither sentence: within a
 shallow clone the oldest commit touching a path the boundary's tree holds is the
 boundary itself, whose whole tree git reads as its diff ("Where the files come
@@ -4215,7 +4220,8 @@ no baseline — four decisions a mutation left green until the review of #361
 `packages-baseline-named-for-a-line-no-commit-touches`).
 
 **Past the cap, the refusal names an escape for every untagged line.** Past the
-cap the refusal's escape is built from the same answer (`walk.Escape`):
+cap the refusal's escape is built from the same answer as the baseline
+remedy (`walk.Escape`):
 `preview`, which has no `--since-tag`, says "cut the tag named above" where a
 baseline was named, and for a line no baseline can precede names the line's own
 first release cut by hand — the one floor left for it, a release like any other.
