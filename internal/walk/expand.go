@@ -435,7 +435,9 @@ func (w *walk) expand(ctx context.Context, m *merged, canonical string) error {
 			// base at an escape the read-back reaches from this listing's
 			// fork drops the commit here before anything judges it, and
 			// naming this pull's merge point too would send the operator
-			// past this pull's own work (DESIGN §4, "Which base clears it").
+			// past this pull's own work (DESIGN §4, "Neither the order of
+			// the merges nor a refused commit changes the third question's
+			// answer").
 			if judged {
 				clears, err := w.readsBackTo(ctx, listing, w.wedges[i])
 				if err != nil {

@@ -110,7 +110,9 @@ func Group(commits []Commit, cfg *config.Config) ([]Section, error) {
 // must not be able to page someone from a release body). The one
 // exemption is the built-in $author: markdown.Line.Mention renders the
 // API-attached, handle-shaped login live and the name otherwise (DESIGN §3,
-// "`note.line` and the optional span.").
+// "`note.line` and the optional span", "The mention fence exempts the
+// built-in `$author` alone" and "The `$author` exemption is gated by
+// identity, and by shape second").
 // Group-derived values and the other built-ins keep the fence: whether a
 // SUBJECT can page someone is not the author's intent to declare.
 // The built-ins (config.BuiltinPR and its siblings) and the declared
