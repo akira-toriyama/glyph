@@ -36,10 +36,8 @@ back.
   - doc rules (one home per fact, no stored translations) →
     [`doc-consistency-policy.md`](https://github.com/akira-toriyama/.github/blob/main/docs/doc-consistency-policy.md)
 - Read the relevant DESIGN section **before** changing behaviour — the obvious fix was usually
-  considered and rejected there, with the incident that killed it named. Route by topic; the
-  numbers do not read the way you would guess: **§4** release-time walk (`--since-tag`,
-  footprints, the wedge), **§3** classification and the fold, **§2** message grammar and lint
-  rules, **§5** architecture and the stream contract, **§7** `doctor`.
+  considered and rejected there, with the incident that killed it named. Find the section in
+  the Contents at the top of DESIGN.md: the § numbers are addresses, not a reading order.
 - Treat `glyph.toml` as the grammar: a commit means what its first matching `[[patterns]]`
   entry says (since v3.0.0 — the v2 engine generation, DESIGN §2 — there is no embedded
   table and no `glyph rules`). Never retype a pattern into prose.

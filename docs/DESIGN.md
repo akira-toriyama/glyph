@@ -5,6 +5,50 @@ The commit grammar is **not** defined here — since v2 it lives in each
 repository's own `glyph.toml` (§2), written once by `glyph init` and then
 owned by the repository. This document is the *why* and the *shape*.
 
+## Contents
+
+The § numbers are addresses, not a reading order: code comments, tests, the
+reusable workflows and the harness repositories cite them, so a section is
+never renumbered. Route by topic.
+
+- **§1 Problem** — what a squash erases, and where glyph stands among the
+  release tools.
+- **§2 Commit format** — the `glyph.toml` grammar: patterns, the sigil
+  alphabet, the two presets, `skip` / `warn` / `unlandable`,
+  `exclude_authors`, lint's refusal, how a value renders as prose, load
+  errors, config resolution and `init`.
+  - **§2.1** — the text the rules judge: git's cleanup, and how the hook
+    derives which cleanup runs.
+  - **The gemoji dictionary** — `glyph emoji`: its order and the codes it
+    leaves out.
+- **§3 Sigils → semver** — classification and the fold: levels, 0.x and
+  promote, what the fold refuses. The notes: `[[note.sections]]`, `note.line`
+  and what a template may leave open, `$author` and the mention fence, the
+  trailer parser, `draft_on_none`.
+- **§4 Squash-safe mechanism** — the release-time walk (`--since-tag`): the
+  walk base and the published floor, merge points, footprints and the
+  read-back, stacked pulls, the API-lag arm, the walk's refusal, the wedge and
+  its escape tag. The rolling draft, the hand region, the compare link, the
+  release ref guard, `--range` and `--pr`.
+  - **§4.1 Packages** — `[[packages]]`: tag lines, names and scopes,
+    attribution, the one walk and where its files come from, participating,
+    preview, drafts per line, lint, doctor, the reusables.
+- **§5 Architecture** — the module path, the package tree and its boundaries,
+  the exit-code contract, the stream contract and the error envelope,
+  repository resolution, `--json`, the test policy and the real-system
+  oracles.
+- **§6 Distribution** — the reusable workflows (`lint.yml`, `release.yml`,
+  `pr-verdict.yml`), the install action, `goreleaser.yml`.
+- **§7 Repository preconditions** — `glyph doctor`: its shape, each check's
+  severity, the pin scan, the caller checks, the hook checks and probes.
+- **§8 Where we are** — shipped, self-adopted, next.
+
+Inside a section each decision is one block: a bold lead at column 0 states
+it, the reason follows, then the incident that killed the alternative.
+`grep -n '^\*\*\|^#' docs/DESIGN.md` lists every lead with its line. A
+citation names the block as `DESIGN §N, "<lead>"`, the lead in full without
+its final period; a lead may wrap, so find one by its first words.
+
 ## 1. Problem
 
 The problem statement — a squash under `COMMIT_OR_PR_TITLE` of two or more
