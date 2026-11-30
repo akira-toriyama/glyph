@@ -345,8 +345,8 @@ const coAuthoredBy = "Co-authored-by"
 // `Co-authored-by` trailers, in message order, without addresses, and without
 // the commit's own author.
 //
-// A credit whose name is author, byte for byte, is left out: the line has
-// already credited that name as $author, and GitHub writes exactly this
+// A credit whose name is author, whole and byte for byte, is left out: an
+// author is no co-author of their own commit, and GitHub writes exactly this
 // trailer into every squash of a dependabot pull (DESIGN §3, "`$coauthors`
 // leaves out the commit's own author"). Only the credit goes — the trailer
 // block is parsed as git's reader parses it either way.

@@ -515,7 +515,9 @@ title = "Fixes"
 // coauthors-credit-the-author-again). The second commit keeps the test from
 // passing with $coauthors emptied outright: the other hand on the same squash
 // (glyph 86eab14, the re-pin fleet-repin pushed onto a gomod pull) is still
-// credited. The third pins the comparison as the whole name.
+// credited. The third pins what is compared and how: the author's NAME, whole
+// and byte for byte — its login, the name in another case, a shorter name and
+// a longer one are four other credits and all stay.
 func TestRenderLineLeavesTheAuthorOutOfCoauthors(t *testing.T) {
 	cfg, err := config.Load([]byte(`schema = 1
 [[patterns]]
@@ -535,14 +537,20 @@ title = "Fixes"
 			"Signed-off-by: dependabot[bot] <support@github.com>\n" +
 			"Co-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>"
 		repin = "\nCo-authored-by: hub-fleet-repin[bot] <348590270+hub-fleet-repin[bot]@users.noreply.github.com>"
+		hands = "\n\nbody.\n\n" +
+			"Co-authored-by: Akira Toriyama <a@b.c>\n" +
+			"Co-authored-by: akira-toriyama <a@b.c>\n" +
+			"Co-authored-by: Akira toriyama <a@b.c>\n" +
+			"Co-authored-by: Akira <a@b.c>\n" +
+			"Co-authored-by: Akira Toriyama Jr <a@b.c>"
 	)
-	by := func(author, message string) Commit {
-		return Commit{SHA: "0123456789abcdef", Author: author, Login: author, Message: message, Recorded: message + "\n"}
+	by := func(author, login, message string) Commit {
+		return Commit{SHA: "0123456789abcdef", Author: author, Login: login, Message: message, Recorded: message + "\n"}
 	}
 	sections, err := Group([]Commit{
-		by(bot, "~ bump setup-go"+block),
-		by(bot, "~ bump pflag"+block+repin),
-		by("akira", "~ a fix\n\nbody.\n\nCo-authored-by: akira-toriyama <a@b.c>"),
+		by(bot, bot, "~ bump setup-go"+block),
+		by(bot, bot, "~ bump pflag"+block+repin),
+		by("Akira Toriyama", "akira-toriyama", "~ a fix"+hands),
 	}, cfg)
 	if err != nil {
 		t.Fatalf("Group: %v", err)
@@ -553,7 +561,7 @@ title = "Fixes"
 	for i, want := range []string{
 		`- bump setup-go dependabot\[bot]`,
 		`- bump pflag dependabot\[bot] with hub-fleet-repin\[bot]`,
-		"- a fix @akira with akira-toriyama",
+		"- a fix @akira-toriyama with akira-toriyama, Akira toriyama, Akira, Akira Toriyama Jr",
 	} {
 		if got := sections[0].Lines[i]; got != want {
 			t.Errorf("line %d:\n got %q\nwant %q", i, got, want)
