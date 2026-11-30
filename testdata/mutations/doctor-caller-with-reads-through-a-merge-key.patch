@@ -1,0 +1,13 @@
+diff --git a/internal/doctor/callerinputs.go b/internal/doctor/callerinputs.go
+index c487593..ebcd6b3 100644
+--- a/internal/doctor/callerinputs.go
++++ b/internal/doctor/callerinputs.go
+@@ -123,7 +123,7 @@ func jobWith(job *yaml.Node) (with map[string][]*yaml.Node, merge int) {
+ 	}
+ 	with = map[string][]*yaml.Node{}
+ 	for _, value := range keyed(job, "with") {
+-		if at := mergeLine(value); at != 0 {
++		if at := mergeLine(value); at != 0 && false {
+ 			return nil, at
+ 		}
+ 		for key, v := range scalarEntries(value) {

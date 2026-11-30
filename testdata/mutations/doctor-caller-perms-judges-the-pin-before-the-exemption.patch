@@ -1,11 +1,11 @@
 diff --git a/internal/doctor/callerperms.go b/internal/doctor/callerperms.go
-index f57e5eb..78fb8bb 100644
+index 0f60c92..12b52e1 100644
 --- a/internal/doctor/callerperms.go
 +++ b/internal/doctor/callerperms.go
-@@ -72,12 +72,15 @@ func checkCallerPermissions(root string, rootVerified bool, workflows []workflow
+@@ -74,12 +74,15 @@ func checkCallerPermissions(root string, rootVerified bool, workflows []workflow
  		rows:  reusableNeeds,
  		file: func(f workflowFile) func(reusableCall, permRow) ([]string, string) {
- 			grants, declared := callerGrants(f.Body)
+ 			grants, declared, merge := callerGrants(f.Docs)
 -			if !declared {
 +			if !declared && false {
  				// No explicit block: the repository's default token decides, and
@@ -16,6 +16,6 @@ index f57e5eb..78fb8bb 100644
 +				if !declared {
 +					return nil, ""
 +				}
- 				var missing []string
- 				for _, n := range row.Needs {
- 					if !satisfies(grants, n.Scope, n.Level) {
+ 				if merge != 0 {
+ 					// The grants are unioned over the file, so one block read
+ 					// through a merge key leaves every call's grants unread.

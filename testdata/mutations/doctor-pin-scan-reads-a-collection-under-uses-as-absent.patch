@@ -1,0 +1,14 @@
+diff --git a/internal/doctor/workflows.go b/internal/doctor/workflows.go
+index db8d46b..431c394 100644
+--- a/internal/doctor/workflows.go
++++ b/internal/doctor/workflows.go
+@@ -291,6 +291,9 @@ func scanUses(file string, docs []*yaml.Node) []pinRef {
+ 	walk := refWalk{closed: map[*yaml.Node][]*yaml.Node{}, met: map[*yaml.Node]int{}}
+ 	for m := range mappings(docs) {
+ 		for key, value := range keyed(m, "uses") {
++			if value.Kind != yaml.ScalarNode {
++				continue
++			}
+ 			glyph, _ := walk.under(value)
+ 			for _, s := range glyph {
+ 				uses := usesText(s)

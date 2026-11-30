@@ -1,13 +1,25 @@
 diff --git a/internal/doctor/workflows.go b/internal/doctor/workflows.go
-index bc5de47..00a979b 100644
+index db8d46b..24eba01 100644
 --- a/internal/doctor/workflows.go
 +++ b/internal/doctor/workflows.go
-@@ -413,7 +413,7 @@ func scanUses(file, body string) (refs []pinRef, unread []unreadUse) {
- 				case !ok:
- 					whole = false
- 				case k != "uses":
--					open = open || (holdsRef(e) && carriesAnchor(v))
-+					open = open || (holdsRef(e) && carriesAnchor(""))
- 				case v != "" && (v[0] == '&' || v[0] == '!'):
- 					props = append(props, v)
- 				default:
+@@ -342,7 +342,6 @@ const noOpenRing = math.MaxInt
+ // reaches, noOpenRing when it reaches none. With a low below n's own order the
+ // answer is the part of its ring n read, on its way to the ring's first member.
+ func (w *refWalk) under(n *yaml.Node) (glyph []*yaml.Node, low int) {
+-	n = resolved(n)
+ 	if n.Kind == yaml.ScalarNode {
+ 		if spec, _, _ := strings.Cut(usesText(n), "@"); isGlyphRef(spec) {
+ 			return []*yaml.Node{n}, noOpenRing
+diff --git a/internal/doctor/yamltree.go b/internal/doctor/yamltree.go
+index e6f0b2d..74ec2e7 100644
+--- a/internal/doctor/yamltree.go
++++ b/internal/doctor/yamltree.go
+@@ -96,7 +96,7 @@ func keyed(m *yaml.Node, name string) iter.Seq2[*yaml.Node, *yaml.Node] {
+ 	return func(yield func(key, value *yaml.Node) bool) {
+ 		for key, value := range entries(m) {
+ 			if k := resolved(key); k.Kind == yaml.ScalarNode && k.Value == name {
+-				if !yield(key, resolved(value)) {
++				if !yield(key, value) {
+ 					return
+ 				}
+ 			}

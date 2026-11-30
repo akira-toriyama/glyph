@@ -1,13 +1,13 @@
 diff --git a/internal/doctor/callerartifact.go b/internal/doctor/callerartifact.go
-index ca7c201..3958747 100644
+index bdec3e5..1c89895 100644
 --- a/internal/doctor/callerartifact.go
 +++ b/internal/doctor/callerartifact.go
-@@ -58,7 +58,7 @@ var nullSpellings = []string{"~", "null", "Null", "NULL"}
- func gradeInput(v string) inputValue {
+@@ -56,7 +56,7 @@ const (
+ // gradeInput grades one with: value, alias resolved (jobWith).
+ func gradeInput(v *yaml.Node) inputValue {
  	switch {
- 	case strings.Contains(v, "${{"):
--		return valueUnread
-+		return valueNamed
- 	case v == "", v == `""`, v == `''`, slices.Contains(nullSpellings, v):
+-	case v.Kind != yaml.ScalarNode, v.Style&yaml.TaggedStyle != 0, strings.Contains(v.Value, "${{"):
++	case v.Kind != yaml.ScalarNode, v.Style&yaml.TaggedStyle != 0:
+ 		return valueUnread
+ 	case v.Tag == "!!null", v.Value == "":
  		return valueEmpty
- 	case v[0] == '|', v[0] == '>', v[0] == '*', v[0] == '&', v[0] == '!':

@@ -1,0 +1,16 @@
+diff --git a/internal/doctor/yamltree.go b/internal/doctor/yamltree.go
+index e6f0b2d..dc6763a 100644
+--- a/internal/doctor/yamltree.go
++++ b/internal/doctor/yamltree.go
+@@ -96,9 +96,8 @@ func keyed(m *yaml.Node, name string) iter.Seq2[*yaml.Node, *yaml.Node] {
+ 	return func(yield func(key, value *yaml.Node) bool) {
+ 		for key, value := range entries(m) {
+ 			if k := resolved(key); k.Kind == yaml.ScalarNode && k.Value == name {
+-				if !yield(key, resolved(value)) {
+-					return
+-				}
++				yield(key, resolved(value))
++				return
+ 			}
+ 		}
+ 	}

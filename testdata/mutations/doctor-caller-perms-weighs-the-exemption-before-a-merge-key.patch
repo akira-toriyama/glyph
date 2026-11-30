@@ -1,0 +1,14 @@
+diff --git a/internal/doctor/callerpin.go b/internal/doctor/callerpin.go
+index e53c0d6..7b708af 100644
+--- a/internal/doctor/callerpin.go
++++ b/internal/doctor/callerpin.go
+@@ -93,6 +93,9 @@ func judgeCallers[R callerRow](root string, rootVerified bool, workflows []workf
+ 		// A call read through a merge key is could-not-run before the file's
+ 		// exemption is considered: the exemption speaks for the calls doctor
+ 		// read, never for one whose job it did not.
++		if spec.file(f) == nil {
++			continue
++		}
+ 		var read []reusableCall
+ 		for _, call := range calls {
+ 			if at := mergeLine(call.Job); at != 0 {

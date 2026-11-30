@@ -1,0 +1,13 @@
+diff --git a/internal/doctor/callerpin.go b/internal/doctor/callerpin.go
+index e53c0d6..822323c 100644
+--- a/internal/doctor/callerpin.go
++++ b/internal/doctor/callerpin.go
+@@ -95,7 +95,7 @@ func judgeCallers[R callerRow](root string, rootVerified bool, workflows []workf
+ 		// read, never for one whose job it did not.
+ 		var read []reusableCall
+ 		for _, call := range calls {
+-			if at := mergeLine(call.Job); at != 0 {
++			if at := mergeLine(call.Job); at != 0 && false {
+ 				merged = append(merged, mergeKeyLine(f.Name, call, at))
+ 				continue
+ 			}

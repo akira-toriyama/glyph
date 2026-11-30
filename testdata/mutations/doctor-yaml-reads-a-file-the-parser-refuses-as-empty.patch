@@ -1,0 +1,13 @@
+diff --git a/internal/doctor/workflows.go b/internal/doctor/workflows.go
+index db8d46b..5bc86de 100644
+--- a/internal/doctor/workflows.go
++++ b/internal/doctor/workflows.go
+@@ -92,7 +92,7 @@ func readWorkflows(root string, rootVerified bool) (files []workflowFile, listEr
+ 		body, err := os.ReadFile(path) // #nosec G304 -- the caller's own checkout, listed above
+ 		f := workflowFile{Name: name, Err: err}
+ 		if err == nil {
+-			f.Docs, f.Err = parseYAML(path, string(body))
++			f.Docs, _ = parseYAML(path, string(body))
+ 		}
+ 		files = append(files, f)
+ 	}

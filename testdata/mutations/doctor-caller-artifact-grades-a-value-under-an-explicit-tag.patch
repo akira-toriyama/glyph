@@ -1,0 +1,13 @@
+diff --git a/internal/doctor/callerartifact.go b/internal/doctor/callerartifact.go
+index bdec3e5..842f7c5 100644
+--- a/internal/doctor/callerartifact.go
++++ b/internal/doctor/callerartifact.go
+@@ -56,7 +56,7 @@ const (
+ // gradeInput grades one with: value, alias resolved (jobWith).
+ func gradeInput(v *yaml.Node) inputValue {
+ 	switch {
+-	case v.Kind != yaml.ScalarNode, v.Style&yaml.TaggedStyle != 0, strings.Contains(v.Value, "${{"):
++	case v.Kind != yaml.ScalarNode, strings.Contains(v.Value, "${{"):
+ 		return valueUnread
+ 	case v.Tag == "!!null", v.Value == "":
+ 		return valueEmpty

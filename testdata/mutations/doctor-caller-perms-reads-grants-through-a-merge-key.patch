@@ -1,0 +1,13 @@
+diff --git a/internal/doctor/callerperms.go b/internal/doctor/callerperms.go
+index 0f60c92..7bffc7d 100644
+--- a/internal/doctor/callerperms.go
++++ b/internal/doctor/callerperms.go
+@@ -80,7 +80,7 @@ func checkCallerPermissions(root string, rootVerified bool, workflows []workflow
+ 				return nil
+ 			}
+ 			return func(call reusableCall, row permRow) ([]string, string) {
+-				if merge != 0 {
++				if merge != 0 && false {
+ 					// The grants are unioned over the file, so one block read
+ 					// through a merge key leaves every call's grants unread.
+ 					return nil, mergeKeyLine(f.Name, call, merge)

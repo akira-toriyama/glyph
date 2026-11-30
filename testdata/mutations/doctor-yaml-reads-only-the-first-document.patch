@@ -1,0 +1,12 @@
+diff --git a/internal/doctor/yamltree.go b/internal/doctor/yamltree.go
+index e6f0b2d..cc5894b 100644
+--- a/internal/doctor/yamltree.go
++++ b/internal/doctor/yamltree.go
+@@ -38,6 +38,7 @@ func parseYAML(path, body string) ([]*yaml.Node, error) {
+ 			return nil, fmt.Errorf("%s is not YAML doctor can parse: %w", path, err)
+ 		}
+ 		docs = append(docs, doc)
++		return docs, nil
+ 	}
+ }
+ 

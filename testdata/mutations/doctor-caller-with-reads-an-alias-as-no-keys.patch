@@ -1,13 +1,13 @@
-diff --git a/internal/doctor/callerinputs.go b/internal/doctor/callerinputs.go
-index dad5bae..da9a26f 100644
---- a/internal/doctor/callerinputs.go
-+++ b/internal/doctor/callerinputs.go
-@@ -197,7 +197,7 @@ func jobWith(lines []string, usesLine int) (map[string]string, string) {
- 				if rest = withoutComment(strings.TrimSpace(rest)); rest != "" {
- 					entries, flow := flowEntries(rest)
- 					if !flow {
--						return nil, notRead(i, line)
-+						continue
- 					}
- 					for _, e := range entries {
- 						k, v, ok := withEntry(e)
+diff --git a/internal/doctor/yamltree.go b/internal/doctor/yamltree.go
+index e6f0b2d..74ec2e7 100644
+--- a/internal/doctor/yamltree.go
++++ b/internal/doctor/yamltree.go
+@@ -96,7 +96,7 @@ func keyed(m *yaml.Node, name string) iter.Seq2[*yaml.Node, *yaml.Node] {
+ 	return func(yield func(key, value *yaml.Node) bool) {
+ 		for key, value := range entries(m) {
+ 			if k := resolved(key); k.Kind == yaml.ScalarNode && k.Value == name {
+-				if !yield(key, resolved(value)) {
++				if !yield(key, value) {
+ 					return
+ 				}
+ 			}
