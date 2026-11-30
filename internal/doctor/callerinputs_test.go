@@ -7,6 +7,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"go.yaml.in/yaml/v3"
 )
 
 // callerWith renders a minimal workflow calling one glyph reusable, with the
@@ -46,9 +48,9 @@ func requiringInstallNotes(t *testing.T) {
 // table to the reusables it describes, exactly as the permissions table is
 // held: a reusable growing a `required: true` input without a row here would
 // ship a check that blesses callers GitHub kills at startup, and this turns
-// that into a red diff instead. The shipped file is parsed with the same
-// crude discipline the check itself lives by — a `required: true` line inside
-// the workflow_call inputs block belongs to the nearest input key above it.
+// that into a red diff instead. The shipped file is read through the
+// parser the check itself reads callers with: an input under workflow_call's
+// inputs whose required is true.
 func TestReusableRequiredInputsMatchTheShippedWorkflows(t *testing.T) {
 	for reusable, row := range reusableRequiredInputs {
 		body, err := os.ReadFile(filepath.Join("..", "..", ".github", "workflows", reusable))
@@ -77,33 +79,22 @@ func TestReusableRequiredInputsMatchTheShippedWorkflows(t *testing.T) {
 // workflow_call inputs block.
 func shippedRequiredInputs(t *testing.T, body string) map[string]bool {
 	t.Helper()
+	docs, err := parseYAML("the shipped reusable", body)
+	if err != nil {
+		t.Fatal(err)
+	}
 	required := map[string]bool{}
-	inInputs := false
-	inputsIndent := -1
-	current := ""
-	for line := range strings.SplitSeq(body, "\n") {
-		trimmed := strings.TrimLeft(line, " \t")
-		if trimmed == "" || strings.HasPrefix(trimmed, "#") {
-			continue
-		}
-		ind := indentOf(line)
-		if trimmed == "inputs:" && !inInputs {
-			inInputs = true
-			inputsIndent = ind
-			continue
-		}
-		if !inInputs {
-			continue
-		}
-		if ind <= inputsIndent {
-			break // outputs:, secrets:, or the next top-level key — inputs is done
-		}
-		if ind == inputsIndent+2 && strings.HasSuffix(trimmed, ":") {
-			current = strings.TrimSuffix(trimmed, ":")
-			continue
-		}
-		if trimmed == "required: true" && current != "" {
-			required[current] = true
+	for m := range mappings(docs) {
+		for _, call := range keyed(m, "workflow_call") {
+			for _, inputs := range keyed(call, "inputs") {
+				for name, input := range scalarEntries(inputs) {
+					for _, r := range keyed(input, "required") {
+						if r.Value == "true" {
+							required[name] = true
+						}
+					}
+				}
+			}
 		}
 	}
 	return required
@@ -140,16 +131,28 @@ func TestCallerInputsOutcomes(t *testing.T) {
 			want:  StatusPass,
 		},
 		{
-			name: "a with: whose value is a block scalar is a form doctor does not read — its text is not keys",
+			name: "a with: whose value is a block scalar names no input — its text is not keys",
 			files: map[string]string{".github/workflows/release.yml": callerWith("release.yml",
 				"    with: |\n      install-notes: x")},
-			want: StatusUnknown, wantDetail: "does not read: job j, line 7 `with: |`",
+			want: StatusFail, wantDetail: "never names install-notes",
 		},
 		{
-			name: "an alias for with: is a form doctor does not read",
+			name: "an alias for with: names what its anchor does",
+			files: map[string]string{".github/workflows/release.yml": callerWith("release.yml",
+				"    env: &w { install-notes: x }\n    with: *w\n")},
+			want: StatusPass,
+		},
+		{
+			name: "an alias no anchor defines is a file the parser refuses",
 			files: map[string]string{".github/workflows/release.yml": callerWith("release.yml",
 				"    with: *w\n")},
-			want: StatusUnknown, wantDetail: "does not read: job j, line 7 `with: *w`",
+			want: StatusUnknown, wantDetail: "is not YAML doctor can parse: yaml: unknown anchor 'w' referenced",
+		},
+		{
+			name: "a with: read through a merge key is not read",
+			files: map[string]string{".github/workflows/release.yml": callerWith("release.yml",
+				"    env: &w { install-notes: x }\n    with:\n      <<: *w\n")},
+			want: StatusUnknown, wantDetail: "calls release.yml@v4.2.0 through a mapping that holds a merge key `<<` (line 9)",
 		},
 		{
 			name: "a quoted key is the input it quotes",
@@ -158,9 +161,9 @@ func TestCallerInputsOutcomes(t *testing.T) {
 			want: StatusPass,
 		},
 		{
-			name: "a missing input beside an unread with: still fails",
+			name: "a missing input beside a with: read through a merge key still fails",
 			files: map[string]string{
-				".github/workflows/release.yml": callerWith("release.yml", "    with: *w\n"),
+				".github/workflows/release.yml": callerWith("release.yml", "    env: &w { install-notes: x }\n    with:\n      <<: *w\n"),
 				".github/workflows/second.yml":  callerWith("release.yml", "    with:\n      dry-run: true\n"),
 			},
 			want: StatusFail, wantDetail: "never names install-notes",
@@ -216,99 +219,143 @@ func TestCallerInputsOutcomes(t *testing.T) {
 	}
 }
 
-// TestJobWithDropsEachLinesCommentBeforeTheFold holds the value jobWith hands
-// a check that grades it: a comment ends where its line ends, so it is cut
-// from each line before a deeper line folds on. Folded first, the value under
-// `binary: # which tool` sat behind the comment and read as no value at all —
-// an artifact input GitHub refuses, passed by workflow-caller-artifact
-// (glyph-monorepo-test-2 run 43689423925; PyYAML reads `probe` there too).
-func TestJobWithDropsEachLinesCommentBeforeTheFold(t *testing.T) {
+// withOf parses a workflow holding one glyph reusable call and returns that
+// job's with: as jobWith reads it.
+func withOf(t *testing.T, body string) (map[string][]*yaml.Node, int) {
+	t.Helper()
+	docs, err := parseYAML("w.yml", body)
+	if err != nil {
+		t.Fatalf("the fixture does not parse: %v", err)
+	}
+	calls := reusablesCalled(docs)
+	if len(calls) != 1 {
+		t.Fatalf("the fixture holds %d glyph reusable call(s), want 1", len(calls))
+	}
+	return jobWith(calls[0].Job)
+}
+
+// TestJobWithHandsTheValueYAMLReads holds the value jobWith hands a check that
+// grades it to the parser's: a comment is no part of it, wherever it sits.
+// The first row is the measured one: read as text, the value under
+// `binary: # which tool` sat behind the comment and graded as no value at all
+// — an artifact input GitHub refuses, passed by workflow-caller-artifact
+// (glyph-monorepo-test-2 run 43689423925).
+func TestJobWithHandsTheValueYAMLReads(t *testing.T) {
 	tests := []struct {
 		name, with, want string
+		grade            inputValue
 	}{
-		{"a comment on the key line, the value under it", "    with:\n      binary: # which tool\n        probe\n", "probe"},
-		{"a comment on the value's own line", "    with:\n      binary:\n        probe  # the tool\n", "probe"},
-		{"a comment behind the value", "    with:\n      binary: probe # the tool\n", "probe"},
-		{"a comment and nothing else", "    with:\n      binary: # nothing yet\n      dry-run: true\n", ""},
-		{"a # inside quotes is the value", "    with:\n      binary: \"a # b\"  # c\n", `"a # b"`},
-		{"a # with no space before it is the value", "    with:\n      binary: a#b\n", "a#b"},
-		{"a block scalar's header", "    with:\n      binary: >-  # folded\n        probe\n", ">-"},
-		{"flow form behind a comment", "    with: { binary: probe }  # the tool", "probe"},
-		{"flow form, an empty value behind a comment", "    with: { binary: \"\" }  # none", `""`},
+		{"a comment on the key line, the value under it", "    with:\n      binary: # which tool\n        probe\n", "probe", valueNamed},
+		{"a comment on the value's own line", "    with:\n      binary:\n        probe  # the tool\n", "probe", valueNamed},
+		{"a comment behind the value", "    with:\n      binary: probe # the tool\n", "probe", valueNamed},
+		{"a comment and nothing else", "    with:\n      binary: # nothing yet\n      dry-run: true\n", "", valueEmpty},
+		{"a # inside quotes is the value", "    with:\n      binary: \"a # b\"  # c\n", "a # b", valueNamed},
+		{"a # with no space before it is the value", "    with:\n      binary: a#b\n", "a#b", valueNamed},
+		{"a block scalar's text", "    with:\n      binary: >-  # folded\n        probe\n", "probe", valueNamed},
+		{"a block scalar of no text", "    with:\n      binary: |\n      dry-run: true\n", "", valueEmpty},
+		{"flow form behind a comment", "    with: { binary: probe }  # the tool", "probe", valueNamed},
+		{"flow form, an empty value behind a comment", "    with: { binary: \"\" }  # none", "", valueEmpty},
+		{"an alias of an empty anchor", "    env: { E: &e \"\" }\n    with:\n      binary: *e\n", "", valueEmpty},
+		{"an alias of a named anchor", "    env: { E: &e probe }\n    with:\n      binary: *e\n", "probe", valueNamed},
+		{"an anchored empty value", "    with:\n      binary: &b \"\"\n", "", valueEmpty},
+		{"an expression", "    with:\n      binary: ${{ vars.BINARY }}\n", "${{ vars.BINARY }}", valueUnread},
+		{"an explicit tag", "    with:\n      binary: !!null probe\n", "probe", valueUnread},
+		{"a collection", "    with:\n      binary: [probe]\n", "", valueUnread},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			lines := strings.Split(callerWith("release.yml", tt.with), "\n")
-			uses := 0
-			for i, l := range lines {
-				if strings.Contains(l, "uses:") {
-					uses = i + 1
-				}
+			with, merge := withOf(t, callerWith("release.yml", tt.with))
+			if merge != 0 || len(with["binary"]) != 1 {
+				t.Fatalf("jobWith = %v, merge key on line %d — want binary named once", with, merge)
 			}
-			with, unread := jobWith(lines, uses)
-			got, named := with["binary"]
-			if unread != "" {
-				t.Fatalf("jobWith left %q unread", unread)
-			}
-			if !named {
-				t.Fatalf("binary is not a with: key of %q", tt.with)
-			}
-			if got != tt.want {
-				t.Errorf("binary = %q, want %q", got, tt.want)
+			if got := with["binary"][0]; got.Value != tt.want || gradeInput(got) != tt.grade {
+				t.Errorf("binary = %q graded %d, want %q graded %d", got.Value, gradeInput(got), tt.want, tt.grade)
 			}
 		})
 	}
 }
 
-// TestUnreadWithIsCouldNotRunInBothCallerChecks holds DESIGN §7's grade for
-// what a caller check cannot read: a with: in a form jobWith does not read is
-// could-not-run in both checks that read it, naming the file, the job and the
-// text, never a pass over keys it cannot see and never a fail over keys it
-// cannot see either (an alias `with: *w` over `&w { binary: probe }` passed a
-// caller release.yml refuses; PyYAML reads binary there).
-func TestUnreadWithIsCouldNotRunInBothCallerChecks(t *testing.T) {
+// TestAMergeKeyIsCouldNotRunInEveryCallerCheck holds the one spelling the
+// caller checks do not read: a merge key `<<` in the calling job's mapping, in
+// its with: or in a permissions: mapping. GitHub Actions refused it at job and
+// at step level (glyph-test-2 PR #35) and the parser merges nothing, so the
+// keys doctor read are not the run's: could-not-run, naming the file, the call
+// and the line, never a verdict either way. The last block is the alias beside
+// it, which the parser resolves: `with: *w` over `&w { binary: probe }` names
+// binary, and read as text it passed a caller release.yml refuses.
+func TestAMergeKeyIsCouldNotRunInEveryCallerCheck(t *testing.T) {
 	requiringInstallNotes(t)
-	files := map[string]string{".github/workflows/release.yml": callerWith("release.yml",
-		"    env: &w { binary: probe, install-notes: x }\n    with: *w\n")}
-	checks := map[string]Check{
-		"workflow-caller-inputs":   inputsAt(checkoutAt(t, files), true, "dev"),
-		"workflow-caller-artifact": artifactAt(checkoutAt(t, files), loaded(t, packagesConfig("camp"))),
+	cfg := loaded(t, packagesConfig("camp"))
+	checks := map[string]func(string) Check{
+		idCallerPerms:    func(r string) Check { return permsAt(r, true, "dev") },
+		idCallerInputs:   func(r string) Check { return inputsAt(r, true, "dev") },
+		idCallerArtifact: func(r string) Check { return artifactAt(r, cfg) },
 	}
-	observed := map[string]string{
-		"workflow-caller-inputs":   "1 caller(s) whose with: doctor does not read; no judged caller is short",
-		"workflow-caller-artifact": "1 caller(s) whose with: doctor does not read; no judged caller names an artifact input",
+	clean := map[string]string{
+		idCallerPerms:    "no judged caller is short",
+		idCallerInputs:   "no judged caller is short",
+		idCallerArtifact: "no judged caller names an artifact input",
 	}
-	for id, c := range checks {
-		if c.Status != StatusUnknown {
-			t.Errorf("%s: status = %s, want unknown (observed %q, details %v)", id, c.Status, c.Observed, c.Details)
-			continue
+	const anchor = "    env: &w { binary: probe, install-notes: x }\n"
+	tests := []struct {
+		name, body string
+		line       int
+		ids        []string
+	}{
+		{"in the with: mapping", callerWith("release.yml", anchor+"    with:\n      <<: *w\n"), 9, []string{idCallerInputs, idCallerArtifact}},
+		{"in a flow with:", callerWith("release.yml", anchor+"    with: { <<: *w }\n"), 8, []string{idCallerInputs, idCallerArtifact}},
+		{"in the job's mapping", callerWith("release.yml", anchor+"    <<: *w\n"), 8, []string{idCallerPerms, idCallerInputs, idCallerArtifact}},
+		{"in a permissions: mapping", "x: &p { contents: write }\npermissions:\n  <<: *p\n" + callerWith("release.yml", ""), 3, []string{idCallerPerms}},
+		// An alias of an anchored `<<` is that key: PyYAML merges through it,
+		// and read as a key named by no input it passed a caller naming binary.
+		{"spelled as an alias of an anchored merge key, in with:", callerWith("release.yml", "    env: {X: {&mk <<: {a: b}}, W: &w {binary: probe, install-notes: x}}\n    with:\n      *mk : *w\n"), 9, []string{idCallerInputs, idCallerArtifact}},
+		{"spelled as an alias of an anchored merge key, in the job", callerWith("release.yml", "    env: {X: {&mk <<: {a: b}}, W: &w {with: {binary: probe, install-notes: x}}}\n    *mk : *w\n"), 8, []string{idCallerPerms, idCallerInputs, idCallerArtifact}},
+	}
+	for _, tt := range tests {
+		for _, id := range tt.ids {
+			t.Run(tt.name+", "+id, func(t *testing.T) {
+				c := checks[id](checkoutAt(t, map[string]string{".github/workflows/release.yml": tt.body}))
+				if c.Status != StatusUnknown {
+					t.Fatalf("status = %s, want unknown (observed %q, details %v)", c.Status, c.Observed, c.Details)
+				}
+				if want := "1 caller(s) read through a merge key `<<`; " + clean[id]; c.Observed != want {
+					t.Errorf("observed = %q, want %q", c.Observed, want)
+				}
+				want := mergeKeyLine("release.yml", reusableCall{Reusable: "release.yml", Ref: "v4.2.0"}, tt.line)
+				if !slices.Contains(c.Details, want) {
+					t.Errorf("details %v never say %q", c.Details, want)
+				}
+				if !strings.Contains(c.Message, mergeKeyWhy) || !strings.Contains(c.Message, "unverified here, not verified") || c.Fix != mergeKeyFix {
+					t.Errorf("message %q / fix %q: want the merge key's reason, that nothing was verified, and the fix %q", c.Message, c.Fix, mergeKeyFix)
+				}
+			})
 		}
-		if c.Observed != observed[id] {
-			t.Errorf("%s: observed = %q, want %q — each check's own word for what it judged", id, c.Observed, observed[id])
-		}
-		want := ".github/workflows/release.yml calls release.yml@v4.2.0 with a with: doctor does not read: job j, line 8 `with: *w`"
-		if !slices.Contains(c.Details, want) {
-			t.Errorf("%s: details %v never say %q", id, c.Details, want)
-		}
-		if !strings.Contains(c.Message, withUnreadWhy) || !strings.Contains(c.Message, "unverified here, not verified") {
-			t.Errorf("%s: message %q must say which forms doctor reads and that it verified nothing", id, c.Message)
-		}
-		if c.Fix != withUnreadFix {
-			t.Errorf("%s: fix = %q, want %q", id, c.Fix, withUnreadFix)
-		}
+	}
+
+	aliased := map[string]string{".github/workflows/release.yml": callerWith("release.yml", anchor+"    with: *w\n")}
+	if c := checks[idCallerInputs](checkoutAt(t, aliased)); c.Status != StatusPass {
+		t.Errorf("with: *w over an anchor naming install-notes: inputs = %s %q, want pass", c.Status, c.Observed)
+	}
+	if c := checks[idCallerArtifact](checkoutAt(t, aliased)); c.Status != StatusFail {
+		t.Errorf("with: *w over an anchor naming binary: artifact = %s %q, want fail", c.Status, c.Observed)
+	}
+	quoted := map[string]string{".github/workflows/release.yml": callerWith("release.yml", "    with:\n      \"<<\": x\n      install-notes: x\n")}
+	if c := checks[idCallerInputs](checkoutAt(t, quoted)); c.Status != StatusPass {
+		t.Errorf("a quoted \"<<\" is a string key and no merge: inputs = %s %q, want pass", c.Status, c.Observed)
 	}
 }
 
 // TestCallerInputsAsksNothingOfWithWhereNothingIsRequired holds the inputs
 // check to its question: at a pin that requires no input nothing can be
-// missing, so a with: it does not read is no gap — read first, `with: *w` on
-// a single-line repository made doctor exit 4 where 0 is right. The artifact
-// check asks of the same with: and stays could-not-run.
+// missing, so a with: it does not read is no gap — read first, it made doctor
+// exit 4 on a single-line repository where 0 is right. The artifact check asks
+// of the same with: and stays could-not-run.
 func TestCallerInputsAsksNothingOfWithWhereNothingIsRequired(t *testing.T) {
 	shipped := reusableRequiredInputs
 	reusableRequiredInputs = map[string]inputRow{"release.yml": {After: "v0.7.0"}}
 	t.Cleanup(func() { reusableRequiredInputs = shipped })
-	files := map[string]string{".github/workflows/release.yml": callerWith("release.yml", "    with: *w\n")}
+	files := map[string]string{".github/workflows/release.yml": callerWith("release.yml",
+		"    env: &w { binary: probe }\n    with:\n      <<: *w\n")}
 	if c := inputsAt(checkoutAt(t, files), true, "dev"); c.Status != StatusPass {
 		t.Errorf("workflow-caller-inputs: status = %s, want pass — nothing is required (observed %q, details %v)", c.Status, c.Observed, c.Details)
 	}
@@ -317,51 +364,56 @@ func TestCallerInputsAsksNothingOfWithWhereNothingIsRequired(t *testing.T) {
 	}
 }
 
-// TestJobWithReadsTheFormsItNamesAndNoOther holds jobWith's principle: a form
-// it positively recognises is read — a quoted key as the key it quotes, a
-// flow mapping split on the commas outside quotes — and any other is unread,
-// never a key set (each want is PyYAML's reading of the same lines).
-func TestJobWithReadsTheFormsItNamesAndNoOther(t *testing.T) {
+// TestJobWithReadsEveryFormYAMLDoes holds jobWith to the parser's reading of a
+// with:, whatever its form: each want is the key set YAML reads from the same
+// lines. The line reader this replaced named two forms it read and answered
+// could-not-run for every other; read as text, a quoted key passed a caller
+// naming binary.
+func TestJobWithReadsEveryFormYAMLDoes(t *testing.T) {
+	probe := map[string]string{"binary": "probe"}
 	tests := []struct {
 		name, with string
-		want       map[string]string // nil: unread
+		want       map[string]string
 	}{
-		{"a double-quoted key", "    with:\n      \"binary\": probe\n", map[string]string{"binary": "probe"}},
-		{"a single-quoted key", "    with:\n      'binary': x\n", map[string]string{"binary": "x"}},
-		{"a quoted key in the flow form", "    with: { \"binary\": probe }", map[string]string{"binary": "probe"}},
-		{"a comma inside quotes", "    with: { install-notes: \"a, binary: b\" }", map[string]string{"install-notes": `"a, binary: b"`}},
+		{"a double-quoted key", "    with:\n      \"binary\": probe\n", probe},
+		{"a single-quoted key", "    with:\n      'binary': probe\n", probe},
+		{"a quoted key in the flow form", "    with: { \"binary\": probe }", probe},
+		{"a comma inside quotes", "    with: { install-notes: \"a, binary: b\" }", map[string]string{"install-notes": "a, binary: b"}},
 		{"an apostrophe in a plain flow value", "    with: { a: don't, binary: probe }", map[string]string{"a": "don't", "binary": "probe"}},
-		{"an alias value is kept for the grade", "    with:\n      binary: *e\n", map[string]string{"binary": "*e"}},
-		{"with: behind a comment, the block form under it", "    with: # c\n      binary: probe\n", map[string]string{"binary": "probe"}},
-		{"a job key spelled `with  :`", "    with  :\n      binary: probe\n", map[string]string{"binary": "probe"}},
-		{"a quoted job key \"with\"", "    \"with\":\n      binary: probe\n", map[string]string{"binary": "probe"}},
-		{"`with  :` in the flow form", "    with  : { binary: probe }", map[string]string{"binary": "probe"}},
-		{"a quoted 'with' in the flow form", "    'with': { binary: probe }", map[string]string{"binary": "probe"}},
-		{"a sequence entry at the job's indent", "    needs:\n    - build\n    with:\n      binary: probe\n", map[string]string{"binary": "probe"}},
-		{"a quoted job key \"with\" over an alias", "    \"with\": *w\n", nil},
-		{"a merge key at the job's indent", "    <<: *job\n", nil},
-		{"an alias for with:", "    with: *w\n", nil},
-		{"an anchored flow with:", "    with: &w { binary: probe }\n", nil},
-		{"a tagged flow with:", "    with: !!map { binary: probe }\n", nil},
-		{"a flow mapping closing on a later line", "    with: {\n      binary: probe }\n", nil},
-		{"a nested collection in the flow form", "    with: { a: { b: c }, binary: probe }\n", nil},
-		{"a merge key", "    with:\n      <<: *x\n", nil},
-		{"a ? key", "    with:\n      ? binary\n      : probe\n", nil},
-		{"a key carrying a tag", "    with:\n      !!str binary: probe\n", nil},
-		{"a quoted key with an escape", "    with:\n      \"bin\\x61ry\": probe\n", nil},
+		{"with: behind a comment, the block form under it", "    with: # c\n      binary: probe\n", probe},
+		{"a job key spelled `with  :`", "    with  :\n      binary: probe\n", probe},
+		{"a quoted job key \"with\"", "    \"with\":\n      binary: probe\n", probe},
+		{"a quoted 'with' in the flow form", "    'with': { binary: probe }", probe},
+		{"a sequence entry at the job's indent", "    needs:\n    - build\n    with:\n      binary: probe\n", probe},
+		{"an alias for with:", "    env: &w { binary: probe }\n    with: *w\n", probe},
+		{"a quoted job key \"with\" over an alias", "    env: &w { binary: probe }\n    \"with\": *w\n", probe},
+		{"an anchored flow with:", "    with: &w { binary: probe }\n", probe},
+		{"a tagged flow with:", "    with: !!map { binary: probe }\n", probe},
+		{"a flow mapping closing on a later line", "    with: {\n      binary: probe }\n", probe},
+		{"a nested collection in the flow form", "    with: { a: { b: c }, binary: probe }\n", map[string]string{"a": "", "binary": "probe"}},
+		{"a ? key", "    with:\n      ? binary\n      : probe\n", probe},
+		{"a key carrying a tag", "    with:\n      !!str binary: probe\n", probe},
+		{"a key carrying an anchor", "    with:\n      &k binary: probe\n", probe},
+		{"a quoted key with an escape", "    with:\n      \"bin\\x61ry\": probe\n", probe},
+		{"a with: written twice", "    with:\n      a: 1\n    with:\n      binary: probe\n", map[string]string{"a": "1", "binary": "probe"}},
+		{"an input written twice keeps both values", "    with:\n      binary: probe\n      binary: ''\n", map[string]string{"binary": "probe|"}},
+		{"no with: at all", "", map[string]string{}},
+		{"an empty with:", "    with:\n", map[string]string{}},
+		{"a with: that is a scalar", "    with: binary\n", map[string]string{}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			lines := strings.Split(callerWith("release.yml", tt.with), "\n")
-			got, unread := jobWith(lines, 6)
-			if tt.want == nil {
-				if unread == "" || got != nil {
-					t.Errorf("jobWith = %v, %q — want unread and no keys", got, unread)
+			with, merge := withOf(t, callerWith("release.yml", tt.with))
+			got := map[string]string{}
+			for k, values := range with {
+				var texts []string
+				for _, v := range values {
+					texts = append(texts, v.Value)
 				}
-				return
+				got[k] = strings.Join(texts, "|")
 			}
-			if unread != "" || !maps.Equal(got, tt.want) {
-				t.Errorf("jobWith = %v, %q — want %v, read", got, unread, tt.want)
+			if merge != 0 || !maps.Equal(got, tt.want) {
+				t.Errorf("jobWith = %v, merge key on line %d — want %v, read", got, merge, tt.want)
 			}
 		})
 	}
@@ -522,79 +574,57 @@ func lockDir(t *testing.T, dir string) {
 	}
 }
 
-// TestWithoutCommentCutsOnlyOutsideAScalar holds the cutter that scanUses and
-// the caller checks share. Inside a double-quoted scalar a backslash escapes
-// the next character: read `\"` as the closing quote and the ` #` after it cut
-// the line, so `- {name: "say \" #hi", uses: …@main}` read as zero references,
-// exit 0. A quote opens only where a scalar begins, by flowSyntax's walk:
-// when the cutter opened one at a plain scalar's apostrophe, the next real
-// quote read as its close and `- {name: don't, id: 'x #y', uses: …@main}` was
-// cut at the ` #` inside 'x #y', zero references, exit 0 (z20).
-func TestWithoutCommentCutsOnlyOutsideAScalar(t *testing.T) {
-	const ins = "akira-toriyama/glyph/.github/actions/install@main"
-	tests := []struct {
-		name, line, want string
-	}{
-		{"an escaped double quote does not close the scalar", `- {name: "say \" #hi", uses: ` + ins + `}`, `- {name: "say \" #hi", uses: ` + ins + `}`},
-		{"an apostrophe inside double quotes", `- {name: "it's # x", uses: ` + ins + `}`, `- {name: "it's # x", uses: ` + ins + `}`},
-		{"a double quote inside single quotes", `- {name: 'say "hi # x', uses: ` + ins + `}`, `- {name: 'say "hi # x', uses: ` + ins + `}`},
-		{"the single-quoted escape", `- {name: 'it''s # x', uses: ` + ins + `}`, `- {name: 'it''s # x', uses: ` + ins + `}`},
-		{"an escaped backslash does not escape the closing quote", `- {name: "a \\", uses: ` + ins + `} # trailing`, `- {name: "a \\", uses: ` + ins + `}`},
-		{"a backslash escapes nothing inside single quotes", `binary: 'a \' # b`, `binary: 'a \'`},
-		{"a comment behind a value", "binary: probe # the tool", "binary: probe"},
-		{"a # inside quotes, then a comment", `binary: "a # b"  # c`, `binary: "a # b"`},
-		{"a # with no space before it", "binary: a#b", "binary: a#b"},
-		{"a whole-line comment", "# uses: " + ins, ""},
-		{"an apostrophe in a plain scalar is text", "- don't # see " + ins, "- don't"},
-		{"z20 an apostrophe in a plain scalar does not close the next quote", `- {name: don't, id: 'x #y', uses: ` + ins + `}`, `- {name: don't, id: 'x #y', uses: ` + ins + `}`},
-		{"z21 a double quote in a plain scalar does not close the next quote", `- {name: say "hi, id: "x #y", uses: ` + ins + `}`, `- {name: say "hi, id: "x #y", uses: ` + ins + `}`},
+// TestCallerChecksJudgeACallHoweverItIsSpelled holds the three caller checks
+// to one verdict for one call: each row spells the control's job another way
+// YAML reads as the same mapping, and each check must answer it as it answers
+// the control, which all three fail. Under the line reader this replaced every
+// row was could-not-run or — the two quote rows, K1 and z22 — a pass over a
+// call nobody read: a flow-mapped job, an anchor, a tag, an alias, an explicit
+// key, a value on the line below its key.
+func TestCallerChecksJudgeACallHoweverItIsSpelled(t *testing.T) {
+	requiringInstallNotes(t)
+	const call = "akira-toriyama/glyph/.github/workflows/release.yml@v4.2.0"
+	const head = "on: push\npermissions:\n  contents: read\n"
+	control := head + "jobs:\n  r:\n    uses: " + call + "\n    with:\n      binary: probe\n"
+	cfg := loaded(t, packagesConfig("camp"))
+	checks := map[string]func(string) Check{
+		idCallerPerms:    func(r string) Check { return permsAt(r, true, "dev") },
+		idCallerInputs:   func(r string) Check { return inputsAt(r, true, "dev") },
+		idCallerArtifact: func(r string) Check { return artifactAt(r, cfg) },
+	}
+	at := func(id, body string) Check {
+		return checks[id](checkoutAt(t, map[string]string{".github/workflows/w.yml": body}))
+	}
+	for id := range checks {
+		if c := at(id, control); c.Status != StatusFail {
+			t.Fatalf("%s: the control is %s (%q), so no row can tell a read call from a skipped one", id, c.Status, c.Observed)
+		}
+	}
+	with := "    with:\n      binary: probe\n"
+	tests := []struct{ name, body string }{
+		{"a flow-mapped job", head + "jobs:\n  r: {uses: " + call + ", with: {binary: probe}}\n"},
+		{"a flow-mapped job over several lines", head + "jobs:\n  r: {\n    uses: " + call + ",\n    with: {\n      binary: probe } }\n"},
+		{"K1 a flow-mapped job behind an escaped quote", head + "jobs:\n  r: {name: \"a \\\" #b\", uses: " + call + ", with: {binary: probe}}\n"},
+		{"z22 a flow-mapped job behind a plain apostrophe", head + "jobs:\n  r: {name: don't, if: 'x #y', uses: " + call + ", with: {binary: probe}}\n"},
+		{"an anchored value", head + "jobs:\n  r:\n    uses: &u " + call + "\n" + with},
+		{"a tagged value", head + "jobs:\n  r:\n    uses: !!str " + call + "\n" + with},
+		{"an alias of an anchor under env", head + "env:\n  U: &u " + call + "\njobs:\n  r:\n    uses: *u\n" + with},
+		{"an explicit key", head + "jobs:\n  r:\n    ? uses\n    : " + call + "\n" + with},
+		{"a quoted key", head + "jobs:\n  r:\n    \"uses\": " + call + "\n    \"with\":\n      \"binary\": probe\n"},
+		{"a block scalar value", head + "jobs:\n  r:\n    uses: >-\n      " + call + "\n" + with},
+		{"a value on the line below its anchor", head + "jobs:\n  r:\n    uses: &u\n      " + call + "\n" + with},
+		{"with: an alias", head + "env:\n  W: &w {binary: probe}\njobs:\n  r:\n    uses: " + call + "\n    with: *w\n"},
+		{"with: above its uses:", head + "jobs:\n  r:\n" + with + "    uses: " + call + "\n"},
+		{"the job an alias repeats is one call, read at its anchor", head + "jobs:\n  r: &j\n    uses: " + call + "\n" + with + "  s: *j\n"},
+		{"flow-form permissions", "on: push\npermissions: {contents: read}\njobs:\n  r:\n    uses: " + call + "\n" + with},
+		{"CRLF line endings", crlf(control)},
 	}
 	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			if got := withoutComment(tt.line); got != tt.want {
-				t.Errorf("withoutComment(%q) = %q, want %q", tt.line, got, tt.want)
+		for id := range checks {
+			want, got := at(id, control), at(id, tt.body)
+			if got.Status != want.Status || got.Observed != want.Observed || !slices.Equal(got.Details, want.Details) {
+				t.Errorf("%s, %s: %s %q %v — want the control's %s %q %v", tt.name, id, got.Status, got.Observed, got.Details, want.Status, want.Observed, want.Details)
 			}
-		})
-	}
-}
-
-// TestCallerChecksReadACallBehindAnEscapedQuote holds both caller checks to
-// the call a flow-mapped job makes behind `\"`: before the cutter honoured the
-// escape, `call: {name: "a \" #b", uses: …/lint.yml@main}` passed both checks
-// over a call nobody read. Each check grades it as it grades the same call
-// named plain ok.
-func TestCallerChecksReadACallBehindAnEscapedQuote(t *testing.T) {
-	callerChecksGradeLikeTheControl(t, "call: {name: \"a \\\" #b\", ", "call: {name: ok, ")
-}
-
-// TestCallerChecksReadACallBehindAPlainApostrophe is z22: while the cutter
-// opened a quote at a plain scalar's apostrophe, `call: {name: don't, if:
-// 'x #y', uses: …/lint.yml@main}` was cut at the ` #` inside 'x #y' and both
-// caller checks passed over a call nobody read.
-func TestCallerChecksReadACallBehindAPlainApostrophe(t *testing.T) {
-	callerChecksGradeLikeTheControl(t, "call: {name: don't, if: 'x #y', ", "call: {name: ok, if: ok, ")
-}
-
-// callerChecksGradeLikeTheControl holds both caller checks to grading the
-// flow-mapped job call that opens with head as they grade it opened with
-// control, which neither check passes.
-func callerChecksGradeLikeTheControl(t *testing.T, head, control string) {
-	t.Helper()
-	const call = "uses: akira-toriyama/glyph/.github/workflows/lint.yml@main}\n"
-	file := func(h string) map[string]string {
-		return map[string]string{".github/workflows/w.yml": "on: push\njobs:\n  " + h + call}
-	}
-	checks := map[string]func(string) Check{
-		"workflow-caller-permissions": func(r string) Check { return permsAt(r, true, "dev") },
-		"workflow-caller-inputs":      func(r string) Check { return inputsAt(r, true, "dev") },
-	}
-	for id, at := range checks {
-		want := at(checkoutAt(t, file(control)))
-		if want.Status == StatusPass {
-			t.Fatalf("%s: the control passes (%q), so this row cannot tell a read call from a skipped one", id, want.Observed)
-		}
-		if got := at(checkoutAt(t, file(head))); got.Status != want.Status || got.Observed != want.Observed {
-			t.Errorf("%s: %s %q behind %q, want %s %q as the control reads it", id, got.Status, got.Observed, head, want.Status, want.Observed)
 		}
 	}
 }

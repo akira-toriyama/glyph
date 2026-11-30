@@ -4,7 +4,8 @@ import (
 	"fmt"
 	"sort"
 	"strings"
-	"unicode"
+
+	"go.yaml.in/yaml/v3"
 )
 
 // This check exists for a failure class NO runtime diagnosis can see —
@@ -72,13 +73,18 @@ func checkCallerPermissions(root string, rootVerified bool, workflows []workflow
 		floor: permsFloor,
 		rows:  reusableNeeds,
 		file: func(f workflowFile) func(reusableCall, permRow) ([]string, string) {
-			grants, declared := callerGrants(f.Body)
+			grants, declared, merge := callerGrants(f.Docs)
 			if !declared {
 				// No explicit block: the repository's default token decides, and
 				// this file cannot see that setting. Not judged — see the header.
 				return nil
 			}
 			return func(call reusableCall, row permRow) ([]string, string) {
+				if merge != 0 {
+					// The grants are unioned over the file, so one block read
+					// through a merge key leaves every call's grants unread.
+					return nil, mergeKeyLine(f.Name, call, merge)
+				}
 				var missing []string
 				for _, n := range row.Needs {
 					if !satisfies(grants, n.Scope, n.Level) {
@@ -125,165 +131,87 @@ func permsExpected(glyph string) string {
 }
 
 // reusableCall is one call a workflow file makes into glyph's
-// .github/workflows, with the ref it pins and the line its `uses:` sits on.
+// .github/workflows, with the ref it pins.
 type reusableCall struct {
 	Reusable string // the file name as the caller spelled it
 	Ref      string
-	Line     int // 1-indexed, the job's `uses:` line (jobWithKeys reads its block from here)
-	// Flow: the call is an entry of a one-line flow mapping. The caller
-	// checks read a job's keys (permissions:, with:) in block form only, so
-	// they judge no such call (flowCallLine) — the pin check still does.
-	Flow bool
+	Line     int        // the uses key's line
+	Job      *yaml.Node // the mapping holding that key: the job whose with: jobWith reads
 }
 
-// reusablesCalled returns every glyph reusable this workflow file executes,
-// with its pin. It rides on scanUses — the same comment, block-scalar and
-// list-dash discipline, for the same traps — and keeps only references into
-// .github/workflows/, because an action reference (the install) declares
-// nothing the caller must match. The pin is kept: GitHub starts the caller
-// against the reusable at that ref, and judgeAt decides whether this binary
-// can speak for it. It is the ONE answer to "which uses: calls a glyph
-// reusable" — every caller check reads it. unread is scanUses' Details line of
-// each glyph reference it does not read, which could be a call into any
-// reusable: every caller check is could-not-run over it (usesUnreadWhy), never
-// a pass over a call that was not read — unless its text holds every glyph
-// reference whole and none names .github/workflows/: a step's action
-// reference, which calls no reusable and is the pin check's alone. keyed:
-// one of them is Keyed, so the fix is callerKeyUnreadFix (callerUnreadFixFor).
-// file is the name in .github/workflows.
-func reusablesCalled(file, body string) (calls []reusableCall, unread []string, keyed bool) {
-	refs, unreadUses := scanUses(".github/workflows/"+file, body)
-	for _, u := range unreadUses {
-		if mayCallReusable(u.Text) {
-			unread = append(unread, u.Detail)
-			keyed = keyed || u.Keyed
-		}
-	}
-	for _, ref := range refs {
+// reusablesCalled returns every glyph reusable the documents of one workflow
+// file call, with its pin. It rides on scanUses, so it is the ONE answer to
+// "which uses: calls a glyph reusable" every caller check reads, and keeps only
+// references into .github/workflows/: an action reference (the install)
+// declares nothing the caller must match. The pin is kept: GitHub starts the
+// caller against the reusable at that ref, and judgeAt decides whether this
+// binary can speak for it.
+func reusablesCalled(docs []*yaml.Node) []reusableCall {
+	var calls []reusableCall
+	for _, ref := range scanUses("", docs) {
 		spec, _, _ := strings.Cut(ref.Uses, "@")
 		if !strings.Contains(strings.ToLower(spec), "/.github/workflows/") {
 			continue
 		}
-		calls = append(calls, reusableCall{Reusable: spec[strings.LastIndex(spec, "/")+1:], Ref: ref.Ref, Line: ref.Line, Flow: ref.Flow})
+		calls = append(calls, reusableCall{Reusable: spec[strings.LastIndex(spec, "/")+1:], Ref: ref.Ref, Line: ref.Line, Job: ref.Job})
 	}
-	return calls, unread, keyed
+	return calls
 }
 
-// mayCallReusable reports whether the text of a glyph reference scanUses does
-// not read can be a reusable call: it names .github/workflows/, or a glyph
-// reference in it is not one whole `…@ref` token (split over lines, say), so
-// what it names is not known.
-func mayCallReusable(text string) bool {
-	lower := strings.ToLower(text)
-	if strings.Contains(lower, "/.github/workflows/") {
-		return true
-	}
-	for token := range strings.FieldsFuncSeq(lower, func(r rune) bool { return unicode.IsSpace(r) || strings.ContainsRune(`"',{}[]`, r) }) {
-		if strings.Contains(token, glyphRepo) && !strings.Contains(token, "@") {
-			return true
-		}
-	}
-	return false
-}
-
-// What every caller check says of a glyph reference scanUses does not read
-// (reusablesCalled's unread): could-not-run, as for a with: it does not read.
-const usesUnreadWhy = "a glyph reference doctor does not read could call any glyph reusable"
-
-// callerUnreadFixFor is the caller checks' fix for the unread references they
-// name: callerKeyUnreadFix when one is Keyed (row z5), which holds of the
-// others as well; callerUnreadFix otherwise.
-func callerUnreadFixFor(keyed bool) string {
-	if keyed {
-		return callerKeyUnreadFix
-	}
-	return callerUnreadFix
-}
-
-// What every caller check says of a call written as a flow mapping
-// (reusableCall.Flow): could-not-run, whatever the mapping holds.
+// What every caller check says of a call it reads through a merge key `<<` —
+// in the calling job's mapping, in its with: or in a permissions: mapping:
+// could-not-run. GitHub Actions refused the merge key at job and at step
+// level, in block and in flow form (glyph-test-2 PR #35), the one spelling
+// measured on which it and the parser part; the parser merges nothing into the
+// node tree, and doctor does not either (DESIGN §7, "A call read through a
+// merge key is could-not-run").
 const (
-	flowCallWhy = "these checks read a job's keys in block form, and a job written as a flow mapping is not read"
-	flowCallFix = "write each job that calls a glyph reusable as a block of `key: value` lines"
+	mergeKeyWhy = "GitHub Actions refused the merge key `<<` in a job's and in a step's mapping, the places it was " +
+		"measured, and doctor merges none, so the keys such a mapping holds when the run starts are not the ones doctor read"
+	mergeKeyFix = "write out the keys each named `<<` stands for"
 )
 
-// flowCallLine is the Details line of a call written as a flow mapping.
-func flowCallLine(file string, call reusableCall) string {
-	return fmt.Sprintf(".github/workflows/%s:%d calls %s@%s from a job written as a flow mapping, and these checks read a job's keys in block form",
-		file, call.Line, call.Reusable, call.Ref)
+// mergeKeyLine is the Details line of a call read through a merge key on line at.
+func mergeKeyLine(file string, call reusableCall, at int) string {
+	return fmt.Sprintf(".github/workflows/%s calls %s@%s through a mapping that holds a merge key `<<` (line %d), which doctor does not merge",
+		file, call.Reusable, call.Ref, at)
 }
 
 // callerGrants returns the union of every `scope: level` pair granted by any
-// permissions block in the file — block form, flow form (`{contents: read}`)
-// and the `read-all` / `write-all` scalars, which come back under the pseudo
-// scope "*". The boolean reports whether any permissions key was seen at all,
-// because "no block" and "a block granting nothing" are different verdicts:
-// the first hands the decision to the repository's default token, the second
-// is an explicit downgrade the startup gate will enforce.
+// permissions key in the file's documents — a mapping in any form, and the
+// `read-all` / `write-all` scalars, which come back under the pseudo scope "*".
+// declared reports whether any permissions key was seen at all, because "no
+// block" and "a block granting nothing" are different verdicts: the first hands
+// the decision to the repository's default token, the second is an explicit
+// downgrade the startup gate will enforce. merge is the line of the first merge
+// key a permissions mapping holds, 0 for none (mergeKeyWhy).
 //
-// Only contentLines are read, for the scanUses incident: a fleet-sync heredoc
-// that WRITES a caller stub contains a permissions block that is data, not a
-// grant.
-func callerGrants(body string) (map[string]string, bool) {
-	grants := map[string]string{}
-	seen := false
-	permIndent := -1 // indent of an open permissions: mapping, or -1
-	for _, line := range contentLines(strings.Split(body, "\n"), 0) {
-		trimmed := strings.TrimLeft(line, " \t")
-		indent := indentOf(line)
-		if permIndent >= 0 {
-			if indent > permIndent {
-				recordGrant(grants, trimmed)
-				continue
+// The union covers every mapping of the file, so a heredoc that WRITES a
+// caller stub grants nothing: its permissions block is the text of a scalar.
+func callerGrants(docs []*yaml.Node) (grants map[string]string, declared bool, merge int) {
+	grants = map[string]string{}
+	for m := range mappings(docs) {
+		for _, value := range keyed(m, "permissions") {
+			declared = true
+			if value.Kind == yaml.ScalarNode {
+				switch strings.TrimSpace(value.Value) {
+				case "read-all":
+					record(grants, "*", "read")
+				case "write-all":
+					record(grants, "*", "write")
+				}
 			}
-			permIndent = -1
-		}
-		if _, opens := blockScalarKey(line); opens {
-			// contentLines yields the key line of a block scalar, and a
-			// `permissions: >-` over `read-all` is a scalar this reader does
-			// not parse: read as a declared block granting nothing, it would
-			// fail a lint caller GitHub starts.
-			continue
-		}
-		key, value, found := strings.Cut(trimmed, ":")
-		if !found || key != "permissions" {
-			continue
-		}
-		seen = true
-		fields := strings.Fields(value)
-		switch {
-		case len(fields) == 0 || strings.HasPrefix(fields[0], "#"):
-			permIndent = indent // block form: the grants are the indented lines
-		case strings.HasPrefix(fields[0], "{"):
-			flow := strings.TrimSpace(value)
-			flow = strings.TrimPrefix(flow, "{")
-			if i := strings.Index(flow, "}"); i >= 0 {
-				flow = flow[:i]
+			if merge == 0 {
+				merge = mergeLine(value)
 			}
-			for pair := range strings.SplitSeq(flow, ",") {
-				recordGrant(grants, strings.TrimSpace(pair))
+			for scope, level := range scalarEntries(value) {
+				if level.Kind == yaml.ScalarNode {
+					record(grants, scope, level.Value)
+				}
 			}
-		case fields[0] == "read-all":
-			record(grants, "*", "read")
-		case fields[0] == "write-all":
-			record(grants, "*", "write")
 		}
 	}
-	return grants, seen
-}
-
-// recordGrant parses one `scope: level` line (trailing comment tolerated) into
-// the grant set. A line that is not that shape grants nothing.
-func recordGrant(grants map[string]string, pair string) {
-	scope, level, found := strings.Cut(pair, ":")
-	if !found || scope == "" || strings.ContainsAny(scope, " \t{") {
-		return
-	}
-	fields := strings.Fields(level)
-	if len(fields) == 0 || strings.HasPrefix(fields[0], "#") {
-		return
-	}
-	record(grants, scope, strings.Trim(fields[0], `"'`))
+	return grants, declared, merge
 }
 
 // record keeps the strongest level seen for a scope — two blocks in one file

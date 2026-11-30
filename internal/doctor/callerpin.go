@@ -50,10 +50,10 @@ type callerSpec[R callerRow] struct {
 	rows map[string]R
 	// file prepares one caller file read whole and returns the judge of each
 	// call it makes, which answers that call's finding lines, or the one
-	// Details line of a call whose with: it does not read (withUnreadLine) —
+	// Details line of a call it reads through a merge key (mergeKeyLine) —
 	// or nil when the file is not judged at all. A nil comes before any pin is
 	// judged, so an exempt file is never could-not-run over its pins.
-	file         func(f workflowFile) func(call reusableCall, row R) (findings []string, unread string)
+	file         func(f workflowFile) func(call reusableCall, row R) (findings []string, merged string)
 	failObserved string
 	failMessage  string
 	failFix      string
@@ -75,8 +75,7 @@ func judgeCallers[R callerRow](root string, rootVerified bool, workflows []workf
 	}
 
 	callers := 0
-	var findings, skipped, remedies, unreadUses, flowCalls, unreadWith, unreadable []string
-	var keyed bool
+	var findings, skipped, remedies, merged, unreadable []string
 	for _, f := range workflows {
 		if f.Err != nil {
 			// Not left to the pin check: its unknown answers whether a ref is
@@ -86,22 +85,18 @@ func judgeCallers[R callerRow](root string, rootVerified bool, workflows []workf
 			unreadable = append(unreadable, f.unreadableLine())
 			continue
 		}
-		calls, unread, k := reusablesCalled(f.Name, f.Body)
-		if len(calls) == 0 && len(unread) == 0 {
+		calls := reusablesCalled(f.Docs)
+		if len(calls) == 0 {
 			continue
 		}
-		keyed = keyed || k
-		if len(calls) > 0 {
-			callers++
-		}
-		// A call not read is could-not-run before the file's exemption is
-		// considered: the exemption speaks for the calls it read, never for one
-		// it did not.
-		unreadUses = append(unreadUses, unread...)
+		callers++
+		// A call read through a merge key is could-not-run before the file's
+		// exemption is considered: the exemption speaks for the calls doctor
+		// read, never for one whose job it did not.
 		var read []reusableCall
 		for _, call := range calls {
-			if call.Flow {
-				flowCalls = append(flowCalls, flowCallLine(f.Name, call))
+			if at := mergeLine(call.Job); at != 0 {
+				merged = append(merged, mergeKeyLine(f.Name, call, at))
 				continue
 			}
 			read = append(read, call)
@@ -121,9 +116,9 @@ func judgeCallers[R callerRow](root string, rootVerified bool, workflows []workf
 				remedies = remember(remedies, nj.Remedy)
 				continue
 			}
-			found, unread := judge(call, row)
-			if unread != "" {
-				unreadWith = append(unreadWith, unread)
+			found, through := judge(call, row)
+			if through != "" {
+				merged = append(merged, through)
 				continue
 			}
 			findings = append(findings, found...)
@@ -134,12 +129,12 @@ func judgeCallers[R callerRow](root string, rootVerified bool, workflows []workf
 	if len(findings) > 0 {
 		c.Status = StatusFail
 		c.Observed = fmt.Sprintf(spec.failObserved, len(findings), callers)
-		c.Details = slices.Concat(findings, skipped, unreadUses, flowCalls, unreadWith, unreadable)
+		c.Details = slices.Concat(findings, skipped, merged, unreadable)
 		c.Message = spec.failMessage
 		c.Fix = spec.failFix
 		return c
 	}
-	if unverifiedCallers(&c, skipped, remedies, unreadUses, keyed, flowCalls, unreadWith, unreadable, spec.death, "no judged caller is short") {
+	if unverifiedCallers(&c, skipped, remedies, merged, unreadable, spec.death, "no judged caller is short") {
 		return c
 	}
 	c.Status = StatusPass
@@ -226,14 +221,12 @@ func unknownReusable(file string) *notJudged {
 
 // unverifiedCallers fills c's could-not-run arm for a caller check that found
 // no defect: callers it could not judge at their pin (skipped, one Details
-// line each, with remedies), glyph references it does not read (unreadUses,
-// reusablesCalled's, keyed when one is Keyed), calls written as a flow mapping (flowCalls,
-// flowCallLine's), callers whose with: it does not read (unreadWith,
-// withUnreadLine's) and files it could not read. It reports false when there
-// is none, and the check passes. death names what goes unverified, and clean
-// is the check's own word for what the judged callers showed.
-func unverifiedCallers(c *Check, skipped, remedies, unreadUses []string, keyed bool, flowCalls, unreadWith, unreadable []string, death, clean string) bool {
-	if len(skipped) == 0 && len(unreadUses) == 0 && len(flowCalls) == 0 && len(unreadWith) == 0 && len(unreadable) == 0 {
+// line each, with remedies), calls it reads through a merge key (merged,
+// mergeKeyLine's) and files it could not read or parse. It reports false when
+// there is none, and the check passes. death names what goes unverified, and
+// clean is the check's own word for what the judged callers showed.
+func unverifiedCallers(c *Check, skipped, remedies, merged, unreadable []string, death, clean string) bool {
+	if len(skipped) == 0 && len(merged) == 0 && len(unreadable) == 0 {
 		return false
 	}
 	c.Status = StatusUnknown
@@ -244,32 +237,34 @@ func unverifiedCallers(c *Check, skipped, remedies, unreadUses []string, keyed b
 			"glyph cannot speak for the release those callers pin")
 		fixes = append(fixes, remedies...)
 	}
-	if len(unreadUses) > 0 {
-		gaps = append(gaps, fmt.Sprintf("%d %s reference(s) whose uses: doctor does not read", len(unreadUses), glyphRepo))
-		why = append(why, usesUnreadWhy)
-		fixes = append(fixes, callerUnreadFixFor(keyed))
-	}
-	if len(flowCalls) > 0 {
-		gaps = append(gaps, fmt.Sprintf("%d glyph reusable call(s) in a job written as a flow mapping", len(flowCalls)))
-		why = append(why, flowCallWhy)
-		fixes = append(fixes, flowCallFix)
-	}
-	if len(unreadWith) > 0 {
-		gaps = append(gaps, fmt.Sprintf("%d caller(s) whose with: doctor does not read", len(unreadWith)))
-		why = append(why, withUnreadWhy)
-		fixes = append(fixes, withUnreadFix)
+	gaps, why, fixes = unreadCallers(gaps, why, fixes, merged, unreadable)
+	c.Observed = strings.Join(gaps, "; ") + "; " + clean
+	c.Message = strings.Join(why, ", and ") + " — " + death + " is unverified here, not verified"
+	c.Fix = strings.Join(fixes, "; ")
+	c.Details = slices.Concat(skipped, merged, unreadable)
+	return true
+}
+
+// unreadCallers appends, for every caller check, the gap, the reason and the
+// fix of the calls read through a merge key and of the files not read.
+func unreadCallers(gaps, why, fixes, merged, unreadable []string) (g, w, f []string) {
+	if len(merged) > 0 {
+		gaps = append(gaps, fmt.Sprintf("%d caller(s) read through a merge key `<<`", len(merged)))
+		why = append(why, mergeKeyWhy)
+		fixes = append(fixes, mergeKeyFix)
 	}
 	if len(unreadable) > 0 {
 		gaps = append(gaps, fmt.Sprintf("%d workflow file(s) could not be read", len(unreadable)))
 		why = append(why, "a file doctor cannot read could hold any caller")
-		fixes = append(fixes, "fix the file permissions and re-run")
+		fixes = append(fixes, unreadCallerFilesFix)
 	}
-	c.Observed = strings.Join(gaps, "; ") + "; " + clean
-	c.Message = strings.Join(why, ", and ") + " — " + death + " is unverified here, not verified"
-	c.Fix = strings.Join(fixes, "; ")
-	c.Details = slices.Concat(skipped, unreadUses, flowCalls, unreadWith, unreadable)
-	return true
+	return gaps, why, fixes
 }
+
+// unreadCallerFilesFix is the caller checks' fix for a workflow file they
+// could not read or parse: one sentence, since a run may hold both.
+const unreadCallerFilesFix = "fix the permissions of a file that could not be opened, or write one the YAML parser " +
+	"refused as YAML it reads (its detail carries the parser's error), and re-run"
 
 // remember appends s to list unless it is already there — the remedies of
 // several skipped callers collapse to one each.
