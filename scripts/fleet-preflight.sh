@@ -16,8 +16,8 @@
 # runs today, once with the candidate — and only a repo whose verdict MOVES is
 # a finding. Repos that agree are counted and stay quiet.
 #
-# Three probes, because glyph reaches the fleet through two verdict gates and
-# one rendering surface:
+# Four probes, because glyph reaches the fleet through two verdict gates, one
+# rendering surface and one diagnosis:
 #
 #   lint --range  the commit-lint gate (lint.yml). Read its answer as a
 #                 PREDICTOR, not a verdict: CI lints a pull request's own
@@ -63,6 +63,25 @@
 #                 compared only when BOTH binaries reach a release verdict
 #                 (exit 0): every other combination is the verdict itself
 #                 moving, which is the bump row's finding, not this one's.
+#
+#   doctor        the DIAGNOSIS (`glyph doctor`, run by hand in a checkout). No
+#   --json        reusable or action glyph ships runs it, so a move reddens no
+#                 run: it changes what the next doctor in that repo tells its
+#                 reader to fix, and a wrong `fail` there is one wrong edit per
+#                 repo. As with lint, the exit code is not the comparable
+#                 thing; the check set is — every check that did not pass,
+#                 keyed by its id, its status and the NUMBER of its detail
+#                 lines, never their prose: a reworded sentence is no move, a
+#                 second offending file is. A check only one binary knows
+#                 moves a repo only where it does not pass. A check that
+#                 could not run under EITHER binary was not compared, and is
+#                 listed as such: `unknown` twice is two absent measurements —
+#                 a spent budget, a token that cannot read the repo — never
+#                 agreement. Counted BESIDE the verdict count, as bodies are:
+#                 a diagnosis is not a gate. Blind by construction to the
+#                 three hook checks: a hook lives in a clone on a disk, the
+#                 probe's clone has none, so a release that re-judges
+#                 installed hooks moves nothing here.
 #
 # The probes are classified INDEPENDENTLY. They fail for unrelated reasons — a
 # repo carrying one unparseable subject makes `bump` refuse the whole range
@@ -110,8 +129,9 @@
 # question no CI job asks, and wiring a network call into the local pre-push
 # loop is how the local pre-push loop stops being run.
 #
-# It also spends the authed GitHub API budget: four release-path walks per repo,
-# more than one hourly window holds across the fleet. When a repo would overrun
+# It also spends the authed GitHub API budget: four release-path walks per repo
+# (and one repository read per doctor run, a rounding error beside them), more
+# than one hourly window holds across the fleet. When a repo would overrun
 # what is left, the run waits for the reset (see "API budget" below) rather than
 # probing into a 403.
 set -eu
@@ -351,6 +371,52 @@ probe_body() { # probe_body <bin> <dir> <owner/name> <bodyfile> <errfile>
   printf '%s\n' "$_st"
 }
 
+# probe_doctor keeps one line per check — "<id>\t<status>\t<detail-lines>\t
+# <observed>", every check, sorted — and prints the code alone, as probe_body
+# does. The report is slurped so that an empty stdout is a jq error rather
+# than no output at exit 0, which would read as a report whose every check
+# passed. <observed> is doctor's own sentence, carried for the report and
+# never compared.
+probe_doctor() { # probe_doctor <bin> <dir> <owner/name> <checksfile> <errfile>
+  _st=0
+  _out="$( cd "$2" && "$1" doctor --json --repo "$3" 2>"$5" )" || _st=$?
+  if ! printf '%s' "$_out" | jq -rs '
+        if length == 1 and (.[0].checks | type) == "array" and (.[0].checks | length) > 0
+        then [.[0].checks[] | "\(.id)\t\(.status)\t\(.details // [] | length)\t\(.observed // "" | tostring | gsub("[\t\n\r]"; " ") | .[0:160])"] | sort | .[]
+        else error("no report") end' > "$4" 2>/dev/null; then
+    printf '?unreadable-report\n' > "$4"
+  fi
+  printf '%s\n' "$_st"
+}
+
+# doctor_diff prints one line per check the two reports do not agree on, or
+# could not: "move\t<id>\t<baseline>\t<candidate>\t<whose sentence>: <observed>"
+# where the check's entry in the non-pass set differs, and "blind\t<id>" where
+# it is `unknown` with the same detail count on both sides. `pass` and `absent`
+# (a check that binary does not have) are both outside the set, so a check one
+# binary gained or lost moves a repo only where it does not pass — otherwise
+# every release that adds a check would report the whole fleet.
+doctor_diff() { # doctor_diff <baseline-checksfile> <candidate-checksfile>
+  awk '
+    BEGIN { FS = "\t" }
+    function word(st, n) { return (n > 0) ? st "(" n ")" : st }
+    function quiet(w) { return w == "pass" || w == "absent" || w ~ /^pass\(/ }
+    FILENAME == ARGV[1] { o[$1] = word($2, $3); ost[$1] = $2; osay[$1] = $4; ids[$1] = 1; next }
+    { n[$1] = word($2, $3); nsay[$1] = $4; ids[$1] = 1 }
+    END {
+      for (id in ids) {
+        was = (id in o) ? o[id] : "absent"
+        now = (id in n) ? n[id] : "absent"
+        if (was == now) {
+          if (ost[id] == "unknown") print "blind\t" id
+          continue
+        }
+        if (quiet(was) && quiet(now)) continue
+        print "move\t" id "\t" was "\t" now "\t" ((id in n) ? "candidate: " nsay[id] : "baseline: " osay[id])
+      }
+    }' "$1" "$2" | sort
+}
+
 # An ANSWER is any code glyph reaches by JUDGING. That includes 3 on both gates:
 # lint exits 3 for a convention violation and bump exits 3 for a subject it
 # refuses to classify, and both are verdicts a consumer acts on — comparing them
@@ -358,6 +424,10 @@ probe_body() { # probe_body <bin> <dir> <owner/name> <bodyfile> <errfile>
 # trustworthy answer) and 130 (interrupted) mean no verdict was produced.
 # body shares bump's answer set: release exits 0 (a draft would be written),
 # 1 (none — nothing release-worthy) or 3 (a refusal), all reached by judging.
+# doctor alone answers at 4 too: it reaches 4 by judging (every runnable check
+# passed, one could not run) with the whole report on stdout. So its answer is
+# the code AND a readable report — doctor_answered below — because the same 4
+# with no report is the broken probe it is everywhere else.
 #
 # Spelled `[ "$status" -eq N ]` rather than as a `case` on "$gate:$code". The
 # shape is not cosmetic: internal/workflows' exit-code inventory walks every .sh
@@ -371,8 +441,22 @@ answered() { # answered <gate> <status>  → 0 when the status is an ANSWER, 1 w
     lint) [ "$status" -eq 0 ] || [ "$status" -eq 3 ] ;;
     bump) [ "$status" -eq 0 ] || [ "$status" -eq 1 ] || [ "$status" -eq 3 ] ;;
     body) [ "$status" -eq 0 ] || [ "$status" -eq 1 ] || [ "$status" -eq 3 ] ;;
+    doctor) [ "$status" -eq 0 ] || [ "$status" -eq 3 ] || [ "$status" -eq 4 ] ;;
     *) return 1 ;;
   esac
+}
+
+doctor_answered() { # doctor_answered <status> <checksfile>
+  answered doctor "$1" && ! grep -qx '?unreadable-report' "$2"
+}
+
+# doctor_why is why() for this probe: an answer code over a stdout that is no
+# report leaves no error envelope to quote, so the missing report is the reason.
+doctor_why() { # doctor_why <status> <checksfile> <errfile>
+  if doctor_answered "$1" "$2"; then printf 'answered'
+  elif answered doctor "$1"; then printf 'exit %s with no readable report on stdout' "$1"
+  else why "$3"
+  fi
 }
 
 verdict() { # verdict <gate> <code> <stdout> → the human word for a probe result
@@ -496,6 +580,8 @@ LINT_OK=0
 BUMP_OK=0
 BODY_OK=0
 BODY_CHANGED=0
+DOCTOR_OK=0
+DOCTOR_CHANGED=0
 UNPROBED=0
 LOCAL_HEAD=0
 FETCH_FAILED=0
@@ -505,6 +591,8 @@ LOST_ANSWER=0
 IN_PLACE=0
 : > "$WORK/rows"
 : > "$WORK/body_rows"
+: > "$WORK/doctor_rows"
+DOCTOR_BLIND=0
 : > "$WORK/skips"
 : > "$WORK/lost"
 
@@ -649,18 +737,24 @@ while IFS= read -r name; do
 
   # The four API walks below, estimated at two requests per walked commit (its
   # pull, that pull's commits) plus the releases listing the body probe pages
-  # through. An estimate, not a meter — anything it misses still names itself on
-  # a skip line. An untagged history is walked whole up to the walk cap
-  # (walk.walkCap in internal/walk, 200), which glyph counts without its
-  # exclude_authors commits, so a longer history is estimated at the cap: an
-  # upper bound, never the zero a refusal would cost.
+  # through and the one repository read each doctor run makes. An estimate,
+  # not a meter — anything it misses still names itself on a skip line. An
+  # untagged history is walked whole up to the walk cap (walk.walkCap in
+  # internal/walk, 200), which glyph counts without its exclude_authors
+  # commits, so a longer history is estimated at the cap: an upper bound,
+  # never the zero a refusal would cost.
   if [ -n "$tag" ]; then
     walked="$(git -C "$dir" rev-list --count "$tag..$wh" 2>/dev/null || echo 0)"
   else
     walked="$(git -C "$dir" rev-list --count "$wh" 2>/dev/null || echo 0)"
     [ "$walked" -le 200 ] || walked=200
   fi
-  budget_for "$name" $((8 * walked + 10))
+  budget_for "$name" $((8 * walked + 12))
+
+  # Ahead of the walks, so a budget they drain cannot take the settings checks'
+  # answer from one side only.
+  od_code="$(probe_doctor "$BASELINE"  "$pdir" "$OWNER/$name" "$WORK/doctor.old" "$WORK/doctor.old.err")"
+  nd_code="$(probe_doctor "$CANDIDATE" "$pdir" "$OWNER/$name" "$WORK/doctor.new" "$WORK/doctor.new.err")"
 
   # The release job's own invocation, aimed at the repo it belongs to. It reads
   # the API, which is why a token is required up front rather than discovered
@@ -745,6 +839,39 @@ while IFS= read -r name; do
       "$name" "$rng" "$ob_body" "$nb_body" "$(whys "$WORK/body.old.err" "$WORK/body.new.err")" >> "$WORK/skips"
   fi
 
+  # Same three cases as a gate, and the same gravest one: a report the baseline
+  # wrote and the candidate cannot. The sentence rides ahead of the note in a
+  # row because it is never empty: `read` folds an empty tab-separated field
+  # into its neighbour.
+  if doctor_answered "$od_code" "$WORK/doctor.old" && doctor_answered "$nd_code" "$WORK/doctor.new"; then
+    DOCTOR_OK=$((DOCTOR_OK + 1))
+    doctor_diff "$WORK/doctor.old" "$WORK/doctor.new" > "$WORK/doctor.diff"
+    blind="$(awk -F'\t' '$1 == "blind" { printf "%s%s", sep, $2; sep = ", "; c++ } END { if (c) printf "\t%d", c }' "$WORK/doctor.diff")"
+    if [ -n "$blind" ]; then
+      DOCTOR_BLIND=$((DOCTOR_BLIND + ${blind##*	}))
+      printf '%s\tdoctor could not run %s under either binary — not compared\n' "$name" "${blind%	*}" >> "$WORK/skips"
+    fi
+    moved_doctor=''
+    while IFS='	' read -r kind check was now says; do
+      [ "$kind" = move ] || continue
+      moved_doctor=1
+      printf '%s\t%s\t%s -> %s\t%s\t%s\n' "$name" "$check" "$was" "$now" "$says" "$local_note" >> "$WORK/doctor_rows"
+    done < "$WORK/doctor.diff"
+    [ -z "$moved_doctor" ] || DOCTOR_CHANGED=$((DOCTOR_CHANGED + 1))
+  elif doctor_answered "$od_code" "$WORK/doctor.old"; then
+    DOCTOR_CHANGED=$((DOCTOR_CHANGED + 1))
+    LOST_ANSWER=$((LOST_ANSWER + 1))
+    lost_why="$(doctor_why "$nd_code" "$WORK/doctor.new" "$WORK/doctor.new.err")"
+    printf '%s\t%s\t%s -> %s\t%s\t%s\n' "$name" '(the whole report)' "exit $od_code" "NO ANSWER(exit $nd_code)" \
+      "candidate: $lost_why" "$local_note" >> "$WORK/doctor_rows"
+    printf '%s\tdoctor\t%s\n' "$name" "$lost_why" >> "$WORK/lost"
+  else
+    printf '%s\tdoctor unanswered (baseline exit %s, candidate exit %s): baseline: %s | candidate: %s\n' \
+      "$name" "$od_code" "$nd_code" \
+      "$(doctor_why "$od_code" "$WORK/doctor.old" "$WORK/doctor.old.err")" \
+      "$(doctor_why "$nd_code" "$WORK/doctor.new" "$WORK/doctor.new.err")" >> "$WORK/skips"
+  fi
+
   moved=''
   [ -n "$moved_lint" ] && moved="lint"
   [ -n "$moved_bump" ] && moved="${moved:+$moved+}bump"
@@ -765,16 +892,6 @@ if [ "$CHANGED" -gt 0 ]; then
     printf '  %-18s %-9s %-22s %-22s %-24s %s\n' "$name" "$moved" "$rng" "$lint" "$bump" "$note"
   done < "$WORK/rows"
   echo
-  if [ "$LOST_ANSWER" -gt 0 ]; then
-    echo "  !! $LOST_ANSWER gate(s) show NO ANSWER under the candidate where the baseline had one."
-    echo "     That is not a changed verdict, it is a LOST one: the release makes glyph stop"
-    echo "     computing a result for a repo that has one today. Read those rows first —"
-    echo "     the candidate's own reason for each (a spent API budget is not a regression):"
-    while IFS='	' read -r name gate reason; do
-      printf '     %-18s %-5s %s\n' "$name" "$gate" "$reason"
-    done < "$WORK/lost"
-    echo
-  fi
   echo "  lint moves are a PREDICTION: CI lints a pull request's own commits, so"
   echo "  nothing already merged is re-judged and no existing run turns red. It"
   echo "  says the habit that wrote those commits is still live in that repo."
@@ -793,6 +910,38 @@ if [ "$BODY_CHANGED" -gt 0 ]; then
   echo "  body moves are RETROACTIVE the way bump's are: that repo's next release"
   echo "  publishes a different body, having changed nothing itself. They are NOT"
   echo "  in the changed count — a re-rendered body is not a changed verdict."
+  echo
+fi
+
+if [ "$DOCTOR_CHANGED" -gt 0 ]; then
+  echo "DOCTOR CHECKS THAT MOVE — what \`glyph doctor\` reports in that repo"
+  printf '  %-18s %-28s %-34s %s\n' REPO CHECK 'BASELINE -> CANDIDATE' NOTE
+  while IFS='	' read -r name check move says note; do
+    printf '  %-18s %-28s %-34s %s\n' "$name" "$check" "$move" "$note"
+    printf '  %-18s %s\n' '' "$says"
+  done < "$WORK/doctor_rows"
+  echo
+  echo "  doctor moves redden NO run: no workflow or action glyph ships runs it."
+  echo "  They change what the next \`glyph doctor\` in that repo tells its reader"
+  echo "  to fix, and the line under each row is the sentence it will read. A"
+  echo "  move to \`unknown\` is a check that could not run: read its sentence"
+  echo "  before blaming the candidate — an API that did not answer one binary"
+  echo "  is not a regression. A number in parentheses counts the check's detail"
+  echo "  lines, and \`absent\` is a check that binary does not have. They are"
+  echo "  NOT in the changed count."
+  echo
+fi
+
+# After every table, because any of them can hold a lost answer: a doctor
+# report can be lost while no verdict moves.
+if [ "$LOST_ANSWER" -gt 0 ]; then
+  echo "!! $LOST_ANSWER probe(s) show NO ANSWER under the candidate where the baseline had one."
+  echo "   That is not a changed answer, it is a LOST one: the release makes glyph stop"
+  echo "   computing a result for a repo that has one today. Read those rows first —"
+  echo "   the candidate's own reason for each (a spent API budget is not a regression):"
+  while IFS='	' read -r name gate reason; do
+    printf '   %-18s %-6s %s\n' "$name" "$gate" "$reason"
+  done < "$WORK/lost"
   echo
 fi
 
@@ -825,20 +974,22 @@ elif [ "$FETCH_FAILED" -gt 0 ]; then
 fi
 [ "$UNPROBED" -gt 0 ] && NOTE="$NOTE — $UNPROBED of $FLEET_TOTAL never probed"
 [ "$LOCAL_HEAD" -gt 0 ] && NOTE="$NOTE — $LOCAL_HEAD repo(s) walked at local HEAD (no remote-tracking ref)"
-[ "$IN_PLACE" -gt 0 ] && NOTE="$NOTE — $IN_PLACE repo(s) probed in their own checkout (no clone at the walked ref), so bump/body and the config read may describe another branch"
+[ "$IN_PLACE" -gt 0 ] && NOTE="$NOTE — $IN_PLACE repo(s) probed in their own checkout (no clone at the walked ref), so bump/body, doctor and the config read may describe another branch, and doctor's hook checks that checkout's hooks"
 [ "$BEHIND_PIN" -gt 0 ] && NOTE="$NOTE — $BEHIND_PIN repo(s) pinned BELOW the baseline, so their real change exceeds their row"
 [ "$PIN_UNVERIFIED" -gt 0 ] && NOTE="$NOTE — $PIN_UNVERIFIED repo(s) showed a non-baseline pin at last fetch (unverified; --fetch to assert)"
-[ "$LOST_ANSWER" -gt 0 ] && NOTE="$NOTE — $LOST_ANSWER gate(s) LOST their answer under the candidate"
-if [ "$LINT_OK" -lt "$CONSUMERS" ] || [ "$BUMP_OK" -lt "$CONSUMERS" ] || [ "$BODY_OK" -lt "$CONSUMERS" ]; then
-  NOTE="$NOTE — gates unanswered (lint $LINT_OK/$CONSUMERS, bump $BUMP_OK/$CONSUMERS, body $BODY_OK/$CONSUMERS)"
+[ "$LOST_ANSWER" -gt 0 ] && NOTE="$NOTE — $LOST_ANSWER probe(s) LOST their answer under the candidate"
+[ "$DOCTOR_BLIND" -gt 0 ] && NOTE="$NOTE — $DOCTOR_BLIND doctor check(s) could not run under either binary, so nothing was compared for them"
+if [ "$LINT_OK" -lt "$CONSUMERS" ] || [ "$BUMP_OK" -lt "$CONSUMERS" ] || [ "$BODY_OK" -lt "$CONSUMERS" ] || [ "$DOCTOR_OK" -lt "$CONSUMERS" ]; then
+  NOTE="$NOTE — probes unanswered (lint $LINT_OK/$CONSUMERS, bump $BUMP_OK/$CONSUMERS, body $BODY_OK/$CONSUMERS, doctor $DOCTOR_OK/$CONSUMERS)"
 fi
 case "$NOTE" in *?*) NOTE="$NOTE — so the counts are FLOORS" ;; esac
 # "N/35 consume glyph and were probed" asserted a fact about the FLEET — that the
 # other 33 do not consume glyph — when the real reduction was "I do not have 33 of
 # the clones". Say what was probed and leave the reasons to the list above.
-# The two counts stay two: a re-rendered body is not a changed verdict, so
-# summing them would launder rendering churn into the number a tag is cut on.
+# The three counts stay three: a re-rendered body is not a changed verdict and
+# neither is a moved diagnosis, so summing them would launder both into the
+# number a tag is cut on.
 # Waiting for the API budget is not a weakening of the claim — every probe after
 # it ran with budget — so it is said here and not in the ✓ line's caveats.
 [ "$WAITED_S" -eq 0 ] || echo "→ waited $(( (WAITED_S + 59) / 60 )) min in all for the GitHub API budget to reset"
-echo "✓ preflight: probed $CONSUMERS of $FLEET_TOTAL fleet repos; $CHANGED verdict(s) would change, $BODY_CHANGED body(ies) would re-render — baseline $BASELINE_LABEL$NOTE"
+echo "✓ preflight: probed $CONSUMERS of $FLEET_TOTAL fleet repos; $CHANGED verdict(s) would change, $BODY_CHANGED body(ies) would re-render, $DOCTOR_CHANGED doctor report(s) would move — baseline $BASELINE_LABEL$NOTE"
