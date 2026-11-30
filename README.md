@@ -583,7 +583,8 @@ the renderer measurements behind each.
 Two more of a commit's facts live below its subject, in the **git trailer
 block**, and glyph parses that block rather than grepping for the lines it
 hopes are trailers. `$coauthors` is the names its `Co-authored-by:` trailers
-credit, in message order — never a mention, because a co-author address
+credit, in message order and without the commit's own author (GitHub writes
+that trailer into a squash of a dependabot pull) — never a mention, because a co-author address
 establishes no identity glyph can verify. `[[note.trailers]]` binds one more
 of the repository's own vocabulary to a placeholder:
 

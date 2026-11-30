@@ -131,7 +131,7 @@ func renderLine(spans []config.LineSpan, declared []config.NoteTrailer, c Commit
 		config.BuiltinPR:        "",
 		config.BuiltinAuthor:    c.Author,
 		config.BuiltinHash:      shortSHA(c.SHA),
-		config.BuiltinCoauthors: strings.Join(coAuthorNames(c.Recorded), ", "),
+		config.BuiltinCoauthors: strings.Join(coAuthorNames(c.Recorded, c.Author), ", "),
 	}
 	if c.Pull > 0 {
 		builtins[config.BuiltinPR] = "#" + strconv.Itoa(c.Pull)

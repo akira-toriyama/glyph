@@ -1618,6 +1618,26 @@ the fleet either sits off GitHub's noreply host (`noreply@anthropic.com`) or
 carries a `[bot]` login the handle gate rejects, so no credit could resolve
 to a live mention even if the exemption were extended.
 
+**`$coauthors` leaves out the commit's own author.** (t-xtyx, 2026-11-30;
+mutation row `coauthors-credit-the-author-again`) A `Co-authored-by` whose
+name is the commit's author name, byte for byte, is not a second hand: the
+line has credited that name as `$author`, so `$coauthors` omits it, and a
+commit with no other co-author drops the span. The trailer is GitHub's own
+writing — a squash of a dependabot pull is authored by `dependabot[bot]` and
+carries `Co-authored-by: dependabot[bot] <…>` — and the presets' line rendered
+every such commit `dependabot\[bot] with dependabot\[bot]`: glyph 12405d2
+(#392) and glyph-test's #125, #128, #142 and #152 in the bodies v7.0.0 was
+about to publish, all 61 dependabot commits of the last 60 days in 23 fleet
+clones, and 303 of the 4,548 commits carrying a co-author across 47 local
+clones (measured 2026-11-30). v6.1.0 doubled the credit the same way for a
+message with no `---` line; dependabot's YAML `---` hid its block until the
+oracle became the commit reader (below). Only the credit is withheld: the
+block is parsed as git's reader parses it either way, and a name match can
+drop a credit but never page anyone. Rejected: comparing addresses (the
+address left the pipeline with the noreply arm, and the name is what the line
+prints), comparing against the login (a name is not a login, above), and
+folding a name two trailers repeat (1 of the 4,548, in a fork's history).
+
 **The trailer parser is held to git's commit reader by an equality
 differential.** The parser is held to git's own commit reader — `git log
 --format='%(trailers:only,unfold)'` — by a differential asserting **equality**
