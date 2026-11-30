@@ -621,15 +621,19 @@ the single line it already is):
 
 ```toml
 [[packages]]
-path = "haiku"          # tags are haiku/vX.Y.Z — the Go multi-module rule, not configurable
-                        # (a major version subdirectory folds into the major: pubsub/v2 tags as pubsub/v2.x.y)
-# name = "haiku"        # what a commit scope may call it; default: the last path segment
-                        # (a major version subdirectory keeps its parent: pubsub/v2) — a name
-                        # no pattern's scope can spell does not load
+# Tags are haiku/vX.Y.Z — the Go multi-module rule, not configurable (a major
+# version subdirectory folds into the major: pubsub/v2 tags as pubsub/v2.x.y).
+path = "haiku"
+# What a commit scope may call it. Default: the last path segment (a major
+# version subdirectory keeps its parent: pubsub/v2) — a name no pattern's
+# scope can spell does not load.
+# name = "haiku"
 
 [[packages]]
-path = "."              # optional: the root package keeps the bare vX.Y.Z line
-name = "core"           # its default "." is no preset scope's word: under the presets name is required
+# Optional: the root package keeps the bare vX.Y.Z line.
+path = "."
+# Its default "." is no preset scope's word: under the presets name is required.
+name = "core"
 ```
 
 `glyph init` writes this paragraph commented out, and uncommenting its
@@ -686,8 +690,12 @@ the same tag. Each line answers separately on stdout and in `--json`
 its `next`, and read an absent key as empty (`jq -r '.next // empty'`).
 The follow-up job that attaches per line sets `GH_TOKEN: ${{ github.token }}`
 and `GH_REPO: ${{ github.repository }}` — with no checkout, gh cannot tell
-which repository it is in — and runs with `contents: write`, which the
-caller stub grants workflow-wide.
+which repository it is in — and needs `contents: write` of its own. With
+that second job in the file, the grant leaves the workflow level for the
+jobs: `permissions: { contents: read }` at the top, and
+`permissions: { contents: write }` under `release:` and under the follow-up
+job. The caller stub's workflow-wide `contents: write` over two jobs is what
+zizmor's `excessive-permissions` audit refuses.
 
 `release` keeps **one rolling draft per line** (`haiku/v0.2.0` beside
 `curry/v0.1.1`); `glyph release --help` states the upsert order, the per-line
