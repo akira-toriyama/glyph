@@ -1,0 +1,9 @@
+diff --git a/internal/notes/trailers.go b/internal/notes/trailers.go
+index f6ca3b9..1e87162 100644
+--- a/internal/notes/trailers.go
++++ b/internal/notes/trailers.go
+@@ -368,3 +368,3 @@ func coAuthorNames(message, author string) []string {
+ 		}
+-		if name := strings.TrimSpace(stripAddress(t.Value)); name != "" && name != author {
++		if name := strings.TrimSpace(stripAddress(t.Value)); name != "" { // MUTATION: the author's own name is credited again as a co-author
+ 			out = append(out, name)

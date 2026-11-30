@@ -506,6 +506,69 @@ title = "Fixes"
 	}
 }
 
+// TestRenderLineLeavesTheAuthorOutOfCoauthors: a Co-authored-by naming the
+// commit's own author is not a second hand. GitHub writes that trailer into
+// every squash of a dependabot pull — the first message is glyph 12405d2's
+// shape, YAML `---` block included — and the presets' line rendered it
+// `dependabot\[bot] with dependabot\[bot]` (DESIGN §3, "`$coauthors` leaves
+// out the commit's own author"; mutation row
+// coauthors-credit-the-author-again). The second commit keeps the test from
+// passing with $coauthors emptied outright: the other hand on the same squash
+// (glyph 86eab14, the re-pin fleet-repin pushed onto a gomod pull) is still
+// credited. The third pins what is compared and how: the author's NAME, whole
+// and byte for byte — its login, the name in another case, a shorter name and
+// a longer one are four other credits and all stay.
+func TestRenderLineLeavesTheAuthorOutOfCoauthors(t *testing.T) {
+	cfg, err := config.Load([]byte(`schema = 1
+[[patterns]]
+pattern = '^(?P<semver_sigil>[=~^!]) (?P<subject>.+)'
+[note]
+line = '- $subject @$author$[ with $coauthors]'
+[[note.sections]]
+semver = "patch"
+title = "Fixes"
+`))
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	const (
+		bot   = "dependabot[bot]"
+		block = "\n\nBumps the actions group with 1 update.\n\n---\nupdated-dependencies:\n- dependency-name: actions/setup-go\n...\n\n" +
+			"Signed-off-by: dependabot[bot] <support@github.com>\n" +
+			"Co-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>"
+		repin = "\nCo-authored-by: hub-fleet-repin[bot] <348590270+hub-fleet-repin[bot]@users.noreply.github.com>"
+		hands = "\n\nbody.\n\n" +
+			"Co-authored-by: Akira Toriyama <a@b.c>\n" +
+			"Co-authored-by: akira-toriyama <a@b.c>\n" +
+			"Co-authored-by: Akira toriyama <a@b.c>\n" +
+			"Co-authored-by: Akira <a@b.c>\n" +
+			"Co-authored-by: Akira Toriyama Jr <a@b.c>"
+	)
+	by := func(author, login, message string) Commit {
+		return Commit{SHA: "0123456789abcdef", Author: author, Login: login, Message: message, Recorded: message + "\n"}
+	}
+	sections, err := Group([]Commit{
+		by(bot, bot, "~ bump setup-go"+block),
+		by(bot, bot, "~ bump pflag"+block+repin),
+		by("Akira Toriyama", "akira-toriyama", "~ a fix"+hands),
+	}, cfg)
+	if err != nil {
+		t.Fatalf("Group: %v", err)
+	}
+	if len(sections) != 1 || len(sections[0].Lines) != 3 {
+		t.Fatalf("sections = %+v, want one Fixes section with three lines", sections)
+	}
+	for i, want := range []string{
+		`- bump setup-go dependabot\[bot]`,
+		`- bump pflag dependabot\[bot] with hub-fleet-repin\[bot]`,
+		"- a fix @akira-toriyama with akira-toriyama, Akira toriyama, Akira, Akira Toriyama Jr",
+	} {
+		if got := sections[0].Lines[i]; got != want {
+			t.Errorf("line %d:\n got %q\nwant %q", i, got, want)
+		}
+	}
+}
+
 // recorded is a Commit as gitsource hands one over: Message the cleaned text
 // and Recorded the same text with the closing newline git records it with.
 func recorded(sha, message string) Commit {

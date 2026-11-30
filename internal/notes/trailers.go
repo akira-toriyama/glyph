@@ -342,7 +342,14 @@ func trailerValue(message, token string) string {
 const coAuthoredBy = "Co-authored-by"
 
 // coAuthorNames returns the display names credited by the message's
-// `Co-authored-by` trailers, in message order, without addresses.
+// `Co-authored-by` trailers, in message order, without addresses, and without
+// the commit's own author.
+//
+// A credit whose name is author, whole and byte for byte, is left out: an
+// author is no co-author of their own commit, and GitHub writes exactly this
+// trailer into every squash of a dependabot pull (DESIGN §3, "`$coauthors`
+// leaves out the commit's own author"). Only the credit goes — the trailer
+// block is parsed as git's reader parses it either way.
 //
 // A credit is the trailer value with its `<address>` removed. A credit that
 // leaves no name behind is DROPPED rather than rendered as its address or as
@@ -353,13 +360,13 @@ const coAuthoredBy = "Co-authored-by"
 // never a login — a co-author address establishes no identity glyph can
 // verify — so nothing here may ever become an @mention (DESIGN §3, "Config
 // names the token, glyph alone names the identity", t-39fy).
-func coAuthorNames(message string) []string {
+func coAuthorNames(message, author string) []string {
 	var out []string
 	for _, t := range trailers(message) {
 		if !strings.EqualFold(t.Token, coAuthoredBy) {
 			continue
 		}
-		if name := strings.TrimSpace(stripAddress(t.Value)); name != "" {
+		if name := strings.TrimSpace(stripAddress(t.Value)); name != "" && name != author {
 			out = append(out, name)
 		}
 	}

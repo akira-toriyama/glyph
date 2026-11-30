@@ -521,7 +521,7 @@ func TestCoAuthorNames(t *testing.T) {
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			got := coAuthorNames(tc.msg)
+			got := coAuthorNames(tc.msg, "akira")
 			if strings.Join(got, "|") != strings.Join(tc.want, "|") {
 				t.Errorf("coAuthorNames() = %q, want %q", got, tc.want)
 			}
