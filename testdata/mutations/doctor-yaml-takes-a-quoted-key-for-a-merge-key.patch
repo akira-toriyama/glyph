@@ -1,0 +1,13 @@
+diff --git a/internal/doctor/yamltree.go b/internal/doctor/yamltree.go
+index e6f0b2d..40d168c 100644
+--- a/internal/doctor/yamltree.go
++++ b/internal/doctor/yamltree.go
+@@ -126,7 +126,7 @@ func scalarEntries(m *yaml.Node) iter.Seq2[string, *yaml.Node] {
+ // every other reader here resolves it.
+ func mergeLine(m *yaml.Node) int {
+ 	for key := range entries(m) {
+-		if k := resolved(key); k.Kind == yaml.ScalarNode && k.Tag == "!!merge" {
++		if k := resolved(key); k.Kind == yaml.ScalarNode && k.Value == "<<" {
+ 			return key.Line
+ 		}
+ 	}

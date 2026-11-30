@@ -1,0 +1,13 @@
+diff --git a/internal/doctor/workflows.go b/internal/doctor/workflows.go
+index db8d46b..c6fc5b7 100644
+--- a/internal/doctor/workflows.go
++++ b/internal/doctor/workflows.go
+@@ -352,7 +352,7 @@ func (w *refWalk) under(n *yaml.Node) (glyph []*yaml.Node, low int) {
+ 	if found, ok := w.closed[n]; ok {
+ 		return found, noOpenRing
+ 	}
+-	if at, ok := w.met[n]; ok {
++	if at, ok := w.met[n]; ok && false {
+ 		return nil, at
+ 	}
+ 	at := w.order

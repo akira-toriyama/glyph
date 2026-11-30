@@ -2,9 +2,10 @@ package doctor
 
 import (
 	"fmt"
-	"slices"
 	"sort"
 	"strings"
+
+	"go.yaml.in/yaml/v3"
 )
 
 // The second member of the failure class checkCallerPermissions exists for: a
@@ -54,7 +55,6 @@ func checkCallerInputs(root string, rootVerified bool, workflows []workflowFile,
 		floor:       inputsFloor,
 		rows:        reusableRequiredInputs,
 		file: func(f workflowFile) func(reusableCall, inputRow) ([]string, string) {
-			lines := strings.Split(f.Body, "\n")
 			return func(call reusableCall, row inputRow) ([]string, string) {
 				if len(row.Required) == 0 {
 					// Nothing to ask of with:, so nothing it holds is unread: a
@@ -63,12 +63,12 @@ func checkCallerInputs(root string, rootVerified bool, workflows []workflowFile,
 					return nil, ""
 				}
 				var missing []string
-				keys, unread := jobWithKeys(lines, call.Line)
-				if unread != "" {
-					return nil, withUnreadLine(f.Name, call, unread)
+				with, merge := jobWith(call.Job)
+				if merge != 0 {
+					return nil, mergeKeyLine(f.Name, call, merge)
 				}
 				for _, want := range row.Required {
-					if !keys[want] {
+					if _, named := with[want]; !named {
 						missing = append(missing, fmt.Sprintf(
 							".github/workflows/%s calls %s@%s but its with: never names %s", f.Name, call.Reusable, call.Ref, want))
 					}
@@ -109,312 +109,26 @@ func inputsExpected(glyph string) string {
 		"judged for " + judgedRange(glyph) + " (" + strings.Join(rows, "; ") + ") — any other pin is could-not-run"
 }
 
-// jobWithKeys returns the top-level keys of the `with:` mapping belonging to
-// the job whose `uses:` sits on usesLine (1-indexed): jobWith's keys and its
-// unread, for a check that asks only whether an input is named.
-func jobWithKeys(lines []string, usesLine int) (map[string]bool, string) {
-	keys := map[string]bool{}
-	with, unread := jobWith(lines, usesLine)
-	for k := range with {
-		keys[k] = true
+// jobWith returns the entries of the `with:` mapping of job, the mapping that
+// holds a call's uses key: each key as YAML reads it (a quoted `"binary"` is
+// the key binary) and the value node of every entry that names it, alias
+// resolved — a key written twice keeps both, since which one a workflow parser
+// takes is not doctor's to guess. A job with no with:, an empty one or one
+// that is no mapping names no input. merge is the line of a merge key the
+// job's mapping or its with: holds, 0 for none: the keys are then not read
+// (mergeKeyWhy), and the map is nil.
+func jobWith(job *yaml.Node) (with map[string][]*yaml.Node, merge int) {
+	if at := mergeLine(job); at != 0 {
+		return nil, at
 	}
-	return keys, unread
-}
-
-// What both caller checks say of a caller whose with: jobWith does not read:
-// could-not-run, never a verdict either way (DESIGN §7).
-const (
-	withUnreadWhy = "doctor reads a with: written as a block of plain `key: value` lines or as a one-line `{ … }`, " +
-		"and no other form"
-	withUnreadFix = "write the caller's with: as a block of plain `key: value` lines or a one-line `{ … }`"
-)
-
-// withUnreadLine is the Details line of a call whose with: jobWith does not
-// read; unread is jobWith's account of it.
-func withUnreadLine(file string, call reusableCall, unread string) string {
-	return fmt.Sprintf(".github/workflows/%s calls %s@%s with a with: doctor does not read: %s",
-		file, call.Reusable, call.Ref, unread)
-}
-
-// jobWith returns the `with:` mapping belonging to the job whose `uses:` sits
-// on usesLine (1-indexed): each top-level key and its value as the file
-// spells it — the text after the key's colon with any deeper content line
-// folded onto it behind one space, each line's trailing comment dropped
-// BEFORE the fold: a comment ends at its line's end, so the line under
-// `binary: # which tool` is the value, and folded behind the comment it read
-// as part of it — an artifact input GitHub refuses graded as empty
-// (glyph-monorepo-test-2 run 43689423925, 2026-11-15). A block scalar's value
-// is its header alone (`|`): contentLines yields none of its text. The job
-// block's bounds are walked out from the uses line itself — up
-// to the job-name line (the first shallower-indented content line), then
-// forward until the block closes — so a `with:` written above its `uses:` is
-// still seen; YAML orders siblings freely and a miss in either direction
-// would cry wolf over a healthy caller. The forward walk reads only
-// contentLines: an install-notes heredoc's content must not read as keys.
-//
-// The reader names the forms it reads, and a form it does not positively
-// recognise is unread, never a key set either way in a file that is valid
-// YAML (a tab-indented key line, or one between the job's indent and the
-// keys', reads as no key — GitHub refuses either file outright): unread, when
-// not "", names the job, the line and its text, and the map is nil. The job's
-// own key lines are withEntry's too, so `with  :` and `"with":` are with, a
-// job-level line it does not read could be with and is unread, and a `-` line
-// there is a sequence entry under the key above. A job key whose value leaves
-// a bracket or a quote open owns every line up to where it closes, whatever
-// their indent: a `]` at the job's indent continues `needs: [`, and read as a
-// job-level line it made a healthy caller could-not-run (exit 4). Only the
-// job's own with: is unread for its form; a value still open where the job
-// ends swallowed the rest, with: included, so that is unread too. The forms
-// read: the
-// `with:` line's rest, its comment cut, is empty (block form) or a flow
-// mapping closing on that line, split by flowEntries; each block-form line at
-// the key indent is one withEntry. An alias, an anchor or a tag on `with:`, a
-// `{` closing on a later line, a merge key, a `?` key, a key carrying an
-// anchor or a tag — PyYAML reads each as setting keys this reader cannot see
-// (a quoted `"binary": probe` read as the key `"binary"` passed a caller the
-// reusable refuses).
-func jobWith(lines []string, usesLine int) (map[string]string, string) {
-	with := map[string]string{}
-	if usesLine < 1 || usesLine > len(lines) {
-		return with, ""
-	}
-	jobIndent := indentOf(lines[usesLine-1])
-	start := usesLine - 1
-	for i := usesLine - 2; i >= 0; i-- {
-		if strings.TrimSpace(lines[i]) == "" || strings.HasPrefix(strings.TrimLeft(lines[i], " \t"), "#") {
-			continue // blank as contentLines means it: a CRLF file's lone `\r` included
+	with = map[string][]*yaml.Node{}
+	for _, value := range keyed(job, "with") {
+		if at := mergeLine(value); at != 0 {
+			return nil, at
 		}
-		if indentOf(lines[i]) < jobIndent {
-			start = i + 1
-			break
-		}
-		start = i
-	}
-	notRead := func(i int, line string) string {
-		job := "?"
-		if start > 0 {
-			job, _, _ = strings.Cut(strings.TrimSpace(lines[start-1]), ":")
-		}
-		return fmt.Sprintf("job %s, line %d `%s`", job, i+1, withoutComment(strings.TrimSpace(line)))
-	}
-	inWith := false
-	var held flowState // what a job key's value, from line heldAt, left open
-	heldAt := -1
-	withKeyIndent := -1 // indent of the keys directly inside with:, learned from the first one
-	last := ""          // the with: key a deeper line continues
-	for i, line := range contentLines(lines, start) {
-		if held.open() {
-			held = flowOpen(line, held)
-			continue
-		}
-		trimmed := strings.TrimLeft(line, " \t")
-		ind := indentOf(line)
-		if ind < jobIndent {
-			break // the job block closed
-		}
-		if ind == jobIndent {
-			k, rest, ok := withEntry(trimmed)
-			if !ok && !strings.HasPrefix(trimmed, "-") {
-				return nil, notRead(i, line)
-			}
-			isWith := ok && k == "with"
-			inWith = isWith
-			if isWith {
-				// Flow form: with: { a: 1, b: 2 } — the keys sit on this line.
-				if rest = withoutComment(strings.TrimSpace(rest)); rest != "" {
-					entries, flow := flowEntries(rest)
-					if !flow {
-						return nil, notRead(i, line)
-					}
-					for _, e := range entries {
-						k, v, ok := withEntry(e)
-						if !ok {
-							return nil, notRead(i, line)
-						}
-						with[k] = v
-					}
-					inWith = false
-				}
-			} else if v := withoutComment(strings.TrimSpace(rest)); v != "" && strings.IndexByte("[{\"'", v[0]) >= 0 {
-				held, heldAt = flowOpen(v, flowState{}), i
-			}
-			continue
-		}
-		if !inWith {
-			continue
-		}
-		if withKeyIndent < 0 {
-			withKeyIndent = ind
-		}
-		if ind != withKeyIndent {
-			// Deeper content: a nested value or a plain scalar's next line,
-			// never a with: key.
-			if last != "" {
-				with[last] = strings.TrimSpace(with[last] + " " + withoutComment(strings.TrimSpace(trimmed)))
-			}
-			continue
-		}
-		k, v, ok := withEntry(trimmed)
-		if !ok {
-			return nil, notRead(i, line)
-		}
-		last = k
-		with[last] = withoutComment(v)
-	}
-	if held.open() {
-		return nil, notRead(heldAt, lines[heldAt])
-	}
-	return with, ""
-}
-
-// flowSyntax walks one line s as flow text, starting inside quote (0: in
-// none), and calls at with each flow indicator outside quotes — , : { } [ ] —
-// up to a comment. It returns the quote the line leaves open and where the
-// comment's `#` sits, len(s) for none. A quote opens only where a scalar
-// begins, so the apostrophe in a plain `don't` is text, and a doubled
-// apostrophe inside single quotes is a quote, not the close. It knows no tag,
-// anchor or block indicator: a quote behind one is taken for text, and a ` #`
-// inside that scalar for a comment. Do not teach it them: scanUses' last loop
-// searches a line as beforeCertainComment cuts it, not as this walk does, and
-// arm (c) accounts for no line that spells a uses key (spellsUsesKey), which
-// turns the misjudgements measured (DESIGN §7, limit iii) into could-not-run.
-// Nothing is claimed for a misjudged quote beyond those rows.
-func flowSyntax(s string, quote byte, at func(i int, c byte)) (open byte, comment int) {
-	begins := true
-	for i := 0; i < len(s); i++ {
-		c := s[i]
-		switch {
-		case quote == '"' && c == '\\':
-			i++
-		case quote == '\'' && c == '\'' && i+1 < len(s) && s[i+1] == '\'':
-			i++
-		case quote != 0:
-			if c == quote {
-				quote = 0
-			}
-		case c == '"' || c == '\'':
-			if begins {
-				quote = c
-			}
-			begins = false
-		case c == '#' && (i == 0 || s[i-1] == ' ' || s[i-1] == '\t'):
-			return quote, i
-		case strings.IndexByte(",:{}[]", c) >= 0:
-			at(i, c)
-			begins = c != '}' && c != ']'
-		case c != ' ' && c != '\t':
-			begins = false
+		for key, v := range scalarEntries(value) {
+			with[key] = append(with[key], v)
 		}
 	}
-	return quote, len(s)
-}
-
-// flowState is what a value's lines so far leave open: the bracket depth and
-// the quote they are inside.
-type flowState struct {
-	depth int
-	quote byte
-}
-
-func (f flowState) open() bool { return f.depth > 0 || f.quote != 0 }
-
-// flowOpen returns what f leaves open once line s is read after it.
-func flowOpen(s string, f flowState) flowState {
-	f.quote, _ = flowSyntax(s, f.quote, func(_ int, c byte) {
-		switch c {
-		case '[', '{':
-			f.depth++
-		case ']', '}':
-			f.depth--
-		}
-	})
-	return f
-}
-
-// flowEntries splits a flow mapping written whole on one line, `{ … }`, into
-// its entries, on the commas outside quotes (flowSyntax). flow is false for
-// anything else: no `{`, a `{` that does not close at the line's end, a
-// nested `{` or `[`, a quote left open.
-func flowEntries(s string) (entries []string, flow bool) {
-	if len(s) < 2 || s[0] != '{' || s[len(s)-1] != '}' {
-		return nil, false
-	}
-	s = s[1 : len(s)-1]
-	from, nested := 0, false
-	if quote, _ := flowSyntax(s, 0, func(i int, c byte) {
-		switch c {
-		case ',':
-			entries = append(entries, s[from:i])
-			from = i + 1
-		case ':':
-		default:
-			nested = true
-		}
-	}); quote != 0 || nested {
-		return nil, false
-	}
-	entries = append(entries, s[from:])
-	return slices.DeleteFunc(entries, func(e string) bool { return strings.TrimSpace(e) == "" }), true
-}
-
-// withEntry reads one `with:` entry, `key: value`, whose key is a plain
-// scalar or a quoted one without escapes — unquoted here, as YAML reads
-// `"binary"` as binary. value is trimmed, its comment not cut. ok is false
-// for any other entry: a merge key `<<`, a `?` key, a key carrying an anchor,
-// an alias or a tag, a quoted key with an escape, no `: ` at all.
-func withEntry(s string) (key, value string, ok bool) {
-	s = strings.TrimSpace(s)
-	var rest string
-	switch {
-	case s == "":
-		return "", "", false
-	case s[0] == '"' || s[0] == '\'':
-		end := strings.IndexByte(s[1:], s[0])
-		if end < 0 {
-			return "", "", false
-		}
-		key, rest = s[1:1+end], s[2+end:]
-		if strings.ContainsRune(key, '\\') || !strings.HasPrefix(rest, ":") {
-			return "", "", false // an escape, `''` included, is not a simple key
-		}
-		rest = rest[1:]
-		if rest != "" && rest[0] != ' ' && rest[0] != '\t' {
-			return "", "", false
-		}
-	case strings.IndexByte("-?:,[]{}#&*!|>%@`", s[0]) >= 0:
-		return "", "", false
-	default:
-		at := -1
-		for i := 0; i < len(s) && at < 0; i++ {
-			if s[i] == ':' && (i+1 == len(s) || s[i+1] == ' ' || s[i+1] == '\t') {
-				at = i
-			}
-		}
-		if at < 0 {
-			return "", "", false
-		}
-		key, rest = strings.TrimSpace(s[:at]), s[at+1:]
-		if key == "<<" {
-			return "", "", false
-		}
-	}
-	return key, strings.TrimSpace(rest), true
-}
-
-// withoutComment drops a trailing YAML comment from one line of a value: the
-// `#` flowSyntax stops at, so this cut and the flow readers that split on
-// flowSyntax cannot disagree about where a quoted scalar ends. Its own walk
-// opened a quote at any quote character, a plain scalar's apostrophe among
-// them; the next real quote then read as that one's close, a ` #` inside the
-// real scalar cut the line, and `- {name: don't, id: 'x #y', uses: …@main}`
-// read as zero references. Where flowSyntax misjudges a scalar's start, the
-// cut can land inside a real scalar: scanUses' last loop does not search
-// through this cut, and arm (c) does not account for a line that spells a uses
-// key, so the rows measured behind such a cut are reported unread (DESIGN §7,
-// limit iii); no other line is claimed.
-func withoutComment(v string) string {
-	if _, at := flowSyntax(v, 0, func(int, byte) {}); at < len(v) {
-		return strings.TrimSpace(v[:at])
-	}
-	return v
+	return with, 0
 }

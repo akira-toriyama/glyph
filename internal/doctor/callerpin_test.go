@@ -244,8 +244,8 @@ func TestCallerDeclarationBoundsMatchReleasedTags(t *testing.T) {
 		}
 		return after
 	}
-	grantsOf := func(body string) string {
-		declared, _ := callerGrants(body)
+	grantsText := func(body string) string {
+		declared, _, _ := grantsOf(t, body)
 		return fmt.Sprint(declared)
 	}
 	requiredOf := func(body string) string {
@@ -257,7 +257,7 @@ func TestCallerDeclarationBoundsMatchReleasedTags(t *testing.T) {
 		return fmt.Sprint(names)
 	}
 	for file, row := range reusableNeeds {
-		if got := newestDiffering(file, fmt.Sprint(needsOf(row)), grantsOf); got != row.After {
+		if got := newestDiffering(file, fmt.Sprint(needsOf(row)), grantsText); got != row.After {
 			t.Errorf("reusableNeeds[%q].After = %q, but the newest release whose %s declares other grants is %q — "+
 				"set After to it, or a caller pinned at a release this tree does not describe is judged by its grants",
 				file, row.After, file, got)

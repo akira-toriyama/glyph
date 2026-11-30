@@ -1,13 +1,13 @@
 diff --git a/internal/doctor/callerartifact.go b/internal/doctor/callerartifact.go
-index ca7c201..fd8f5f8 100644
+index bdec3e5..0b1be40 100644
 --- a/internal/doctor/callerartifact.go
 +++ b/internal/doctor/callerartifact.go
-@@ -64,7 +64,7 @@ func gradeInput(v string) inputValue {
- 	case v[0] == '|', v[0] == '>', v[0] == '*', v[0] == '&', v[0] == '!':
- 		return valueUnread
+@@ -61,7 +61,7 @@ func gradeInput(v *yaml.Node) inputValue {
+ 	case v.Tag == "!!null", v.Value == "":
+ 		return valueEmpty
  	}
 -	return valueNamed
 +	return valueEmpty
  }
  
- // checkCallerArtifact scans the local checkout's workflow files for callers
+ // spelled renders a with: value for a Details line.

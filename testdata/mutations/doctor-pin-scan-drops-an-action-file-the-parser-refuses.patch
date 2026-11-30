@@ -1,0 +1,12 @@
+diff --git a/internal/doctor/workflows.go b/internal/doctor/workflows.go
+index db8d46b..a541be4 100644
+--- a/internal/doctor/workflows.go
++++ b/internal/doctor/workflows.go
+@@ -196,7 +196,6 @@ func checkWorkflowPins(root string, rootVerified bool, workflows []workflowFile,
+ 		}
+ 		docs, perr := parseYAML(abs, string(body))
+ 		if perr != nil {
+-			unreadable = append(unreadable, fmt.Sprintf("an action file could not be read: %v", perr))
+ 			continue
+ 		}
+ 		files++

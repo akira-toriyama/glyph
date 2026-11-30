@@ -77,11 +77,13 @@ In v1 the leading `:code:` *was* the type; in v2 the sigil beside it is.
 the prior house convention, the one thing a post-squash history reader
 structurally cannot do, and the reason a self-built tool is justified.
 
-**The only permitted external dependencies are cobra, with its pflag, and
-go-toml.** Only permitted external dependencies: cobra (the CLI frame, per house
-pattern; its flag package pflag rides along as a direct require) and go-toml
-(the `glyph.toml` decoder). The v1 gitmoji spec dataset left with the embedded
-table.
+**The only permitted external dependencies are cobra, with its pflag, go-toml
+and the YAML parser.** Only permitted external dependencies: cobra (the CLI
+frame, per house pattern; its flag package pflag rides along as a direct
+require), go-toml (the `glyph.toml` decoder) and `go.yaml.in/yaml/v3` (what
+doctor reads workflow and action files with; §7, "The pin scan reads the YAML
+node tree a parser builds" has why a parser, and why that one). The v1 gitmoji
+spec dataset left with the embedded table.
 
 ## 2. Commit format
 
@@ -6001,125 +6003,112 @@ Whether the pin is the *latest* release is deliberately NOT checked:
 `glyph-pin-audit.yml` in `akira-toriyama/.github` already owns that question
 fleet-wide, and a second implementation would be a second source of truth.
 
-**The pin scan drops whole-line comments, skips block scalars and reads `uses:`
-only as a YAML key.** Whole-line comments are dropped, block scalars are skipped
-by indentation, `uses:` is only recognised as a YAML key — the line's own, or an
-entry of a one-line flow mapping — and its value is read as a plain scalar, a
-one-line block scalar or a flat flow-mapping entry, under the key plain or
-quoted (each a spelling GitHub Actions runs, at step and at job level:
-glyph-test-2 PR #32, 2026-11-24). The scan's trap is that a `uses:`-shaped line
-need not be an executing step: every reusable ships a COMMENTED caller stub
-containing `uses:` and a version that is never the live pin (glyph's own carry
-the `@vX.Y.Z` placeholder; scan comments and glyph reports that version as a
-pin, read the first match in a file and you read the comment instead of the real
-line), and a fleet-sync step *writes* stubs from a `run: |` heredoc, so the scan
-must skip block scalars whole or it fails a repository over text it emits rather
-than runs.
+**The pin scan reads the YAML node tree a parser builds, never the file's
+text.** `workflow-glyph-pins` and the three caller checks read each workflow and
+action file through `go.yaml.in/yaml/v3`, as nodes and never as decoded values:
+an alias is a node pointing at its anchor, a merge key `<<` is a key nothing
+merged, and a key written twice is two entries. A line reader came first, on two
+grounds: no dependency in the binary every fleet gate runs, and no second parser
+to part from the one Actions runs. Three inspections out of four then found it
+answering zero references, exit `0`, for valid YAML that ran glyph off a moving
+ref — a `\"` inside a double-quoted scalar, a quote character inside a plain
+one, a quote behind a tag or an anchor — because a reader of lines cannot know
+where a scalar begins. Each fix narrowed what the reader claimed, and v7.0.0
+shipped it naming three limits and two measured spellings that still answered
+zero (t-gmnv, t-tv6g).
 
-**The pin reader works on lines and is not a YAML parser.** It reads the
-spellings measured on GitHub (glyph-test-2 PRs #32 to #35) and answers
-could-not-run for the unread ones in those measurements and in its tests' rows;
-for any other spelling its aim is could-not-run over zero references, and it
-claims that only for the rows measured. It applies one rule and no list of
-spellings.
+**The parser is `go.yaml.in/yaml/v3`; v4 lost on how it reads `! <<`.** v3
+because cobra already requires its module (it stood in the module graph at
+v3.0.4 before doctor imported it), it has no dependency of its own, and its node
+keeps the line, the anchor and the tag a check reports by. v4.0.0, the module's
+current major, was measured beside it over 688 workflow files (2026-11-30, the
+t-tv6g inspection; both pass this package's tests, the wording of one refusal
+aside). It reads files v3 refuses — YAML 1.2's `\/` escape, an implicit key past
+1024 characters, text after a `...` marker — refuses one v3 reads, an alias of
+an anchor in an earlier document, and names the line of more of its refusals. It
+lost on six files: a plain `<<` behind the non-specific tag (`! <<`) is the
+merge key to v3 and to PyYAML and a string key to v4, so on v4 a caller behind
+one was judged by the keys it spells (the artifact check passed three callers
+whose written-out twins fail), and `binary: ! null` is null to v3 and the string
+`null` to v4. What GitHub reads there was not measured, and v3's is the reading
+the merge-key rule below was measured against. Moving to v4 means ruling those
+two readings first; the reader's tests judge the rest.
 
-**A pin-scan reference is accounted for only in the three places (a) to (c).** A
-reference is a token of a reference's shape — the repository as the scan
-compares it, followed by `@…` or `/…@…` — outside a comment. It is accounted for
-when it is (a) the value of a `uses:` read as above, or one the scan reports
-unread at that `uses:` itself: an anchor (`&a`) or a tag (`!!str`) on the value,
-an explicit `? uses` key with its value on the `:` line, a block or flow value
-read any other way, a value on the line(s) below an empty `uses:` (valid YAML;
-whether Actions runs it is unmeasured); (b) text inside a block scalar under a
-key other than `uses` whose header line carries no anchor; or (c) on a
-`key: value` line whose key is not `uses` and whose value carries no anchor,
-when that line, cut only at a certain comment, does not spell a `uses` key (the
-word `uses`, bare or in one pair of quotes, then optional spaces and a colon)
-and holds no reference before its first key colon (a colon followed by
-whitespace or ending the line), or holds no reference and no such colon. A
-one-line flat flow mapping is held to (c) as one line: one on which a glyph
-`uses:` was read is accounted for whole although it spells a `uses` key
-(`- {uses: …@v4.0.0, name: '…@main'}`, row m7a: one reference; r3s-ii, and
-r3j-ii at job level), unless an entry holds a reference behind an anchor
-(`name: &a '…@main'`, rows r3s-i and r3j-i: could-not-run); one on which none
-was read and that spells a `uses` key is not (row m7b).
+**A pin-scan reference is a scalar under a `uses` key, in any mapping of the
+file; nothing else is one.** A reference is a scalar in the value of a mapping
+entry keyed `uses`, in any mapping of any document, whose text names the glyph
+repository. The parser says what the key and the value are, so every spelling
+GitHub Actions was measured running is read as the one it is: the key plain,
+quoted or explicit (`? uses`); the value plain, quoted, a block scalar or an
+entry of a flow mapping on one line or several; behind an anchor or a tag; an
+alias, resolved to its anchor and reported at the `uses` key that runs it
+(glyph-test-2 PRs #32 to #35, 2026-11-24, each at step and at job level;
+`TestScanUsesReadsEverySpellingTheParserDoes`). The scan's trap is that a
+`uses:`-shaped line need not be an executing step: every reusable ships a
+COMMENTED caller stub containing `uses:` and a version that is never the live
+pin (glyph's own carry the `@vX.Y.Z` placeholder; read comments and glyph
+reports that version as a pin), and a fleet-sync step *writes* stubs from a
+`run: |` heredoc. Neither needs a rule of its own: a comment is no node, and the
+heredoc is the text of one scalar under `run`. Glyph-shaped text anywhere else —
+another key's value, a mapping key, a list item, an anchor no `uses` aliases —
+is no reference and no gap either
+(`TestScanUsesReadsNoReferenceOutsideAUsesValue`); the line reader answered
+could-not-run, exit `4`, over text nothing ran.
 
-**A pin-scan line (c) refuses for spelling a `uses` key is reported with both
-ways out.** A line (c) refuses for spelling a `uses` key is reported with that
-reason and both ways out: a reference a step or a job runs is written as a
-one-line `uses:` value, and text clears as the text of a block scalar under its
-key or, in a comment, as a whole-line comment.
+**A `uses` whose value is a collection has every scalar in it judged.** GitHub
+takes a string there; whether it refuses a file whose `uses` is a sequence or a
+mapping was never measured, and judging every scalar under the key claims
+nothing about that: `uses: [akira-toriyama/glyph/…@main]` fails as a moving ref
+rather than passing as zero references (mutation row
+`doctor-pin-scan-reads-a-collection-under-uses-as-absent`). For the same reason
+every document of a file is read, and every entry of a key written twice — a
+`uses`, a `with:` and an input of it alike: which one a workflow parser keeps is
+not doctor's to guess, and graded by its last entry alone, `binary: probe` above
+`binary: ''` passed as naming nothing (mutation rows
+`doctor-yaml-reads-only-the-first-of-a-key-written-twice` and
+`doctor-caller-artifact-grades-only-the-last-of-an-input-written-twice`).
 
-**A pin-scan anchor is `&name` where a node starts.** An anchor is `&name` where
-a node starts (after the key's colon, a list dash, `[`, `{` or `,`, with at most
-a tag before the value); `&name` inside a plain scalar's text is not one.
+**A file the parser refuses is could-not-run in every workflow check, never
+searched as text.** The detail names the path and carries the parser's own
+error. What GitHub does with such a file is not doctor's to guess, and a search
+of its text for references is the line reader again; a file doctor's parser
+refuses and GitHub's accepts is loud at `4`, never a silent pass. A defect
+observed in a file that parses still fails beside it
+(`TestAFileTheParserRefusesIsUnreadNeverSearched`; mutation rows
+`doctor-yaml-reads-a-file-the-parser-refuses-as-empty` and
+`doctor-pin-scan-drops-an-action-file-the-parser-refuses`). The price is the
+parser's own strictness. Refused, measured 2026-11-30: a tab in indentation or
+before a whole-line comment, an alias no anchor defines, `if: >0` (a block
+scalar header whose indentation indicator is 0), and two things YAML 1.2 allows:
+a `%YAML 1.2` directive (the parser takes 1.1 alone) and the `\/` escape in a
+double-quoted scalar. The line reader answered such a file from its lines: a
+moving ref below `if: >0` or behind a `%YAML 1.2` directive was exit `3` at
+v7.0.0 and is `4` now.
 
-**A token the pin scan cannot account for is could-not-run, never zero
-references.** Any other token is a reference doctor does not read:
-could-not-run, never zero references, quoting its line. `workflow-glyph-pins`
-always answers so; each caller check, which never passes over a call it did not
-read, answers so when that line names `.github/workflows/` or does not hold the
-reference whole (a step's action reference calls no reusable and is the pin
-check's alone).
+**Doctor's parser is not GitHub's, and the one difference measured is the merge
+key.** The two are different programs. On the spellings above they read the same
+files alike; they part on one: Actions refused a merge key `<<` at job and at
+step level, in block and in flow form (PR #35), where the YAML parser tags a
+plain `<<` and merges nothing into the node tree. Doctor merges nothing either.
+The pin scan needs no rule for it — a `uses` a merge key would hand a job is
+read where it is written, at its anchor — and the caller checks answer
+could-not-run ("A call read through a merge key", below). No other difference
+between the two parsers was measured, so none is claimed absent: a file they
+read differently is the limit of this design, and no test here holds it.
 
-**Aliases are neither resolved nor inspected by the pin scan.** Aliases are
-neither resolved nor inspected: a reference an alias (`*a`) hands to a `uses:`
-has its text at the anchor, an anchored node is never accounted for, and that
-line is the one reported — so an alias of another action's anchor reports
-nothing.
-
-**What Actions was measured running are examples of the pin-scan rule, not its
-definition.** What Actions was measured running are examples of the rule, not
-its definition: a value carrying an anchor or a tag and an alias of an anchor
-set on an earlier `uses:` value or under the top-level `env:`, each at step and
-at job level, and at step level an explicit `? uses` key and an anchor inside a
-flow-mapped step (glyph-test-2 PR #33, 2026-11-24); a reference on the line
-after its `uses` key's line — after an anchor, a tag, a tagged or anchored block
-header, or an explicit key's `:` (PR #34); and an alias of a whole job or step,
-which needs no rule, since the anchored job or step is ordinary block YAML the
-scan reads where it is written (PR #35, where Actions also refused the merge key
-`<<` at job and at step level, in block and in flow form).
-
-**The pin scan has three limits: line-bound text, escaped references, misjudged
-quotes.** (i) The scan works on lines, so glyph-shaped text on a line (a)–(c)
-cannot place is reported as a reference doctor does not read although Actions
-runs nothing there: a continuation line of a scalar that spans lines, quoted or
-plain; a line of a flow collection that spans lines and holds no `uses`; a
-keyless list item; and a trailing comment behind a quote character, on a line
-the reader does not otherwise account for (`- "x" # …@main`, row h5) — the
-reader cannot vouch for a `#` that follows a quote character, so on such a line
-it takes a comment only from a `#` that starts the line or follows whitespace
-with no quote character before it — each clears on a `key: value` line of its
-own (c) that spells no `uses` key, or inside a block scalar under a key (b); a
-reference that is a mapping key (`env:` over `  …@v6.1.0: pinned`), which stands
-before its line's first key colon and clears as the value of a key (`with:` over
-a `pin:` line holding the reference, row N4; the mapping key is row z1); and a
-`uses` key spelled where no step or job reads one: inside a one-line value of
-another key (`- run: 'echo "uses: …@main"'`, row g1q;
-`- run: '? uses : …@v6.1.0'`, row f06; an action's
-`description: 'add uses: …@v6.1.0 to your workflow'`, row g2), which clears only
-as the text inside a block scalar under its key (b); in a comment behind a quote
-character on a `key: value` line (`- name: "x" # uses: …@main`, row p4a3), which
-clears as a whole-line comment (row p4a2) or with no quote character before its
-`#` (row p4a); and in a flat flow mapping on which no glyph `uses:` was read
-(`- {uses: actions/checkout@v4, name: '…@main'}`, row m7b), which clears with
-the reference on a `key: value` line of its own (row m7c). (ii) A reference a
-double-quoted scalar assembles with escapes has no token in the text, so doctor
-does not see it (row lii-a). A `uses:` value a line continuation assembles
-(`- uses: "…/actions/\` over `install@main"`, row lii-b) is read up to the
-backslash and failed as naming no ref at all: the verdict is a failure, and the
-detail's "no ref" is not what the file says. (iii) The scanner that finds where
-a flow value or a comment ends takes a quote behind a tag or an anchor for text
-and opens one after any colon, so it can misplace either end and hide a `uses`
-entry from (a); (c) vouching for no line that spells a `uses` key or holds a
-reference before its first key colon, and the last loop searching a line cut
-only at a certain comment, turn the measured cases (rows w01–w04, w06–w12,
-t1–t4, L3, L4 and L7) into could-not-run. Two measured rows still answer zero
-references: a multi-line flow mapping whose quoted scalar runs onto a line where
-a `#` follows with no quote character before it, so the certain-comment cut
-removes the `uses` entry behind it (`- {name: !!str 'a}` over
-`    b # c', uses: …@main}`, row L1, and its job twin, row L2). For a misjudged
-quote the reader claims nothing beyond those rows.
+**A `uses` value is read with each run of whitespace as one space, and
+whitespace inside its ref is a failure of its own.** A literal block scalar
+(`uses: |`) keeps a trailing line break that Actions drops (PR #32), so the ends
+of the value carry no whitespace when it is judged, and a line break inside it
+is a space, which keeps a Details line one line (mutation row
+`doctor-pin-scan-keeps-the-line-break-of-a-literal-block-uses`). A ref that
+still holds whitespace is no git ref, and is failed as that, never called a
+moving one (mutation row
+`doctor-pin-problem-calls-a-ref-holding-whitespace-a-moving-ref`): YAML folds a
+plain scalar written over two lines, so `uses: …@v7.0.0` above a deeper line
+`more` is the one string `…@v7.0.0 more`. The line reader read the value up to
+the whitespace and passed that pin (measured with the v7.0.0 reader,
+2026-11-30).
 
 **The pin scan's owner/repo match is case-insensitive because GitHub's
 resolution is.** `Akira-Toriyama/glyph/…@main` executes, and a case-sensitive
@@ -6247,32 +6236,53 @@ string and is named, run 43690585767; mutation rows
 `doctor-caller-artifact-fails-an-empty-input` and
 `doctor-caller-artifact-fails-a-spelled-null`).
 
-**The `with:` reader reads two forms of `with:` and no other.** The reader reads
-two forms of `with:` and no other: a block of `key: value` lines, each key a
-plain scalar or a simply quoted one (`"binary"` is the key binary), and a flow
-mapping that opens and closes on the `with:` line, split on the commas outside
-quotes. Anything else — an alias, an anchor or a tag on `with:`, a `{` closing
-on a later line, a nested collection, a merge key, a `?` key — is `unknown` here
-and in the inputs check wherever the pinned release requires an input (where it
-requires none, `with:` is not read), and in a file that is valid YAML never a
-key set either way: read as text, a quoted key and `with: *w` passed callers
-that name `binary` as YAML reads them
-(`TestJobWithReadsTheFormsItNamesAndNoOther`). The job's own keys are read the
-same way, so `with  :` and `"with":` are `with`.
+**The caller checks read a call's job from the pin scan's node tree.** A call is
+a mapping whose `uses` names a file under glyph's `.github/workflows/` — the pin
+scan's own answer, so no caller check reads a call the others do not — and its
+`with:` is that mapping's `with` entry: its keys as YAML reads them (`"binary"`
+is the key binary), in block or flow form, an alias resolved to its anchor.
+`permissions:` is read the same way, wherever a mapping holds the key. A job
+written as a flow mapping is the mapping its block twin is
+(`TestCallerChecksJudgeACallHoweverItIsSpelled`: each spelling graded against
+the plain control, which all three checks fail). The line reader read two forms
+of `with:` and answered could-not-run for every other and for every flow-mapped
+job; before that, read as text, a quoted key and `with: *w` passed callers that
+name `binary`, and a flow-mapped `write-all` caller failed as granting nothing.
 
-**Each `with:` line's comment is cut before a continuation line joins.** Under
-`binary: # which tool` the next line is the value, and read behind the comment
-it passed a caller the reusable refused (run 43689423925,
-`TestJobWithDropsEachLinesCommentBeforeTheFold`; mutation rows
-`doctor-caller-with-value-folds-behind-its-key-comment` and
-`doctor-caller-with-flow-line-keeps-its-comment`).
+**A call read through a merge key is could-not-run in every caller check.** A
+merge key `<<` in the calling job's mapping, in its `with:` or in a
+`permissions:` mapping — whose grants are unioned over the file, so one such
+block leaves every call in it unread — is `unknown`: GitHub refused the key
+where it was measured, the parser merges nothing, and the keys doctor would
+judge are not the ones the anchor holds. Only a plain `<<` is one, written out
+or reached through an alias of an anchored `<<` (`*mk : *w`, which PyYAML merges
+through); a quoted `"<<"` is a string key. The job's own merge key is weighed
+before the no-`permissions:`-block exemption, which speaks for the calls doctor
+read (`TestAMergeKeyIsCouldNotRunInEveryCallerCheck`,
+`TestCallerPermissionsWeighsAMergeKeyBeforeTheExemption`; mutation rows
+`doctor-caller-checks-judge-a-job-through-its-merge-key`,
+`doctor-caller-with-reads-through-a-merge-key`,
+`doctor-caller-perms-reads-grants-through-a-merge-key`,
+`doctor-yaml-takes-a-quoted-key-for-a-merge-key` and
+`doctor-yaml-reads-an-aliased-merge-key-as-a-plain-key`). Where the pinned
+release requires no input the inputs check does not read `with:` at all, so a
+merge key there is no gap for it.
 
-**A `with:` value the checkout does not hold is `unknown`.** A value the
-checkout does not hold — a `${{ }}` expression, a block scalar, an alias, a
-value carrying an anchor or a tag (`&b ""` and `!!null` are empty) — is
-`unknown`, the grade both other caller checks give what they cannot read, with a
-non-empty literal beside it still failing (mutation row
-`doctor-caller-artifact-fails-an-expression`).
+**A `with:` value is graded as the scalar YAML reads; one the checkout does not
+hold is `unknown`.** The value is the parser's: a comment is no part of it
+wherever it sits — under `binary: # which tool` the next line is the value, and
+read behind the comment it passed a caller the reusable refused (run
+43689423925, `TestJobWithHandsTheValueYAMLReads`) — a block scalar's value is
+its text, and an alias is its anchor's node. Empty is YAML null (the absent
+value and the four spellings measured, which are the plain scalars the parser
+resolves to `!!null`) or an empty string. `unknown`, the grade both other caller
+checks give what they cannot read, is a value the checkout does not hold: a `${{
+}}` expression, a value under an explicit tag (what GitHub hands an input
+written `!!null probe` was never measured) and a collection, with a non-empty
+literal beside it still failing (mutation rows
+`doctor-caller-artifact-fails-an-expression`,
+`doctor-caller-artifact-grades-a-value-under-an-explicit-tag` and
+`doctor-caller-artifact-grades-a-collection-as-empty`).
 
 **The artifact check has no pin rule: the artifact pair is wrong at every pin.**
 No pin rule: one artifact has no line to attach to at any release, so the pair

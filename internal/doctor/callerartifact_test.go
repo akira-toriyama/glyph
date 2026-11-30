@@ -159,10 +159,10 @@ func TestCallerArtifactOutcomes(t *testing.T) {
 			cfg: packages, want: StatusUnknown, wantDetail: "with app",
 		},
 		{
-			name: "a block scalar is text this reader does not read",
+			name: "a block scalar holding an expression is one too",
 			files: map[string]string{".github/workflows/release.yml": callerWith("release.yml",
 				"    with:\n      binary: >-\n        ${{ vars.RELEASE_BINARY }}\n")},
-			cfg: packages, want: StatusUnknown, wantDetail: "with binary: >-",
+			cfg: packages, want: StatusUnknown, wantDetail: "with binary: ${{ vars.RELEASE_BINARY }}",
 		},
 		{
 			name: "a named artifact beside an expression still fails",
@@ -188,49 +188,49 @@ func TestCallerArtifactOutcomes(t *testing.T) {
 			cfg:   packages, want: StatusFail, wantDetail: "with binary,",
 		},
 		{
-			name:  "a flow mapping that closes on a later line is unread",
+			name:  "a flow mapping that closes on a later line",
 			files: map[string]string{".github/workflows/release.yml": callerWith("release.yml", "    with: {\n      binary: probe\n    }\n")},
-			cfg:   packages, want: StatusUnknown, wantDetail: "does not read: job j, line 7 `with: {`",
+			cfg:   packages, want: StatusFail, wantDetail: "with binary,",
 		},
 		{
-			name:  "an alias for with: is unread",
+			name:  "an alias for with: names what its anchor does",
 			files: map[string]string{".github/workflows/release.yml": callerWith("release.yml", "    env: &w { binary: probe }\n    with: *w\n")},
-			cfg:   packages, want: StatusUnknown, wantDetail: "does not read: job j, line 8 `with: *w`",
+			cfg:   packages, want: StatusFail, wantDetail: "with binary,",
 		},
 		{
-			name:  "an anchored flow with: is unread",
+			name:  "an anchored flow with:",
 			files: map[string]string{".github/workflows/release.yml": callerWith("release.yml", "    with: &w { binary: probe }\n")},
-			cfg:   packages, want: StatusUnknown, wantDetail: "line 7 `with: &w { binary: probe }`",
+			cfg:   packages, want: StatusFail, wantDetail: "with binary,",
 		},
 		{
-			name:  "a tagged flow with: is unread",
+			name:  "a tagged flow with:",
 			files: map[string]string{".github/workflows/release.yml": callerWith("release.yml", "    with: !!map { binary: probe }\n")},
-			cfg:   packages, want: StatusUnknown, wantDetail: "line 7 `with: !!map { binary: probe }`",
+			cfg:   packages, want: StatusFail, wantDetail: "with binary,",
 		},
 		{
-			name:  "a merge key is unread",
-			files: map[string]string{".github/workflows/release.yml": callerWith("release.yml", "    with:\n      <<: *x\n      dry-run: false\n")},
-			cfg:   packages, want: StatusUnknown, wantDetail: "line 8 `<<: *x`",
+			name:  "a merge key is not merged, and not read",
+			files: map[string]string{".github/workflows/release.yml": callerWith("release.yml", "    env: &x { binary: probe }\n    with:\n      <<: *x\n      dry-run: false\n")},
+			cfg:   packages, want: StatusUnknown, wantDetail: "through a mapping that holds a merge key `<<` (line 9)",
 		},
 		{
-			name:  "a ? key is unread",
+			name:  "a ? key is the key it spells",
 			files: map[string]string{".github/workflows/release.yml": callerWith("release.yml", "    with:\n      ? binary\n      : probe\n")},
-			cfg:   packages, want: StatusUnknown, wantDetail: "line 8 `? binary`",
+			cfg:   packages, want: StatusFail, wantDetail: "with binary,",
 		},
 		{
-			name:  "a key carrying an anchor is unread",
+			name:  "a key carrying an anchor is that key",
 			files: map[string]string{".github/workflows/release.yml": callerWith("release.yml", "    with:\n      &k binary: probe\n")},
-			cfg:   packages, want: StatusUnknown, wantDetail: "line 8 `&k binary: probe`",
+			cfg:   packages, want: StatusFail, wantDetail: "with binary,",
 		},
 		{
-			name:  "a nested collection in the flow form is unread",
+			name:  "a nested collection in the flow form beside the artifact",
 			files: map[string]string{".github/workflows/release.yml": callerWith("release.yml", "    with: { tags: [a, b], binary: probe }\n")},
-			cfg:   packages, want: StatusUnknown, wantDetail: "line 7",
+			cfg:   packages, want: StatusFail, wantDetail: "with binary,",
 		},
 		{
-			name:  "an alias value is a value the checkout does not hold",
+			name:  "an alias of an empty anchor names no artifact",
 			files: map[string]string{".github/workflows/release.yml": callerWith("release.yml", "    env:\n      E: &e \"\"\n    with:\n      binary: *e\n")},
-			cfg:   packages, want: StatusUnknown, wantDetail: "with binary: *e",
+			cfg:   packages, want: StatusPass,
 		},
 		{
 			name:  "a comma inside quotes splits no flow entry",
@@ -243,9 +243,9 @@ func TestCallerArtifactOutcomes(t *testing.T) {
 			cfg:   packages, want: StatusFail, wantDetail: "with binary,",
 		},
 		{
-			name:  "a literal block scalar is unread",
+			name:  "a literal block scalar's text is the value",
 			files: map[string]string{".github/workflows/release.yml": callerWith("release.yml", "    with:\n      binary: |\n        probe\n")},
-			cfg:   packages, want: StatusUnknown, wantDetail: "with binary: |",
+			cfg:   packages, want: StatusFail, wantDetail: "with binary,",
 		},
 		{
 			name:  "an empty quoted value behind a comment",
@@ -258,19 +258,19 @@ func TestCallerArtifactOutcomes(t *testing.T) {
 			cfg:   packages, want: StatusFail, wantDetail: "with binary,",
 		},
 		{
-			name:  "an anchored literal is a value this reader does not resolve",
+			name:  "an anchored literal is the literal",
 			files: map[string]string{".github/workflows/release.yml": callerWith("release.yml", "    with:\n      binary: &b probe\n")},
-			cfg:   packages, want: StatusUnknown, wantDetail: "with binary: &b probe",
+			cfg:   packages, want: StatusFail, wantDetail: "with binary,",
 		},
 		{
-			name:  "an anchored empty value is unread, not named (YAML reads empty)",
+			name:  "an anchored empty value names no artifact",
 			files: map[string]string{".github/workflows/release.yml": callerWith("release.yml", "    with:\n      binary: &b \"\"\n")},
-			cfg:   packages, want: StatusUnknown, wantDetail: "with binary: &b \"\"",
+			cfg:   packages, want: StatusPass,
 		},
 		{
-			name:  "a tagged null is unread, not named (YAML reads empty)",
+			name:  "a value under an explicit tag is unread: GitHub's reading of it is unmeasured",
 			files: map[string]string{".github/workflows/release.yml": callerWith("release.yml", "    with:\n      binary: !!null\n")},
-			cfg:   packages, want: StatusUnknown, wantDetail: "with binary: !!null",
+			cfg:   packages, want: StatusUnknown, wantDetail: "with binary: !!null —",
 		},
 		{
 			name:  "a job key spelled `with  :` is with",
@@ -318,12 +318,12 @@ func TestCallerArtifactOutcomes(t *testing.T) {
 			cfg:   packages, want: StatusFail, wantDetail: "with binary,",
 		},
 		{
-			name: "a named artifact beside an unread with: still fails",
+			name: "a named artifact beside a with: read through a merge key still fails",
 			files: map[string]string{
-				".github/workflows/release.yml": callerWith("release.yml", "    with: *w\n"),
+				".github/workflows/release.yml": callerWith("release.yml", "    env: &w { binary: probe }\n    with:\n      <<: *w\n"),
 				".github/workflows/second.yml":  callerWith("release.yml", "    with:\n      app: MyApp\n"),
 			},
-			cfg: packages, want: StatusFail, wantDetail: "with a with: doctor does not read: job j, line 7 `with: *w`",
+			cfg: packages, want: StatusFail, wantDetail: "through a mapping that holds a merge key `<<` (line 9)",
 		},
 		{
 			name:  "a flow sequence closing at the job's indent is that key's value",
@@ -411,14 +411,26 @@ func TestCallerArtifactOutcomes(t *testing.T) {
 			cfg:   packages, want: StatusFail, wantDetail: "with binary,",
 		},
 		{
-			name:  "a bracket that never closes swallows the with: below it: unread",
-			files: map[string]string{".github/workflows/release.yml": callerWith("release.yml", "    needs: [\n      a\n    with:\n      binary: probe\n")},
-			cfg:   packages, want: StatusUnknown, wantDetail: "does not read: job j, line 7 `needs: [`",
+			// Which entry a workflow parser keeps of a key written twice is not
+			// doctor's to guess: the last one alone passed this caller.
+			name:  "an input written twice, named and then empty, is named",
+			files: map[string]string{".github/workflows/release.yml": callerWith("release.yml", "    with:\n      binary: probe\n      binary: ''\n")},
+			cfg:   packages, want: StatusFail, wantDetail: "with binary,",
 		},
 		{
-			name:  "a quote that never closes swallows the with: below it: unread",
+			name:  "an input written twice, empty and then named, is named",
+			files: map[string]string{".github/workflows/release.yml": callerWith("release.yml", "    with:\n      binary: ''\n      binary: probe\n")},
+			cfg:   packages, want: StatusFail, wantDetail: "with binary,",
+		},
+		{
+			name:  "a bracket that never closes is a file the parser refuses",
+			files: map[string]string{".github/workflows/release.yml": callerWith("release.yml", "    needs: [\n      a\n    with:\n      binary: probe\n")},
+			cfg:   packages, want: StatusUnknown, wantDetail: "is not YAML doctor can parse: yaml: line ",
+		},
+		{
+			name:  "a quote that never closes is a file the parser refuses",
 			files: map[string]string{".github/workflows/release.yml": callerWith("release.yml", "    name: \"a\n    with:\n      binary: probe\n")},
-			cfg:   packages, want: StatusUnknown, wantDetail: "does not read: job j, line 7 `name: \"a`",
+			cfg:   packages, want: StatusUnknown, wantDetail: "is not YAML doctor can parse: yaml: line ",
 		},
 		{
 			name: "glyph.toml not loaded is could-not-run, never a verdict",

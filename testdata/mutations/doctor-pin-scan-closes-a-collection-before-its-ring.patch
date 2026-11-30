@@ -1,0 +1,13 @@
+diff --git a/internal/doctor/workflows.go b/internal/doctor/workflows.go
+index db8d46b..306b61a 100644
+--- a/internal/doctor/workflows.go
++++ b/internal/doctor/workflows.go
+@@ -386,7 +386,7 @@ func (w *refWalk) under(n *yaml.Node) (glyph []*yaml.Node, low int) {
+ 			}
+ 		}
+ 	}
+-	if low < at {
++	if low < at && false {
+ 		return glyph, low
+ 	}
+ 	// n is the first-met member of its ring: everything above it on the stack

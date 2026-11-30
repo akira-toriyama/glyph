@@ -19,6 +19,8 @@ import (
 	"slices"
 	"strings"
 
+	"go.yaml.in/yaml/v3"
+
 	"github.com/akira-toriyama/glyph/v7/internal/config"
 )
 
@@ -39,33 +41,40 @@ const (
 	// 43689421291; `Null` and `NULL`, 43690575673), or an empty quoted scalar
 	// (run 42450511719, `binary: ""`). Quoted, a null spelling is a non-empty
 	// string (run 43690585767: `'~'` and `"null"` reached the job as `~` and
-	// `null`).
+	// `null`). The parser resolves exactly those five plain spellings to
+	// !!null, and an alias of one is that node.
 	valueEmpty inputValue = iota
 	// valueNamed is a non-empty literal: the reusable refuses it.
 	valueNamed
 	// valueUnread is a value a checkout does not hold: an expression GitHub
-	// evaluates at run time, a block scalar, whose text this reader does not
-	// read, an alias, whose anchor it does not follow (`*e` over `&e ""` is
-	// no value; PyYAML), or a value carrying an anchor or a tag, which this
-	// reader does not resolve (`&b ""` and `!!null` are no value).
+	// evaluates at run time, a value under an explicit tag (`!!null x`, whose
+	// reading by GitHub is unmeasured), or a collection, which no string input
+	// is.
 	valueUnread
 )
 
-// nullSpellings are the plain scalars GitHub's workflow parser reads as YAML
-// null, besides the absent value.
-var nullSpellings = []string{"~", "null", "Null", "NULL"}
-
-// gradeInput grades one value as jobWith returns it.
-func gradeInput(v string) inputValue {
+// gradeInput grades one with: value, alias resolved (jobWith).
+func gradeInput(v *yaml.Node) inputValue {
 	switch {
-	case strings.Contains(v, "${{"):
+	case v.Kind != yaml.ScalarNode, v.Style&yaml.TaggedStyle != 0, strings.Contains(v.Value, "${{"):
 		return valueUnread
-	case v == "", v == `""`, v == `''`, slices.Contains(nullSpellings, v):
+	case v.Tag == "!!null", v.Value == "":
 		return valueEmpty
-	case v[0] == '|', v[0] == '>', v[0] == '*', v[0] == '&', v[0] == '!':
-		return valueUnread
 	}
 	return valueNamed
+}
+
+// spelled renders a with: value for a Details line.
+func spelled(v *yaml.Node) string {
+	switch {
+	case v.Kind == yaml.MappingNode:
+		return "a mapping"
+	case v.Kind != yaml.ScalarNode:
+		return "a sequence"
+	case v.Style&yaml.TaggedStyle != 0:
+		return strings.TrimSpace(v.Tag + " " + strings.TrimSpace(v.Value))
+	}
+	return strings.TrimSpace(v.Value)
 }
 
 // checkCallerArtifact scans the local checkout's workflow files for callers
@@ -98,47 +107,36 @@ func checkCallerArtifact(root string, rootVerified bool, workflows []workflowFil
 	}
 
 	callers := 0
-	var findings, unevaluated, unreadUses, flowCalls, unreadWith, unreadable []string
-	var keyed bool
+	var findings, unevaluated, merged, unreadable []string
 	for _, f := range workflows {
 		if f.Err != nil {
 			unreadable = append(unreadable, f.unreadableLine())
 			continue
 		}
-		lines := strings.Split(f.Body, "\n")
-		calls, unread, k := reusablesCalled(f.Name, f.Body)
-		unreadUses = append(unreadUses, unread...)
-		keyed = keyed || k
-		for _, call := range calls {
+		for _, call := range reusablesCalled(f.Docs) {
 			if !strings.EqualFold(call.Reusable, "release.yml") {
 				continue
 			}
 			callers++
-			if call.Flow {
-				flowCalls = append(flowCalls, flowCallLine(f.Name, call))
-				continue
-			}
-			with, unread := jobWith(lines, call.Line)
-			if unread != "" {
-				unreadWith = append(unreadWith, withUnreadLine(f.Name, call, unread))
+			with, at := jobWith(call.Job)
+			if at != 0 {
+				merged = append(merged, mergeKeyLine(f.Name, call, at))
 				continue
 			}
 			for _, input := range artifactInputs {
-				value, named := with[input]
-				if !named {
-					continue
-				}
-				switch gradeInput(value) {
-				case valueNamed:
-					findings = append(findings, fmt.Sprintf(
-						".github/workflows/%s calls %s@%s with %s, and this repository declares %d [[packages]] line(s)",
-						f.Name, call.Reusable, call.Ref, input, len(cfg.Packages)))
-				case valueUnread:
-					unevaluated = append(unevaluated, fmt.Sprintf(
-						".github/workflows/%s calls %s@%s with %s: %s — a value this checkout does not hold",
-						f.Name, call.Reusable, call.Ref, input, value))
-				case valueEmpty:
-					// "" at run time: the reusable's condition is false for it.
+				for _, value := range with[input] {
+					switch gradeInput(value) {
+					case valueNamed:
+						findings = append(findings, fmt.Sprintf(
+							".github/workflows/%s calls %s@%s with %s, and this repository declares %d [[packages]] line(s)",
+							f.Name, call.Reusable, call.Ref, input, len(cfg.Packages)))
+					case valueUnread:
+						unevaluated = append(unevaluated, fmt.Sprintf(
+							".github/workflows/%s calls %s@%s with %s: %s — a value this checkout does not hold",
+							f.Name, call.Reusable, call.Ref, input, spelled(value)))
+					case valueEmpty:
+						// "" at run time: the reusable's condition is false for it.
+					}
 				}
 			}
 		}
@@ -147,7 +145,7 @@ func checkCallerArtifact(root string, rootVerified bool, workflows []workflowFil
 	if len(findings) > 0 {
 		c.Status = StatusFail
 		c.Observed = fmt.Sprintf("%d artifact input(s) across the %d workflow file(s) that call release.yml", len(findings), callers)
-		c.Details = slices.Concat(findings, unevaluated, unreadUses, flowCalls, unreadWith, unreadable)
+		c.Details = slices.Concat(findings, unevaluated, merged, unreadable)
 		c.Message = "a repository that declares [[packages]] keeps one rolling draft per line, and `app` / `binary` name one " +
 			"artifact for one draft — there is no line it would attach to, so release.yml refuses the run, and it stays " +
 			"red on every push until the input goes"
@@ -159,37 +157,18 @@ func checkCallerArtifact(root string, rootVerified bool, workflows []workflowFil
 	if len(unevaluated) > 0 {
 		c.Status = StatusUnknown
 		gaps := []string{fmt.Sprintf("%d artifact input(s) set from a value this checkout does not hold", len(unevaluated))}
-		why := []string{"release.yml refuses an artifact input by its value at run time, and an expression, a block " +
-			"scalar or an alias is not a value doctor reads"}
+		why := []string{"release.yml refuses an artifact input by its value at run time, and an expression, a value " +
+			"under an explicit tag or a collection is not a value doctor reads"}
 		fixes := []string{"write the input as a literal, or drop it — a value that is non-empty at run time is refused " +
 			"on this repository"}
-		if len(unreadUses) > 0 {
-			gaps = append(gaps, fmt.Sprintf("%d %s reference(s) whose uses: doctor does not read", len(unreadUses), glyphRepo))
-			why = append(why, usesUnreadWhy)
-			fixes = append(fixes, callerUnreadFixFor(keyed))
-		}
-		if len(flowCalls) > 0 {
-			gaps = append(gaps, fmt.Sprintf("%d glyph reusable call(s) in a job written as a flow mapping", len(flowCalls)))
-			why = append(why, flowCallWhy)
-			fixes = append(fixes, flowCallFix)
-		}
-		if len(unreadWith) > 0 {
-			gaps = append(gaps, fmt.Sprintf("%d caller(s) whose with: doctor does not read", len(unreadWith)))
-			why = append(why, withUnreadWhy)
-			fixes = append(fixes, withUnreadFix)
-		}
-		if len(unreadable) > 0 {
-			gaps = append(gaps, fmt.Sprintf("%d workflow file(s) could not be read", len(unreadable)))
-			why = append(why, "a file doctor cannot read could hold any caller")
-			fixes = append(fixes, "fix the file permissions and re-run")
-		}
+		gaps, why, fixes = unreadCallers(gaps, why, fixes, merged, unreadable)
 		c.Observed = strings.Join(gaps, "; ") + "; no caller names an artifact outright"
 		c.Message = strings.Join(why, ", and ") + " — " + death + " is unverified here, not verified"
 		c.Fix = strings.Join(fixes, "; ")
-		c.Details = slices.Concat(unevaluated, unreadUses, flowCalls, unreadWith, unreadable)
+		c.Details = slices.Concat(unevaluated, merged, unreadable)
 		return c
 	}
-	if unverifiedCallers(&c, nil, nil, unreadUses, keyed, flowCalls, unreadWith, unreadable, death, "no judged caller names an artifact input") {
+	if unverifiedCallers(&c, nil, nil, merged, unreadable, death, "no judged caller names an artifact input") {
 		return c
 	}
 	c.Status = StatusPass

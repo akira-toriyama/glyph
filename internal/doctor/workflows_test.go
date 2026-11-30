@@ -2,11 +2,15 @@ package doctor
 
 import (
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
+	"regexp"
+	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/akira-toriyama/glyph/v7/internal/gitsource"
 )
@@ -35,11 +39,28 @@ jobs:
     uses: akira-toriyama/glyph/.github/workflows/lint.yml@v4.2.0  # pin a release tag
 `
 
+// scanned parses body as readWorkflows would and scans it. A fixture the
+// parser refuses fails the test: a row must not pass for holding no document.
+func scanned(t *testing.T, body string) []pinRef {
+	t.Helper()
+	docs, err := parseYAML("w.yml", body)
+	if err != nil {
+		t.Fatalf("the fixture does not parse: %v", err)
+	}
+	return scanUses("w.yml", docs)
+}
+
+// parsed is the workflowFile readWorkflows makes of body.
+func parsed(name, body string) workflowFile {
+	docs, err := parseYAML(name, body)
+	return workflowFile{Name: name, Docs: docs, Err: err}
+}
+
 // TestScanUsesReadsTheRealLineNotTheCommentedStub pins both halves of the trap
 // at once: the stale commented v0.9.0 must not appear as a reference at all,
 // and the one reference found must be the executable line's v4.2.0.
 func TestScanUsesReadsTheRealLineNotTheCommentedStub(t *testing.T) {
-	refs, _ := scanUses("commit-lint.yml", commentedStub)
+	refs := scanned(t, commentedStub)
 	if len(refs) != 1 {
 		t.Fatalf("scanUses found %d reference(s), want exactly 1 (the commented stub is documentation): %+v", len(refs), refs)
 	}
@@ -78,291 +99,170 @@ jobs:
       - uses: akira-toriyama/glyph/.github/actions/install@v0.10.1
 `
 
-// TestScanUsesSkipsBlockScalars pins the block-scalar handling in both
-// directions: nothing inside a scalar is a reference, and the scan resumes the
-// moment the content dedents back to the key's column.
-func TestScanUsesSkipsBlockScalars(t *testing.T) {
+// TestScanUsesReadsNoReferenceOutsideAUsesValue holds the other half of the
+// rule: glyph-shaped text that is not under a uses key is no reference, and
+// not a gap either. The first rows are the heredoc trap and its block-scalar
+// kin; the rest are the texts the line reader this replaced answered
+// could-not-run over although nothing runs there (its rows g1q, h5, m7b, z1,
+// N4, p3 to p5, r3s-i): the value of another key, a comment behind a quote, a
+// mapping key, an anchor no uses aliases.
+func TestScanUsesReadsNoReferenceOutsideAUsesValue(t *testing.T) {
+	const steps = "jobs:\n  s:\n    steps:\n"
+	const wf = "akira-toriyama/glyph/.github/workflows/lint.yml@main"
+	const install = "akira-toriyama/glyph/.github/actions/install@main"
 	tests := []struct {
 		name string
 		body string
 		want []string // the refs expected, in order
 	}{
-		{
-			name: "a heredoc that writes a caller stub is data, not a pin",
-			body: fleetSyncCaller,
-			want: []string{"v0.10.1"},
-		},
-		{
-			name: "a dashed block key (`- run: |`) hides its content too",
-			body: "jobs:\n  s:\n    steps:\n      - run: |\n          uses: akira-toriyama/glyph/.github/workflows/lint.yml@main\n",
-			want: nil,
-		},
-		{
-			name: "a folded scalar (>) is a scalar as much as a literal one",
-			body: "jobs:\n  s:\n    steps:\n      - name: note\n        with: >\n          uses: akira-toriyama/glyph/.github/workflows/lint.yml@v1\n",
-			want: nil,
-		},
-		{
-			name: "chomping and indentation indicators still open a block",
-			body: "run: |-\n  uses: akira-toriyama/glyph/.github/workflows/lint.yml@main\nuses: akira-toriyama/glyph/.github/workflows/lint.yml@v0.10.1\n",
-			want: []string{"v0.10.1"},
-		},
-		{
-			name: "a plain value that merely starts with > is not a block",
-			body: "jobs:\n  s:\n    if: >0\n    uses: akira-toriyama/glyph/.github/workflows/lint.yml@v0.10.1\n",
-			want: []string{"v0.10.1"},
-		},
-		{
-			name: "p1 a tag before the indicator (`- run: !!str |`) still opens a block",
-			body: "jobs:\n  s:\n    steps:\n      - run: !!str |\n          uses: akira-toriyama/glyph@main\n",
-			want: nil,
-		},
-		{
-			name: "p2 a bare reference under a tagged header is the block's text",
-			body: "jobs:\n  s:\n    steps:\n      - run: !!str |\n          akira-toriyama/glyph/.github/actions/install@main\n",
-			want: nil,
-		},
-		{
-			name: "p6 indentation and chomping behind a tag still open a block",
-			body: "jobs:\n  s:\n    steps:\n      - run: !!str |2-\n          uses: akira-toriyama/glyph@main\n",
-			want: nil,
-		},
-		{
-			name: "p7 a tagged plain scalar opens no block, and the step after it is read",
-			body: "jobs:\n  s:\n    steps:\n      - run: !!str echo hi\n      - uses: akira-toriyama/glyph/.github/actions/install@v6.1.0\n",
-			want: []string{"v6.1.0"},
-		},
+		{"a heredoc that writes a caller stub is data, not a pin", fleetSyncCaller, []string{"v0.10.1"}},
+		{"a dashed block key (`- run: |`) holds text", steps + "      - run: |\n          uses: " + wf + "\n", nil},
+		{"a folded scalar (>) is a scalar as much as a literal one", steps + "      - name: note\n        with: >\n          uses: " + wf + "\n", nil},
+		{"the key after a block scalar is read", "run: |-\n  uses: " + wf + "\nuses: akira-toriyama/glyph/.github/workflows/lint.yml@v0.10.1\n", []string{"v0.10.1"}},
+		{"p1 a tagged block header holds text", steps + "      - run: !!str |\n          uses: " + install + "\n", nil},
+		{"p6 indentation and chomping behind a tag", steps + "      - run: !!str |2-\n          uses: " + install + "\n", nil},
+		{"p7 the step after a tagged plain scalar is read", steps + "      - run: !!str echo hi\n      - uses: akira-toriyama/glyph/.github/actions/install@v6.1.0\n", []string{"v6.1.0"}},
+		{"g1q a uses key spelled in a quoted run: value", steps + "      - run: 'echo \"uses: " + install + "\"'\n", nil},
+		{"g2 a uses key spelled in an action's description", "description: 'add uses: " + install + " to your workflow'\n", nil},
+		{"h5 a comment behind a keyless quoted item", steps + "      - \"x\" # " + install + "\n", nil},
+		{"a comment behind a quoted name: value", steps + "      - name: \"x\" # uses: " + install + "\n", nil},
+		{"m7b another action's flow-mapped step naming glyph in its name", steps + "      - {uses: actions/checkout@v4, name: '" + install + "'}\n", nil},
+		{"r3s-i an anchored name beside a pinned uses", steps + "      - {uses: akira-toriyama/glyph/.github/actions/install@v4.0.0, name: &a '" + wf + "'}\n", []string{"v4.0.0"}},
+		{"z1 a reference that is a mapping key", "env:\n  " + install + ": pinned\n", nil},
+		{"N4 a reference that is a with: value", steps + "      - uses: actions/checkout@v4\n        with:\n          pin: " + install + "\n", nil},
+		{"a flow value naming glyph paths", "on:\n  push:\n    paths: ['akira-toriyama/glyph/**']\n", nil},
+		{"e5 a keyless list item", "jobs:\n  s:\n    strategy:\n      matrix:\n        act:\n          - " + install + "\n", nil},
+		{"p3 a uses: line in the text under an anchored literal header", "env:\n  G: &g |\n    uses: " + install + "\n", nil},
+		{"p4 an anchored value no uses aliases", "env:\n  G: &g !!str >-\n    " + install + "\n", nil},
+		{"f10 an alias of another action's anchor, glyph named in a run: between", steps + "      - uses: &co actions/checkout@v4\n      - run: echo &co akira-toriyama/glyph is great\n      - uses: *co\n", nil},
+		{"f09 a with: value naming the repository beside another action", steps + "      - {uses: &co actions/checkout@v4, with: {repository: akira-toriyama/glyph}}\n      - uses: *co\n", nil},
+		{"a uses key cased as no key GitHub reads", steps + "      - Uses: " + install + "\n", nil},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			refs, unread := scanUses("w.yml", tt.body)
-			if len(unread) != 0 {
-				t.Errorf("scanUses left %+v unread, want the block's text accounted for", unread)
-			}
+			refs := scanned(t, tt.body)
 			if len(refs) != len(tt.want) {
 				t.Fatalf("scanUses found %d reference(s), want %d: %+v", len(refs), len(tt.want), refs)
 			}
 			for i, want := range tt.want {
-				if refs[i].Ref != want {
-					t.Errorf("reference %d = %q, want %q", i, refs[i].Ref, want)
-				}
-				if refs[i].Problem != "" {
-					t.Errorf("reference %d is a release tag but reports %q", i, refs[i].Problem)
+				if refs[i].Ref != want || refs[i].Problem != "" {
+					t.Errorf("reference %d = %q (%q), want the release tag %q", i, refs[i].Ref, refs[i].Problem, want)
 				}
 			}
 		})
 	}
 }
 
-// TestScanUsesReadsEverySpellingActionsRuns holds the ten spellings GitHub
-// Actions accepts and runs — folded and literal block scalar, flow mapping,
-// double- and single-quoted key, each at step and at job level (glyph-test-2
-// PR #32, 2026-11-24). Before it, each read as zero references, so a moving
-// ref spelled any of these ways passed workflow-glyph-pins. The two rows after
-// them are a step after a tagged run: value, plain and block (p7, p8): the
-// tag opens no block of its own, and a block that ends hides nothing after
-// it. The last two rows
-// are a job and a step written under an anchor on the key's or the dash's own
-// line, which an alias then repeats (Actions runs both, glyph-test-2 PR #35):
-// ordinary block YAML, read where it is written.
-func TestScanUsesReadsEverySpellingActionsRuns(t *testing.T) {
+// TestScanUsesReadsEverySpellingTheParserDoes holds scanUses to the parser's
+// reading: every row is one workflow whose uses keys, on the lines named, each
+// run a glyph reference off @main, and each must be read as that — a moving
+// ref, at its uses key's line. The first block is the ten spellings GitHub
+// Actions was measured running (glyph-test-2 PR #32, 2026-11-24), the n and c
+// rows the ones measured in PRs #33 and #34 (an anchor, a tag, an alias, an
+// explicit key, a value on the line after its key), the anchored job and step
+// PR #35's. Every row after the first block was could-not-run or zero
+// references under the line reader this replaced (t-tv6g): the w, L, x, t and K
+// rows are the quotes, escapes and line breaks its scanner misjudged, L1 and
+// L2 the two that still answered zero references at v7.0.0.
+func TestScanUsesReadsEverySpellingTheParserDoes(t *testing.T) {
 	const step = "akira-toriyama/glyph/.github/actions/install@main"
 	const job = "akira-toriyama/glyph/.github/workflows/lint.yml@main"
 	steps := "jobs:\n  a:\n    runs-on: x\n    steps:\n"
 	jobs := "jobs:\n"
 	tests := []struct {
 		name, body string
-		line       int
+		lines      []int
 	}{
-		{"step, folded block", steps + "      - uses: >-\n          " + step + "\n", 5},
-		{"step, literal block", steps + "      - uses: |\n          " + step + "\n", 5},
-		{"step, flow mapping", steps + "      - {uses: " + step + "}\n", 5},
-		{"step, double-quoted key", steps + "      - \"uses\": " + step + "\n", 5},
-		{"step, single-quoted key", steps + "      - 'uses': " + step + "\n", 5},
-		{"job, folded block", jobs + "  call:\n    uses: >-\n      " + job + "\n", 3},
-		{"job, literal block", jobs + "  call:\n    uses: |\n      " + job + "\n", 3},
-		{"job, flow mapping", jobs + "  call: {uses: " + job + "}\n", 2},
-		{"job, double-quoted key", jobs + "  call:\n    \"uses\": " + job + "\n", 3},
-		{"job, single-quoted key", jobs + "  call:\n    'uses': " + job + "\n", 3},
-		{"p7 step, after a tagged plain run: value", steps + "      - run: !!str echo hi\n      - uses: " + step + "\n", 6},
-		{"p8 step, after a tagged block run: value that ends", steps + "      - run: !!str |\n          echo hi\n      - uses: " + step + "\n", 7},
-		{"job, under an anchored job key", jobs + "  first: &j\n    uses: " + job + "\n  second: *j\n", 3},
-		{"step, under an anchored list item", steps + "      - &s\n        uses: " + step + "\n      - *s\n", 6},
+		{"step, plain", steps + "      - uses: " + step + "\n", []int{5}},
+		{"step, folded block", steps + "      - uses: >-\n          " + step + "\n", []int{5}},
+		{"step, literal block", steps + "      - uses: |\n          " + step + "\n", []int{5}},
+		{"step, flow mapping", steps + "      - {uses: " + step + "}\n", []int{5}},
+		{"step, double-quoted key", steps + "      - \"uses\": " + step + "\n", []int{5}},
+		{"step, single-quoted key", steps + "      - 'uses': " + step + "\n", []int{5}},
+		{"job, folded block", jobs + "  call:\n    uses: >-\n      " + job + "\n", []int{3}},
+		{"job, literal block", jobs + "  call:\n    uses: |\n      " + job + "\n", []int{3}},
+		{"job, flow mapping", jobs + "  call: {uses: " + job + "}\n", []int{2}},
+		{"job, double-quoted key", jobs + "  call:\n    \"uses\": " + job + "\n", []int{3}},
+		{"job, single-quoted key", jobs + "  call:\n    'uses': " + job + "\n", []int{3}},
+		{"p8 step, after a tagged block run: value that ends", steps + "      - run: !!str |\n          echo hi\n      - uses: " + step + "\n", []int{7}},
+		{"job, under an anchored job key, its alias a second job", jobs + "  first: &j\n    uses: " + job + "\n  second: *j\n", []int{3}},
+		{"step, under an anchored list item, its alias a second step", steps + "      - &s\n        uses: " + step + "\n      - *s\n", []int{6}},
+
+		{"n05 an anchor on a step value", steps + "      - uses: &g " + step + "\n", []int{5}},
+		{"n06 a tag on a step value", steps + "      - uses: !!str " + step + "\n", []int{5}},
+		{"n07 an alias of an env anchor", "env:\n  G: &g " + step + "\n" + steps + "      - uses: *g\n", []int{7}},
+		{"n08 an anchor on a job value", jobs + "  c:\n    uses: &g " + job + "\n", []int{3}},
+		{"n26 an anchor in a flow-mapped step", steps + "      - {uses: &g " + step + "}\n", []int{5}},
+		{"n34 an explicit key", steps + "      - ? uses\n        : " + step + "\n", []int{5}},
+		{"n36 a tag on a job value", jobs + "  c:\n    uses: !!str " + job + "\n", []int{3}},
+		{"an alias of an earlier job's anchored call, both run", jobs + "  b:\n    uses: &w " + job + "\n  c:\n    uses: *w\n", []int{3, 5}},
+		{"an alias of an anchor whose value is on the line below it", "env:\n  W: &w\n    " + job + "\n" + jobs + "  c:\n    uses: *w\n", []int{6}},
+		{"an explicit quoted key at job level", jobs + "  c:\n    ? 'uses'\n    : " + job + "\n", []int{3}},
+		{"a uses key that is an alias of an anchored scalar", "k: &u uses\n" + jobs + "  c:\n    *u : " + job + "\n", []int{4}},
+		{"c1 a step value below its anchor", steps + "      - uses: &co\n          " + step + "\n", []int{5}},
+		{"c2 a step value below its tag", steps + "      - uses: !!str\n          " + step + "\n", []int{5}},
+		{"c3 a step value below a tagged block header", steps + "      - uses: !!str >-\n          " + step + "\n", []int{5}},
+		{"c4 a step value below an anchored block header", steps + "      - uses: &co >-\n          " + step + "\n", []int{5}},
+		{"c5 a step value below an explicit key's colon", steps + "      - ? uses\n        :\n          " + step + "\n", []int{5}},
+		{"c6 a step value below an explicit key's block header", steps + "      - ? uses\n        : >-\n          " + step + "\n", []int{5}},
+		{"k3 a job value below its anchor", jobs + "  c:\n    uses: &w\n      " + job + "\n", []int{3}},
+		{"a plain value on the line below an empty uses:", jobs + "  c:\n    uses:\n      " + job + "\n", []int{3}},
+		{"f11m an env anchor a plain scalar's &g follows", "env:\n  G: &g " + step + "\n" + steps + "      - run: echo &g done\n      - uses: *g\n", []int{8}},
+		{"x3 an anchor in a flow-mapped env, its alias in a flow-mapped step", "env: {G: &g " + step + "}\n" + steps + "      - {uses: *g}\n", []int{6}},
+		{"an anchored matrix item", "jobs:\n  a:\n    strategy:\n      matrix:\n        act:\n          - &g " + step + "\n    steps:\n      - uses: *g\n", []int{8}},
+		{"an anchored block header under env", "env:\n  G: &g >-\n    " + step + "\n" + steps + "      - uses: *g\n", []int{8}},
+
+		{"keep chomping", jobs + "  c:\n    uses: |+\n      " + job + "\n\n", []int{3}},
+		{"a nested flow mapping", jobs + "  c: {uses: " + job + ", with: {a: 1}}\n", []int{2}},
+		{"a flow mapping over two lines", jobs + "  c: {name: x,\n    uses: " + job + "}\n", []int{3}},
+		{"a flow sequence of steps", "jobs:\n  a:\n    steps: [{uses: " + step + "}]\n", []int{3}},
+		{"K1 a step behind an escaped double quote", steps + "      - {name: \"say \\\" #hi\", uses: " + step + "}\n", []int{5}},
+		{"z20 a step behind a plain apostrophe and a quoted #", steps + "      - {name: don't, id: 'x #y', uses: " + step + "}\n", []int{5}},
+		{"t1 a quote behind a tag, a # inside it", steps + "      - {name: !!str 'x #y', uses: " + step + "}\n", []int{5}},
+		{"w06 a tagged quote holding a brace and a #", steps + "      - {name: !!str 'x} #y', uses: " + step + "}\n", []int{5}},
+		{"w08 the same at job level", jobs + "  call: {name: !!str 'x} #y', uses: " + job + "}\n", []int{2}},
+		{"w01 a tagged quote closed on the next line", steps + "      - {name: !!str 'a}\n          b', uses: " + step + "}\n", []int{6}},
+		{"w03 a tagged quote, the uses entry on the next line", steps + "      - {name: !!str 'a}',\n          id: x, uses: " + step + "}\n", []int{6}},
+		{"w11 a quote character after a colon in a plain scalar", steps + "      - {name: a:'b, uses: " + step + ", id: x'y}\n", []int{5}},
+		{"x1 a uses key a double-quoted escape assembles", steps + "      - {\"us\\x65s\": " + step + "}\n", []int{5}},
+		{"lii-a a reference a double-quoted escape assembles", steps + "      - uses: \"akira-toriyama\\x2Fglyph/.github/actions/install@main\"\n", []int{5}},
+		{"lii-b a reference a line continuation assembles", steps + "      - uses: \"akira-toriyama/glyph/.github/actions/\\\n          install@main\"\n", []int{5}},
+		{"L3 the uses key ending one line, its value opening the next", steps + "      - {name: !!str 'x}', uses:\n          " + step + ", id: y}\n", []int{5}},
+		{"L4 the same at job level", jobs + "  call: {name: !!str 'x}', uses:\n    " + job + ", id: y}\n", []int{2}},
+		{"L1 a quoted scalar running onto a line where a # follows", steps + "      - {name: !!str 'a}\n          b # c', uses: " + step + "}\n", []int{6}},
+		{"L2 the same at job level", jobs + "  call: {name: !!str 'a}\n    b # c', uses: " + job + "}\n", []int{3}},
+
+		{"a key written twice is read twice", jobs + "  c:\n    uses: actions/checkout@v4\n    uses: " + job + "\n", []int{4}},
+		{"a second document", "a: 1\n---\n" + jobs + "  c:\n    uses: " + job + "\n", []int{5}},
+		{"a uses whose value is a sequence", jobs + "  c:\n    uses: [" + job + "]\n", []int{3}},
+		{"a uses whose value is a mapping", jobs + "  c:\n    uses: {ref: " + job + "}\n", []int{3}},
+		{"a uses whose value is an anchor holding an alias of itself", jobs + "  c:\n    uses: &a [*a, " + job + "]\n", []int{3}},
+		{"a uses whose sequence holds an alias", "env:\n  G: &g " + job + "\n" + jobs + "  c:\n    uses: [*g]\n", []int{5}},
+		{"a scalar two aliases of one uses reach is one reference", "env:\n  G: &g " + job + "\n" + jobs + "  c:\n    uses: [*g, *g]\n", []int{5}},
+		// The walk under &a comes back to &a from inside &d, so what it read
+		// under &d stops short there; remembered, the second key read nothing.
+		{"a collection aliasing the anchor it sits in, read after that anchor", "x: &a\n  - &d [*a]\n  - " + job + "\n" + jobs + "  b:\n    uses: *a\n  c:\n    uses: *d\n", []int{6, 8}},
+		{"the same two keys in the other order", "x: &a\n  - &d [*a]\n  - " + job + "\n" + jobs + "  b:\n    uses: *d\n  c:\n    uses: *a\n", []int{6, 8}},
+		{"three anchors each aliasing the one above, read from the innermost first", "x: &a\n  - &b\n    - &c [*a, *b]\n    - " + job + "\n" + jobs + "  p:\n    uses: *c\n  q:\n    uses: *b\n  r:\n    uses: *a\n", []int{7, 9, 11}},
+		{"a uses only a merge key hands a job is read at its anchor", "base: &b\n  uses: " + job + "\n" + jobs + "  c:\n    <<: *b\n", []int{2}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			refs, unread := scanUses("w.yml", tt.body)
-			if len(refs) != 1 || len(unread) != 0 {
-				t.Fatalf("scanUses = %+v, unread %+v; want the one reference on line %d", refs, unread, tt.line)
+			refs := scanned(t, tt.body)
+			var lines []int
+			for _, r := range refs {
+				lines = append(lines, r.Line)
+				if r.Ref != "main" || !strings.Contains(r.Problem, "moving ref") {
+					t.Errorf("reference %+v, want @main judged a moving ref", r)
+				}
 			}
-			if r := refs[0]; r.Line != tt.line || r.Ref != "main" || r.Problem == "" {
-				t.Errorf("reference = %+v, want @main on line %d, judged a moving ref", r, tt.line)
+			if !slices.Equal(lines, tt.lines) {
+				t.Errorf("scanUses read references on lines %v, want %v: %+v", lines, tt.lines, refs)
 			}
-		})
-	}
-}
-
-// TestScanUsesSaysWhatItCannotRead holds the could-not-run side: a glyph
-// reference in a block or flow value the reader does not read with certainty
-// is one unread line, never a silent zero references — and a flow value that
-// only lists glyph paths is not a reference at all.
-func TestScanUsesSaysWhatItCannotRead(t *testing.T) {
-	const ref = "akira-toriyama/glyph/.github/workflows/lint.yml@v0.10.1"
-	const action = "akira-toriyama/glyph/.github/actions/install@main"
-	tests := []struct {
-		name, body string
-		unread     int
-	}{
-		{"a block value over two lines", "jobs:\n  c:\n    uses: >-\n      akira-toriyama/glyph/.github/workflows/\n      lint.yml@v0.10.1\n", 1},
-		{"keep chomping", "jobs:\n  c:\n    uses: |+\n      " + ref + "\n\n", 1},
-		{"a nested flow mapping", "jobs:\n  c: {uses: " + ref + ", with: {a: 1}}\n", 1},
-		{"a flow mapping over two lines", "jobs:\n  c: {name: x,\n    uses: " + ref + "}\n", 1},
-		{"a flow sequence of steps", "jobs:\n  a:\n    steps: [{uses: " + ref + "}]\n", 1},
-		{"f09 a nested flow value naming the repository, its anchor aliased below", "jobs:\n  a:\n    steps:\n      - {uses: &co actions/checkout@v4, with: {repository: akira-toriyama/glyph}}\n      - uses: *co\n", 1},
-		{"a flow value naming glyph paths, no uses", "on:\n  push:\n    paths: ['akira-toriyama/glyph/**']\n", 0},
-		{"a block value of another repository", "jobs:\n  c:\n    uses: >-\n      actions/checkout@v4\n      x\n", 0},
-		{"a plain value on the line below an empty uses:", "jobs:\n  c:\n    uses:\n      " + ref + "\n", 1},
-		{"a step's plain value below its empty uses:", "jobs:\n  a:\n    steps:\n      - uses: # c\n          " + ref + "\n", 1},
-		{"a plain value below an empty uses: of another repository", "jobs:\n  c:\n    uses:\n      actions/checkout@v4\n", 0},
-		// A comment is cut where an arm answers for the line or where it is
-		// certain; the last loop cannot vouch for a # behind a quote.
-		{"a comment behind a quoted name: value (arm c)", "jobs:\n  a:\n    steps:\n      - name: \"x\" # " + ref + "\n", 0},
-		{"a whole-line comment among steps", "jobs:\n  a:\n    steps:\n      # uses: " + ref + "\n      - run: echo hi\n", 0},
-		{"a comment behind a run: value, no quote before it", "jobs:\n  a:\n    steps:\n      - run: echo hi # " + ref + "\n", 0},
-		{"h5 a comment behind a keyless quoted item", "jobs:\n  a:\n    steps:\n      - \"x\" # " + ref + "\n", 1},
-		// The scanner misjudges a quote behind a tag or after a colon; arm (c)
-		// accounts for no line that spells a uses key, so each is unread.
-		{"w06 a tagged quote whose brace and # the scanner takes for the close and a comment", "jobs:\n  a:\n    steps:\n      - {name: !!str 'x} #y', uses: " + action + "}\n", 1},
-		{"w08 the same at job level", "jobs:\n  call: {name: !!str 'x} #y', uses: akira-toriyama/glyph/.github/workflows/lint.yml@main}\n", 1},
-		{"w01 a tagged quote closed on the next line, read there as a key", "jobs:\n  a:\n    steps:\n      - {name: !!str 'a}\n          b', uses: " + action + "}\n", 1},
-		{"w03 a tagged quote, then an id: key line holding the uses entry", "jobs:\n  a:\n    steps:\n      - {name: !!str 'a}',\n          id: x, uses: " + action + "}\n", 1},
-		{"w11 a quote opened after a colon in a plain scalar swallows the uses entry", "jobs:\n  a:\n    steps:\n      - {name: a:'b, uses: " + action + ", id: x'y}\n", 1},
-		{"x1 a uses key a double-quoted escape assembles, its reference on the line", "jobs:\n  a:\n    steps:\n      - {\"us\\x65s\": " + action + "}\n", 1},
-		// A uses key ending one line, its reference opening the next before
-		// that line's first key colon: (c) does not vouch for the token.
-		{"L3 a tagged quote, the uses key at the end of the line, the reference before the next line's key", "jobs:\n  a:\n    steps:\n      - {name: !!str 'x}', uses:\n          " + action + ", id: y}\n", 1},
-		{"L4 the same at job level", "jobs:\n  call: {name: !!str 'x}', uses:\n    akira-toriyama/glyph/.github/workflows/lint.yml@main, id: y}\n", 1},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			refs, unread := scanUses("w.yml", tt.body)
-			if len(refs) != 0 || len(unread) != tt.unread {
-				t.Errorf("scanUses = %+v, unread %+v; want no reference and %d unread line(s)", refs, unread, tt.unread)
+			if c := checkWorkflowPins("/r", true, []workflowFile{parsed("w.yml", tt.body)}, nil, nil, nil); c.Status != StatusFail {
+				t.Errorf("workflow-glyph-pins = %s %q, want %s at a moving ref", c.Status, c.Observed, StatusFail)
 			}
 		})
-	}
-	c := checkWorkflowPins("/r", true, []workflowFile{{Name: "w.yml", Body: tests[0].body}}, nil, nil, nil)
-	if c.Status != StatusUnknown {
-		t.Errorf("workflow-glyph-pins over an unread reference: status = %s, want unknown: %q", c.Status, c.Observed)
-	}
-}
-
-// TestScanUsesNamesTheUsesKeyItRefused pins rule 1 of G14: a line arm (c)
-// refused for spelling a uses key carries usesKeyWhy, the pin check's fix
-// turns no text into a uses: value, and every other last-loop line keeps its
-// reason and fix (h5).
-func TestScanUsesNamesTheUsesKeyItRefused(t *testing.T) {
-	const action = "akira-toriyama/glyph/.github/actions/install@main"
-	g1q := "jobs:\n  a:\n    steps:\n      - run: 'echo \"uses: " + action + "\"'\n"
-	h5 := "jobs:\n  a:\n    steps:\n      - \"x\" # " + action + "\n"
-	for _, tt := range []struct {
-		name, body, why, fix string
-		keyed                bool
-	}{
-		{"g1q", g1q, usesKeyWhy, usesKeyUnreadFix, true},
-		{"h5", h5, "neither a uses: value on its key's own line nor the text of another key that carries no anchor", usesUnreadFix, false},
-	} {
-		_, unread := scanUses("w.yml", tt.body)
-		if len(unread) != 1 || unread[0].Keyed != tt.keyed || !strings.HasSuffix(unread[0].Detail, "`: "+tt.why) {
-			t.Errorf("%s: unread = %+v, want one line, Keyed %t, ending in %q", tt.name, unread, tt.keyed, tt.why)
-		}
-		c := checkWorkflowPins("/r", true, []workflowFile{{Name: "w.yml", Body: tt.body}}, nil, nil, nil)
-		if c.Status != StatusUnknown || c.Fix != tt.fix {
-			t.Errorf("%s: workflow-glyph-pins = %s, fix %q; want unknown, fix %q", tt.name, c.Status, c.Fix, tt.fix)
-		}
-	}
-}
-
-// TestScanUsesFlatFlowAccountsWholeOnlyWhenAUsesWasRead defends arm (c)'s
-// flat-flow condition: a glyph uses: read on the line accounts for its other
-// entries (m7a; r3s-ii, and r3j-ii at job level) unless one holds a reference
-// behind an anchor (r3s-i, r3j-i); with none read, a line that spells a uses
-// key is unread (m7b).
-func TestScanUsesFlatFlowAccountsWholeOnlyWhenAUsesWasRead(t *testing.T) {
-	const wf = "akira-toriyama/glyph/.github/workflows/lint.yml"
-	step := func(entry string) string {
-		return "jobs:\n  a:\n    steps:\n      - {uses: akira-toriyama/glyph/.github/actions/install@v4.0.0, " + entry + "}\n"
-	}
-	job := func(entry string) string { return "jobs:\n  call: {uses: " + wf + "@v4.0.0, " + entry + "}\n" }
-	for _, tt := range []struct {
-		name, body string
-		unread     int
-	}{
-		{"r3s-i", step("name: &a '" + wf + "@main'"), 1},
-		{"r3s-ii", step("name: '" + wf + "@main'"), 0},
-		{"r3j-i", job("name: &a '" + wf + "@main'"), 1},
-		{"r3j-ii", job("name: '" + wf + "@main'"), 0},
-	} {
-		if refs, unread := scanUses("w.yml", tt.body); len(refs) != 1 || refs[0].Ref != "v4.0.0" || len(unread) != tt.unread {
-			t.Errorf("%s: refs %+v, unread %+v; want the v4.0.0 reference and %d unread", tt.name, refs, unread, tt.unread)
-		}
-	}
-	const main = "akira-toriyama/glyph/.github/actions/install@main"
-	m7a := "jobs:\n  a:\n    steps:\n      - {uses: akira-toriyama/glyph/.github/actions/install@v4.0.0, name: '" + main + "'}\n"
-	m7b := "jobs:\n  a:\n    steps:\n      - {uses: actions/checkout@v4, name: '" + main + "'}\n"
-	if refs, unread := scanUses("w.yml", m7a); len(refs) != 1 || refs[0].Ref != "v4.0.0" || len(unread) != 0 {
-		t.Errorf("m7a: refs %+v, unread %+v; want the v4.0.0 reference and nothing unread", refs, unread)
-	}
-	if refs, unread := scanUses("w.yml", m7b); len(refs) != 0 || len(unread) != 1 || !unread[0].Keyed {
-		t.Errorf("m7b: refs %+v, unread %+v; want no reference and one Keyed unread line", refs, unread)
-	}
-}
-
-// commentClosesHeredoc is a `run: |` heredoc closed by a comment at its
-// step's column, followed by a reusable call and its permissions block
-// indented deeper than the heredoc's key.
-const commentClosesHeredoc = `on: push
-jobs:
-  stub:
-    steps:
-      - run: |
-          cat
-      # a comment at the step's column closes the heredoc above
-            uses: akira-toriyama/glyph/.github/workflows/release.yml@v6.0.0
-            permissions:
-              contents: write
-`
-
-// commentClosesWith is a `with: |` scalar closed by a comment at the job's
-// column, followed by a with: key indented deeper than that column.
-const commentClosesWith = `jobs:
-  release:
-    uses: akira-toriyama/glyph/.github/workflows/release.yml@v6.0.0
-    with: |
-      text
-    # c
-      install-notes: x
-`
-
-// TestScannersAgreeACommentClosesABlockScalar is the positive control for
-// contentLines' order: a comment at or left of a block scalar's key closes
-// it, and what follows is structure to every scanner — the call and its
-// grant after a comment-closed heredoc (scanUses, callerGrants). No YAML
-// parser accepts lines that deep past the comment; the fixtures hold the
-// scanners to one reading of a comment there. jobWith reads no `with: |` at
-// all, so it names that line unread rather than read the text as keys or as
-// none.
-func TestScannersAgreeACommentClosesABlockScalar(t *testing.T) {
-	refs, _ := scanUses("w.yml", commentClosesHeredoc)
-	if len(refs) != 1 || refs[0].Line != 8 || refs[0].Ref != "v6.0.0" {
-		t.Errorf("scanUses = %+v, want the one reference on line 8 — the comment closed the heredoc", refs)
-	}
-	grants, seen := callerGrants(commentClosesHeredoc)
-	if !seen || grants["contents"] != "write" {
-		t.Errorf("callerGrants = %v (block seen %t), want contents: write — the permissions block after the comment is structure", grants, seen)
-	}
-	if keys, unread := jobWithKeys(strings.Split(commentClosesWith, "\n"), 3); len(keys) != 0 || unread != "job release, line 4 `with: |`" {
-		t.Errorf("jobWithKeys = %v, %q — want no keys, the with: | line unread", keys, unread)
 	}
 }
 
@@ -391,11 +291,16 @@ func TestScanUsesShapes(t *testing.T) {
 		// the glyph reusable off a moving ref. A case-sensitive scan saw no
 		// glyph reference at all and reported the repository clean (exit 0).
 		{"owner cased as a human writes it", "    uses: Akira-Toriyama/Glyph/.github/workflows/lint.yml@main", "main", true},
+		// A plain scalar folded over two lines: the release tag is not the
+		// ref GitHub is handed.
+		{"a ref holding whitespace", "    uses: akira-toriyama/glyph/.github/workflows/lint.yml@v1.2.3\n      more", "v1.2.3 more", true},
+		// The line break inside a literal block is one space in the value a
+		// Details line prints, so the line stays one line.
+		{"a literal block of two lines", "    uses: |\n      akira-toriyama/glyph/.github/workflows/lint.yml@v1.2.3\n      extra", "v1.2.3 extra", true},
 		// Everything below is NOT a glyph reference and must be invisible.
 		{"whole-line comment", "#   uses: akira-toriyama/glyph/.github/workflows/lint.yml@main", "", false},
 		{"indented comment", "      # uses: akira-toriyama/glyph/.github/workflows/lint.yml@main", "", false},
 		{"inline mention", "    with: # uses: akira-toriyama/glyph/.github/workflows/lint.yml@main", "", false},
-		// Arm (a) answers for the whole line: the comment's moving ref is prose.
 		{"a comment naming a moving ref behind a quoted pin", `  - uses: "akira-toriyama/glyph/.github/actions/install@v6.1.0" # see akira-toriyama/glyph/.github/actions/install@main`, "v6.1.0", false},
 		// A sibling repository whose NAME merely starts with the glyph prefix.
 		// A prefix match would sweep glyph-test in and diagnose the wrong repo.
@@ -406,7 +311,7 @@ func TestScanUsesShapes(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			refs, _ := scanUses("w.yml", tt.line)
+			refs := scanned(t, tt.line)
 			if tt.wantRef == "" && !tt.wantBad {
 				if len(refs) != 0 {
 					t.Fatalf("line %q produced %+v, want no reference", tt.line, refs)
@@ -426,16 +331,135 @@ func TestScanUsesShapes(t *testing.T) {
 	}
 }
 
-// FuzzScanUsesCitesOnlyRealUsesLines throws arbitrary bytes at the one
-// hand-written stateful scanner in the tree whose input is EXTERNAL — scanUses
-// walks other repositories' workflow YAML, and the comment/stub/block-scalar
-// traps it survives have been got wrong in every direction (DESIGN §7, which
-// its doc points at). The properties held here are the ones a caller relies on
-// regardless of input shape: no panic, and every returned reference is
-// traceable to a real, non-comment line whose value really names the glyph
-// repository — a scanner confused by an adversarial block scalar must fail
-// these, not merely return something.
-func FuzzScanUsesCitesOnlyRealUsesLines(f *testing.F) {
+// TestAFileTheParserRefusesIsUnreadNeverSearched holds the one answer every
+// workflow check gives a file that is not YAML the parser reads: could-not-run,
+// its detail naming the file and the parser's line. Never a verdict from the
+// text: the fixture's uses: line is a moving ref a line search would fail, in
+// a file GitHub may refuse whole, and beside a second file's observed defect
+// the check still fails.
+func TestAFileTheParserRefusesIsUnreadNeverSearched(t *testing.T) {
+	requiringInstallNotes(t)
+	const broken = "on: push\njobs:\n  r:\n    uses: akira-toriyama/glyph/.github/workflows/release.yml@main\n    needs: [a, b\n"
+	const starved = "on: push\npermissions:\n  contents: read\njobs:\n  r:\n" +
+		"    uses: akira-toriyama/glyph/.github/workflows/release.yml@main\n    with:\n      binary: probe\n"
+	cfg := loaded(t, packagesConfig("camp"))
+	checks := map[string]func(string) Check{
+		idWorkflowPinned: func(r string) Check { return pinsAt(r, true, nil, nil) },
+		idCallerPerms:    func(r string) Check { return permsAt(r, true, "dev") },
+		idCallerInputs:   func(r string) Check { return inputsAt(r, true, "dev") },
+		idCallerArtifact: func(r string) Check { return artifactAt(r, cfg) },
+	}
+	for id, check := range checks {
+		t.Run(id, func(t *testing.T) {
+			root := checkoutAt(t, map[string]string{".github/workflows/w.yml": broken})
+			c := check(root)
+			want := "a workflow file could not be read: " + filepath.Join(root, ".github", "workflows", "w.yml") + " is not YAML doctor can parse: yaml: line "
+			if c.Status != StatusUnknown || len(c.Details) != 1 || !strings.HasPrefix(c.Details[0], want) {
+				t.Fatalf("status = %s, details %v — want %s and the one line opening %q", c.Status, c.Details, StatusUnknown, want)
+			}
+			if !strings.Contains(c.Fix, "its detail carries the parser's error") {
+				t.Errorf("fix %q never sends the reader to the parser's error", c.Fix)
+			}
+		})
+	}
+	root := checkoutAt(t, map[string]string{".github/workflows/w.yml": broken, ".github/workflows/x.yml": starved})
+	for id, want := range map[string]Status{idWorkflowPinned: StatusFail, idCallerArtifact: StatusFail} {
+		if c := checks[id](root); c.Status != want {
+			t.Errorf("%s beside a defect in a file that parses: status = %s, want %s (observed %q)", id, c.Status, want, c.Observed)
+		}
+	}
+
+	action := checkoutAt(t, map[string]string{".github/workflows/": "", "tools/x/action.yml": "runs:\n  steps: [\n"})
+	c := pinsAt(action, true, gitListed(t, action), nil)
+	if want := "an action file could not be read: " + filepath.Join(action, "tools", "x", "action.yml") + " is not YAML doctor can parse: "; c.Status != StatusUnknown || len(c.Details) != 1 || !strings.HasPrefix(c.Details[0], want) {
+		t.Errorf("an action file the parser refuses: status = %s, details %v — want %s and the one line opening %q", c.Status, c.Details, StatusUnknown, want)
+	}
+}
+
+// TestScanUsesReadsAnAnchorOnceHoweverManyKeysAliasIt holds scanUses to one
+// walk of a collection however many uses values reach it. Walked again for
+// every key, a 257 KB file — 3000 steps over one anchor of 100,000 scalars —
+// kept doctor past 15 s as `uses: *big` and 95 s as `uses: [*big]`, where the
+// line reader answered in 0.1 s (the t-tv6g inspection). The bound is a ratio,
+// not a clock: 3000 steps may cost no more than twenty readings of one, with a
+// second of slack for a loaded machine; walked per key they cost about 3000.
+func TestScanUsesReadsAnAnchorOnceHoweverManyKeysAliasIt(t *testing.T) {
+	for _, step := range []string{"      - uses: *big\n", "      - uses: [*big]\n"} {
+		file := func(steps int) string {
+			var b strings.Builder
+			b.WriteString("env:\n  BIG: &big\n")
+			for range 30000 {
+				b.WriteString("    - x\n")
+			}
+			b.WriteString("    - akira-toriyama/glyph/.github/actions/install@main\njobs:\n  a:\n    steps:\n")
+			b.WriteString(strings.Repeat(step, steps))
+			return b.String()
+		}
+		timed := func(steps int) (time.Duration, int) {
+			docs, err := parseYAML("w.yml", file(steps))
+			if err != nil {
+				t.Fatalf("the fixture does not parse: %v", err)
+			}
+			start := time.Now()
+			refs := scanUses("w.yml", docs)
+			return time.Since(start), len(refs)
+		}
+		one, n := timed(1)
+		if n != 1 {
+			t.Fatalf("%q once read %d reference(s), want 1", step, n)
+		}
+		many, n := timed(3000)
+		if n != 3000 {
+			t.Fatalf("%q 3000 times read %d reference(s), want one each", step, n)
+		}
+		if bound := 20*one + time.Second; many > bound {
+			t.Errorf("%q 3000 times took %v against %v once (bound %v): the anchor is walked again for every key", step, many, one, bound)
+		}
+	}
+}
+
+// TestScanUsesWalksARingOfAnchorsOnce holds scanUses to one walk of every
+// collection where anchors alias the one they sit in. Each level of this file
+// aliases the level above it twice and the outermost anchor once, so every
+// level reaches every other: a walk that read a level again whenever its
+// answer had stopped at the outer anchor doubled per level, and took 40 s on
+// these 24 levels, a 677-byte file, where a set of visited nodes took 0.08 s
+// (the t-tv6g inspection). Both keys must read the one reference, in well
+// under the two seconds allowed.
+func TestScanUsesWalksARingOfAnchorsOnce(t *testing.T) {
+	var b strings.Builder
+	b.WriteString("t: &a [&n0 [*a, akira-toriyama/glyph/.github/actions/install@main]")
+	for k := 1; k <= 24; k++ {
+		fmt.Fprintf(&b, ", &n%d [*n%d, *n%d, *a]", k, k-1, k-1)
+	}
+	b.WriteString("]\njobs:\n  a:\n    steps:\n      - uses: *a\n      - uses: *n24\n")
+	docs, err := parseYAML("w.yml", b.String())
+	if err != nil {
+		t.Fatalf("the fixture does not parse: %v", err)
+	}
+	start := time.Now()
+	refs := scanUses("w.yml", docs)
+	if took := time.Since(start); took > 2*time.Second {
+		t.Errorf("the walk took %v: a level is read again each time an alias reaches it", took)
+	}
+	if len(refs) != 2 || refs[0].Line != 5 || refs[1].Line != 6 || refs[0].Ref != "main" || refs[1].Ref != "main" {
+		t.Errorf("scanUses = %+v, want the one @main reference at each of the two keys, lines 5 and 6", refs)
+	}
+}
+
+// FuzzScanUsesCitesOnlyRealUsesKeys throws arbitrary bytes at the one reader
+// in the tree whose input is EXTERNAL: scanUses walks other repositories'
+// workflow YAML through a third-party parser. The properties held are the ones
+// a caller relies on whatever the input: no panic in the parser or the walk; a
+// file the parser refuses yields nothing; every reference names the glyph
+// repository and splits its own value at the @; its line is a line of the
+// input that is no whole-line comment (the stub trap); and the same bytes with
+// every line commented out hold no reference at all. A line is YAML's: the
+// parser ends one at a lone carriage return too, and at NEL, LS and PS, so the
+// reference in "\ruses: …" is on line 2 (the committed corpus entry
+// a-lone-carriage-return-is-a-line-break, found while this target counted
+// lines by "\n" alone).
+func FuzzScanUsesCitesOnlyRealUsesKeys(f *testing.F) {
 	f.Add(commentedStub)
 	f.Add("jobs:\n  lint:\n    uses: akira-toriyama/glyph/.github/workflows/lint.yml@v1.2.3\n")
 	f.Add("steps:\n  - uses: \"akira-toriyama/glyph/.github/actions/install@v0.3.0\"  # pinned\n")
@@ -443,19 +467,23 @@ func FuzzScanUsesCitesOnlyRealUsesLines(f *testing.F) {
 	f.Add("run: |2-\n   uses: akira-toriyama/glyph/x@main\n")
 	f.Add("if: >0.5\nuses: AKIRA-TORIYAMA/GLYPH/w.yml\n")
 	f.Add("- uses:\n#\n\nuses: akira-toriyama/glyph/w.yml@\n")
+	f.Add("env: {G: &g akira-toriyama/glyph@main}\njobs:\n  a: {<<: &b {uses: *g}}\n  c: *b\n")
+	f.Add("a: &a [*a, {? uses : !!str akira-toriyama/glyph/x@v1.0.0}]\n---\nuses: [*a]\n")
 	f.Fuzz(func(t *testing.T, body string) {
-		refs, _ := scanUses("w.yml", body)
-		lines := strings.Split(body, "\n")
-		for _, r := range refs {
+		docs, err := parseYAML("w.yml", body)
+		if err != nil {
+			if docs != nil {
+				t.Fatalf("a refused file still handed back %d document(s)", len(docs))
+			}
+			return
+		}
+		lines := yamlLineBreak.Split(body, -1)
+		for _, r := range scanUses("w.yml", docs) {
 			if r.Line < 1 || r.Line > len(lines) {
 				t.Fatalf("ref %+v cites line %d of %d — outside the input", r, r.Line, len(lines))
 			}
-			cited := lines[r.Line-1]
-			if strings.HasPrefix(strings.TrimLeft(cited, " \t"), "#") {
+			if cited := lines[r.Line-1]; strings.HasPrefix(strings.TrimLeft(cited, " \t"), "#") {
 				t.Fatalf("ref %+v cites a whole-line comment %q — the stub trap, reopened", r, cited)
-			}
-			if !strings.Contains(cited, r.Uses) {
-				t.Fatalf("ref %+v cites line %q, which does not carry its value", r, cited)
 			}
 			spec, ref, _ := strings.Cut(r.Uses, "@")
 			if !isGlyphRef(spec) {
@@ -465,11 +493,20 @@ func FuzzScanUsesCitesOnlyRealUsesLines(f *testing.F) {
 				t.Fatalf("ref %+v split its own value differently: Ref %q, want %q", r, r.Ref, ref)
 			}
 		}
+		commented := "#" + yamlLineBreak.ReplaceAllString(body, "\n#")
+		if cdocs, cerr := parseYAML("w.yml", commented); cerr == nil {
+			if refs := scanUses("w.yml", cdocs); len(refs) != 0 {
+				t.Fatalf("every line commented out, and scanUses still read %+v", refs)
+			}
+		}
 	})
 }
 
-// TestPinProblemNamesTheShape: the two failing shapes need different fixes, so
-// the report must not blur them into one sentence. A SHA is immutable and only
+// yamlLineBreak is where the YAML parser ends a line.
+var yamlLineBreak = regexp.MustCompile("\r\n|[\r\n\u0085\u2028\u2029]")
+
+// TestPinProblemNamesTheShape: the failing shapes need different fixes, so the
+// report must not blur them into one sentence. A SHA is immutable and only
 // breaks the version derivation; a moving ref changes under the caller.
 func TestPinProblemNamesTheShape(t *testing.T) {
 	sha := pinProblem("9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0", true)
@@ -479,6 +516,13 @@ func TestPinProblemNamesTheShape(t *testing.T) {
 	moving := pinProblem("main", true)
 	if !strings.Contains(moving, "moving ref") {
 		t.Errorf("a branch must be explained as a moving ref, got %q", moving)
+	}
+	// A plain scalar folded over two lines hands GitHub `v1.2.3 more`: no ref
+	// at all, and calling it a branch or an alias sends the reader to look for
+	// one.
+	folded := pinProblem("v1.2.3 more", true)
+	if !strings.Contains(folded, "whitespace") || strings.Contains(folded, "moving ref") {
+		t.Errorf("a ref holding whitespace must be explained as no git ref, not as a moving one, got %q", folded)
 	}
 }
 
@@ -812,36 +856,5 @@ func TestCheckWorkflowPinsWithoutADirectoryIsUnknown(t *testing.T) {
 	}
 	if !strings.Contains(c.Message, "LOCAL checkout") {
 		t.Errorf("the message must say doctor reads the local checkout: %q", c.Message)
-	}
-}
-
-// TestScanUsesReadsAStepBehindAnEscapedQuote holds the step the cutter hid:
-// it took `\"` for the closing quote, cut at the ` #` inside the scalar and
-// read this step, which runs install off a moving ref, as zero references
-// (exit 0). PyYAML reads one mapping with both keys.
-func TestScanUsesReadsAStepBehindAnEscapedQuote(t *testing.T) {
-	scanUsesReadsTheStep(t, `- {name: "say \" #hi", uses: akira-toriyama/glyph/.github/actions/install@main}`)
-}
-
-// TestScanUsesReadsAStepBehindAPlainApostrophe is z20: while the comment cut
-// opened a quote at any quote character, the apostrophe in a plain `don't`
-// took the next real quote for its close, the ` #` inside 'x #y' cut the
-// line, and the step read as zero references, exit 0. PyYAML reads one
-// mapping with every key.
-func TestScanUsesReadsAStepBehindAPlainApostrophe(t *testing.T) {
-	scanUsesReadsTheStep(t, `- {name: don't, id: 'x #y', uses: akira-toriyama/glyph/.github/actions/install@main}`)
-}
-
-// scanUsesReadsTheStep holds scanUses to reading step, a job's one step, as
-// exactly its install@main reference with nothing unread.
-func scanUsesReadsTheStep(t *testing.T, step string) {
-	t.Helper()
-	body := "on: push\njobs:\n  a:\n    runs-on: ubuntu-latest\n    steps:\n      " + step + "\n"
-	refs, unread := scanUses("w.yml", body)
-	if len(refs) != 1 || len(unread) != 0 {
-		t.Fatalf("scanUses read %+v and left %+v unread, want exactly the step's reference", refs, unread)
-	}
-	if refs[0].Ref != "main" || refs[0].Line != 6 {
-		t.Errorf("read %q at line %d, want main at line 6", refs[0].Ref, refs[0].Line)
 	}
 }

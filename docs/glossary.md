@@ -923,15 +923,16 @@ There are **two** pin surfaces per glyph release and this check sees one of them
 A consumer that uses the install action pins the action with `uses: …@vX.Y.Z` and
 *also* hands it the release to download, as `with: version: vX.Y.Z` on the same
 step — the action's `version` input is required and has no default, precisely so
-no hand-bumped default can drift. `scanUses` reads a pin only from a `uses:` key,
-quoted or not, the line's own or a one-line flow mapping's entry — anywhere else
-it only reports a reference-shaped token it cannot account for (DESIGN §7) — so
+no hand-bumped default can drift. `scanUses` reads a pin only from the value of
+a `uses` key, as the YAML parser reads the file (DESIGN §7, "A pin-scan
+reference is a scalar under a `uses` key") — so
 the `version:` two lines below is invisible to it: a repository
 whose every `uses:` names the new tag while its `version:` still names an older one
 passes this check while installing a different glyph release than its workflows
 name. The two ship lockstep from one glyph release; bump them in the same edit.
 `internal/doctor/workflows.go:
 checkWorkflowPins, scanUses, pinProblem, isGlyphRef`,
+`internal/doctor/yamltree.go: parseYAML`,
 `internal/gitsource/gitsource.go: ActionFiles`,
 `.github/actions/install/action.yml` (`inputs.version`)
 

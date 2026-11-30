@@ -1,0 +1,13 @@
+diff --git a/internal/doctor/workflows.go b/internal/doctor/workflows.go
+index db8d46b..e2ab9f9 100644
+--- a/internal/doctor/workflows.go
++++ b/internal/doctor/workflows.go
+@@ -306,7 +306,7 @@ func scanUses(file string, docs []*yaml.Node) []pinRef {
+ // of whitespace one space, none at the ends. A literal block keeps a line break
+ // GitHub drops (PR #32), and a Details line stays one line.
+ func usesText(n *yaml.Node) string {
+-	return strings.Join(strings.Fields(n.Value), " ")
++	return n.Value
+ }
+ 
+ // refWalk reads the glyph references under the uses values of one file, each

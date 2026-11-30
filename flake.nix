@@ -28,7 +28,7 @@
           pname = "glyph";
           inherit version;
           src = ./.;
-          vendorHash = "sha256-EjZ5wQcwtlLAHadlqxOYlxCWHhxtnI6ADWA6czBA5jY=";
+          vendorHash = "sha256-PqHkG+A0l4Ii1/kEXKsv+SVIJ0/5FxPz1gfB+NejGaY=";
           ldflags = [
             "-s" "-w"
             "-X ${v}.Version=${version}"

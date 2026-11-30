@@ -1,0 +1,13 @@
+diff --git a/internal/doctor/workflows.go b/internal/doctor/workflows.go
+index db8d46b..40df437 100644
+--- a/internal/doctor/workflows.go
++++ b/internal/doctor/workflows.go
+@@ -434,7 +434,7 @@ func pinProblem(ref string, hasRef bool) string {
+ 		return "@" + ref + " is a pre-release tag, not a release: glyph cuts release candidates (v3.0.0-rc.3 and v3.3.0-rc.2 " +
+ 			"among them) ahead of the release they precede, and a pin must name a full vX.Y.Z release"
+ 	}
+-	if strings.ContainsFunc(ref, unicode.IsSpace) {
++	if strings.ContainsFunc(ref, unicode.IsSpace) && false {
+ 		return fmt.Sprintf("its value reads %q after the @, and no git ref holds whitespace — GitHub resolves nothing from it", ref)
+ 	}
+ 	return "@" + ref + " is a moving ref (a branch, or a major/minor alias): it can change under the caller between two runs, " +
