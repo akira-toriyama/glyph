@@ -339,6 +339,12 @@ func TestOutOfGoConsumersBranchOnTheContractIntegers(t *testing.T) {
 		{preflight, core.CodeOK, shEq},
 		{preflight, core.CodeNoRelease, shEq},
 		{preflight, core.CodeLint, shEq},
+		// Its doctor probe is the one consumer that takes 4 for an answer:
+		// doctor reaches 4 by judging — a check could not run — with the
+		// report on stdout. A stale integer there files every such report as
+		// a broken probe, and a candidate that turns passing checks into
+		// could-not-run across the fleet reports no doctor move at all.
+		{preflight, core.CodeAPI, shEq},
 		{lint, core.CodeOK, shEq},
 		{lint, core.CodeLint, jqEq},
 		// The push arm swallows the gate code — and only the gate code — after
@@ -453,7 +459,6 @@ func TestOutOfGoConsumersBranchOnTheContractIntegers(t *testing.T) {
 	// here with the reason it is not. A seventh code fails until someone
 	// writes its reason down.
 	notBranched := map[core.Code]string{
-		core.CodeAPI:         "no consumer compares 4: lint.yml hard-fails only on 3 and treats every other non-zero as infrastructure, so 4 is handled by NOT matching",
 		core.CodeInterrupted: "130 is emitted silently with no error envelope, so there is nothing for a consumer to branch on",
 	}
 	branched := map[core.Code]bool{}

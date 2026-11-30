@@ -536,7 +536,7 @@ func modulePath(t *testing.T) string {
 // proxy stayed frozen at v1.0.0 and README's `go install …@latest` handed out a
 // two-major-old binary that rejects today's commit convention (t-f2sk). Nothing
 // went red: the proxy is not consulted by any build, test or release here, and
-// none of fleet-preflight's probes (lint, bump, the release body) consults it.
+// none of fleet-preflight's probes (lint, bump, the release body, doctor) consults it.
 //
 // Know what this does NOT catch: it reads no tags, so a v6 tag cut over a /v5
 // go.mod passes here — and did (v6.0.0, after v2.0.0 and v3.0.0 over no
