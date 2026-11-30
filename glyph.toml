@@ -20,12 +20,15 @@ exclude_authors = ['dependabot[bot]', 'renovate[bot]']
 # release.yml answers per line through its `packages` output
 # (glyph's docs/DESIGN.md §4.1).
 #
+# Tags haiku/vX.Y.Z; a scope calls it (haiku).
 # [[packages]]
-# path = "haiku"          # tags haiku/vX.Y.Z; a scope calls it (haiku)
+# path = "haiku"
 #
+# The root package: bare vX.Y.Z, and every file no other package claims; a
+# scope calls it (core).
 # [[packages]]
-# path = "."              # the root package: bare vX.Y.Z, and every file no
-# name = "core"           # other package claims; a scope calls it (core)
+# path = "."
+# name = "core"
 
 [commit]
 
