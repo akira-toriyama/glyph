@@ -1,11 +1,11 @@
 diff --git a/scripts/mutations.sh b/scripts/mutations.sh
-index 1079ce3..f35dc2f 100755
+index 5b9aa8c..7aef77a 100755
 --- a/scripts/mutations.sh
 +++ b/scripts/mutations.sh
-@@ -363,7 +363,7 @@ echo
- scope=''
- [ -z "$SHARD" ] || scope=" in shard $SHARD"
- tally="$kills/$rows ledger rows bite$scope, $((patches - orphans))/$patches patches on a row"
+@@ -434,7 +434,7 @@ tally="$kills/$rows ledger rows bite$scope, $((patches - orphans))/$patches patc
+ # So is a MUTATIONS_SINCE run's; scripts/check.sh carries this clause into its own
+ # final line.
+ [ -z "$SINCE" ] || tally="$tally — $rows of the ledger's $LEDGER_ROWS rows, the ones touched since $SINCE"
 -if [ "$bad" -ne 0 ] || [ "$orphans" -ne 0 ]; then
 +if [ "$bad" -ne 0 ]; then
    echo "✗ $tally — $bad row(s) and $orphans patch(es) above need a look" >&2

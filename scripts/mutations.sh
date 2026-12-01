@@ -95,6 +95,25 @@ if [ "$SHARD_N" -eq 0 ]; then
   exit 2
 fi
 
+# MUTATIONS_SINCE=<rev> measures only the rows this tree has touched since it left
+# <rev>: the changes run from the fork point, so what <rev> gained after it is not
+# among them, and they take in the commits, the index, the working tree and the
+# untracked files the snapshot takes. A row is touched when they reach
+#   - its line in the ledger (a row added, or edited),
+#   - its patch,
+#   - a file its patch mutates (the patch may not apply any more), or
+#   - a file under its package's directory (its tests, or what they test).
+# A row whose package only IMPORTS what changed is not touched: its verdict can
+# still move, and a run of the whole ledger is what finds that — CI's shards, on
+# every pull request. Touching no row is a green over none, and the orphan
+# reconciliation below still runs. Unset or empty is every row.
+SINCE=${MUTATIONS_SINCE:-}
+SINCE_BASE=''
+if [ -n "$SINCE" ] && ! SINCE_BASE=$(git merge-base "$SINCE" HEAD 2>/dev/null); then
+  echo "mutations: MUTATIONS_SINCE must name a commit HEAD shares history with, got '$SINCE'" >&2
+  exit 2
+fi
+
 TMP=$(mktemp -d)
 PIDS=''
 cleanup() {
@@ -150,6 +169,7 @@ while IFS='	' read -r patch pkg tests why || [ -n "${patch:-}" ]; do
   fi
   printf '%s\t%s\t%s\t%s\t%s\n' "$n" "$patch" "$pkg" "$tests" "$why" >>"$ROWS"
 done <"$LEDGER"
+LEDGER_ROWS=$n
 
 if [ ! -s "$ROWS" ]; then
   if [ -n "$SHARD" ] && [ -n "$FILTER" ]; then
@@ -160,6 +180,54 @@ if [ ! -s "$ROWS" ]; then
     echo "mutations: the filter '$FILTER' matched no ledger row" >&2
   fi
   exit 1
+fi
+
+# The rows MUTATIONS_SINCE leaves. Each patch's files are read off its headers,
+# the `--- a/<path>` and `+++ b/<path>` lines between a `diff --git` line and the
+# hunk after it: the paths `git apply` patches, without a git per patch.
+if [ -n "$SINCE" ]; then
+  if ! git -c core.quotePath=false diff --no-renames --name-only "$SINCE_BASE" -- >"$TMP/touched" ||
+    ! git -c core.quotePath=false ls-files --others --exclude-standard >>"$TMP/touched"; then
+    echo "mutations: cannot read what changed since $SINCE, so no row can be chosen (the errors above say why)" >&2
+    exit 1
+  fi
+  # No ledger at the fork point leaves every row a new one.
+  git show "$SINCE_BASE:$LEDGER" >"$TMP/ledger.since" 2>/dev/null || : >"$TMP/ledger.since"
+  find testdata/mutations -name '*.patch' -exec awk '
+    FNR == 1 || /^diff --git / { head = 1 }
+    /^@@ / { head = 0 }
+    head && (/^--- / || /^\+\+\+ /) && $2 != "/dev/null" {
+      path = substr($0, 5)
+      sub(/\t.*$/, "", path)
+      sub(/^[^\/]*\//, "", path)
+      patch = FILENAME
+      sub(/^.*\//, "", patch)
+      print patch "\t" path
+    }
+  ' {} + >"$TMP/mutates"
+  awk -F'\t' -v touched="$TMP/touched" -v since="$TMP/ledger.since" -v mutates="$TMP/mutates" '
+    BEGIN {
+      while ((getline line < touched) > 0) {
+        paths[line] = 1
+        dirs["."] = 1
+        while (sub(/\/[^\/]*$/, "", line)) dirs[line] = 1
+      }
+      while ((getline line < since) > 0) known[line] = 1
+      while ((getline line < mutates) > 0) {
+        split(line, f, "\t")
+        if (f[2] in paths) reached[f[1]] = 1
+      }
+    }
+    {
+      row = $0
+      sub(/^[0-9]+\t/, "", row)
+      dir = $3
+      sub(/^\.\//, "", dir)
+      if (!(row in known) || ("testdata/mutations/" $2) in paths || $2 in reached || dir in dirs) print
+    }
+  ' "$ROWS" >"$TMP/rows.touched"
+  mv "$TMP/rows.touched" "$ROWS"
+  echo "→ $(wc -l <"$ROWS" | tr -d ' ') of the ledger's $LEDGER_ROWS rows touched since $SINCE"
 fi
 
 # Baselines are per (package, test) and shared across rows: the same test often
@@ -363,6 +431,9 @@ echo
 scope=''
 [ -z "$SHARD" ] || scope=" in shard $SHARD"
 tally="$kills/$rows ledger rows bite$scope, $((patches - orphans))/$patches patches on a row"
+# So is a MUTATIONS_SINCE run's; scripts/check.sh carries this clause into its own
+# final line.
+[ -z "$SINCE" ] || tally="$tally — $rows of the ledger's $LEDGER_ROWS rows, the ones touched since $SINCE"
 if [ "$bad" -ne 0 ] || [ "$orphans" -ne 0 ]; then
   echo "✗ $tally — $bad row(s) and $orphans patch(es) above need a look" >&2
   exit 1

@@ -1,0 +1,13 @@
+diff --git a/scripts/check.sh b/scripts/check.sh
+index 8c649ab..0420357 100755
+--- a/scripts/check.sh
++++ b/scripts/check.sh
+@@ -362,7 +362,7 @@ ran release-history
+ # ✓ line below has to count the rows measured, and a final line with no such
+ # clause is a runner that did not choose rows by MUTATIONS_SINCE.
+ echo "→ mutation ledger (do the rows this branch touches bite?)"
+-{ MUTATIONS_SHARD='' MUTATIONS_SINCE=origin/main sh scripts/mutations.sh || echo "$?" >"$WORK/ledger.status"; } | tee "$WORK/ledger.out"
++{ MUTATIONS_SHARD='' sh scripts/mutations.sh || echo "$?" >"$WORK/ledger.status"; } | tee "$WORK/ledger.out"
+ if [ -f "$WORK/ledger.status" ]; then
+   exit "$(cat "$WORK/ledger.status")"
+ fi

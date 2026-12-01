@@ -1,0 +1,15 @@
+diff --git a/scripts/check.sh b/scripts/check.sh
+index 8c649ab..3558acd 100755
+--- a/scripts/check.sh
++++ b/scripts/check.sh
+@@ -367,10 +367,6 @@ if [ -f "$WORK/ledger.status" ]; then
+   exit "$(cat "$WORK/ledger.status")"
+ fi
+ ledger_rows="$(sed -n '$s/^✓ .* — \(.* touched since .*\)$/\1/p' "$WORK/ledger.out")"
+-if [ -z "$ledger_rows" ]; then
+-  echo "  ✗ scripts/mutations.sh's final line does not say which rows it measured, so this run's cannot either — it is handed MUTATIONS_SINCE=origin/main and must end on the rows touched since." >&2
+-  exit 1
+-fi
+ LEDGER_JUDGE="mutations measured on $ledger_rows, CI measures every row"
+ ran mutations
+ 

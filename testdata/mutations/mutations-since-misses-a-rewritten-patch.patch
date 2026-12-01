@@ -1,0 +1,13 @@
+diff --git a/scripts/mutations.sh b/scripts/mutations.sh
+index 5b9aa8c..73455d5 100755
+--- a/scripts/mutations.sh
++++ b/scripts/mutations.sh
+@@ -223,7 +223,7 @@ if [ -n "$SINCE" ]; then
+       sub(/^[0-9]+\t/, "", row)
+       dir = $3
+       sub(/^\.\//, "", dir)
+-      if (!(row in known) || ("testdata/mutations/" $2) in paths || $2 in reached || dir in dirs) print
++      if (!(row in known) || $2 in reached || dir in dirs) print
+     }
+   ' "$ROWS" >"$TMP/rows.touched"
+   mv "$TMP/rows.touched" "$ROWS"
