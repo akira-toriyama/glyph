@@ -1,0 +1,10 @@
+diff --git a/.github/workflows/release.yml b/.github/workflows/release.yml
+index c716420..9b2e532 100644
+--- a/.github/workflows/release.yml
++++ b/.github/workflows/release.yml
+@@ -169,5 +169,4 @@ on:
+ permissions:
+   contents: write
+-  pull-requests: read
+ 
+ jobs:

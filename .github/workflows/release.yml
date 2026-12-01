@@ -158,8 +158,17 @@ on:
           was computed. When it is set, the four scalars are "" by contract.
         value: ${{ jobs.release.outputs.packages }}
 
+# pull-requests: read is the walk's: it resolves each commit to its pull and
+# reads the pull's commits (GET /commits/{sha}/pulls, GET /pulls/{n}/commits).
+# A public repository answers both to a token without it; a private one
+# answers 403, and glyph exits 4. A reusable can only downgrade the caller's
+# token, so a caller's own grant reaches the walk only when the permission is
+# declared HERE — and declared here it is what every caller must grant, or the
+# run dies as startup_failure before any job (glyph docs/DESIGN.md §6, with
+# the runs that measured each half).
 permissions:
   contents: write
+  pull-requests: read
 
 jobs:
   release:

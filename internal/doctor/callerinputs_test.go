@@ -14,7 +14,7 @@ import (
 // callerWith renders a minimal workflow calling one glyph reusable, with the
 // given with: block spliced in verbatim under the job ("" omits it).
 func callerWith(reusable, with string) string {
-	b := "name: caller\non:\n  pull_request:\njobs:\n  j:\n    uses: akira-toriyama/glyph/.github/workflows/" + reusable + "@v4.2.0\n"
+	b := "name: caller\non:\n  pull_request:\njobs:\n  j:\n    uses: akira-toriyama/glyph/.github/workflows/" + reusable + "@" + callerPin + "\n"
 	if with != "" {
 		b += with + "\n"
 	}
@@ -152,7 +152,7 @@ func TestCallerInputsOutcomes(t *testing.T) {
 			name: "a with: read through a merge key is not read",
 			files: map[string]string{".github/workflows/release.yml": callerWith("release.yml",
 				"    env: &w { install-notes: x }\n    with:\n      <<: *w\n")},
-			want: StatusUnknown, wantDetail: "calls release.yml@v4.2.0 through a mapping that holds a merge key `<<` (line 9)",
+			want: StatusUnknown, wantDetail: "calls release.yml@" + callerPin + " through a mapping that holds a merge key `<<` (line 9)",
 		},
 		{
 			name: "a quoted key is the input it quotes",
@@ -183,7 +183,7 @@ func TestCallerInputsOutcomes(t *testing.T) {
 		{
 			name: "with: written ABOVE its uses: — YAML orders siblings freely",
 			files: map[string]string{".github/workflows/release.yml": "name: caller\non:\n  push:\njobs:\n  j:\n" +
-				blockWith + "    uses: akira-toriyama/glyph/.github/workflows/release.yml@v4.2.0\n"},
+				blockWith + "    uses: akira-toriyama/glyph/.github/workflows/release.yml@" + callerPin + "\n"},
 			want: StatusPass,
 		},
 		{
@@ -321,7 +321,7 @@ func TestAMergeKeyIsCouldNotRunInEveryCallerCheck(t *testing.T) {
 				if want := "1 caller(s) read through a merge key `<<`; " + clean[id]; c.Observed != want {
 					t.Errorf("observed = %q, want %q", c.Observed, want)
 				}
-				want := mergeKeyLine("release.yml", reusableCall{Reusable: "release.yml", Ref: "v4.2.0"}, tt.line)
+				want := mergeKeyLine("release.yml", reusableCall{Reusable: "release.yml", Ref: callerPin}, tt.line)
 				if !slices.Contains(c.Details, want) {
 					t.Errorf("details %v never say %q", c.Details, want)
 				}
@@ -583,7 +583,7 @@ func lockDir(t *testing.T, dir string) {
 // key, a value on the line below its key.
 func TestCallerChecksJudgeACallHoweverItIsSpelled(t *testing.T) {
 	requiringInstallNotes(t)
-	const call = "akira-toriyama/glyph/.github/workflows/release.yml@v4.2.0"
+	const call = "akira-toriyama/glyph/.github/workflows/release.yml@" + callerPin
 	const head = "on: push\npermissions:\n  contents: read\n"
 	control := head + "jobs:\n  r:\n    uses: " + call + "\n    with:\n      binary: probe\n"
 	cfg := loaded(t, packagesConfig("camp"))

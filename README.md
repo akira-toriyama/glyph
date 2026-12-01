@@ -337,6 +337,7 @@ concurrency:
   cancel-in-progress: false
 permissions:
   contents: write  # the draft
+  pull-requests: read  # the walk reads GET /commits/{sha}/pulls and GET /pulls/{n}/commits
 jobs:
   release:
     uses: akira-toriyama/glyph/.github/workflows/release.yml@vX.Y.Z  # pin a release tag
@@ -691,11 +692,12 @@ its `next`, and read an absent key as empty (`jq -r '.next // empty'`).
 The follow-up job that attaches per line sets `GH_TOKEN: ${{ github.token }}`
 and `GH_REPO: ${{ github.repository }}` — with no checkout, gh cannot tell
 which repository it is in — and needs `contents: write` of its own. With
-that second job in the file, the grant leaves the workflow level for the
-jobs: `permissions: { contents: read }` at the top, and
-`permissions: { contents: write }` under `release:` and under the follow-up
-job. The caller stub's workflow-wide `contents: write` over two jobs is what
-zizmor's `excessive-permissions` audit refuses.
+that second job in the file, the grants move from the workflow level to the
+jobs: `permissions: { contents: read }` at the top,
+`permissions: { contents: write, pull-requests: read }` under `release:`, and
+`permissions: { contents: write }` under the follow-up job. The caller stub's
+workflow-wide `contents: write` over two jobs is what zizmor's
+`excessive-permissions` audit refuses.
 
 `release` keeps **one rolling draft per line** (`haiku/v0.2.0` beside
 `curry/v0.1.1`); `glyph release --help` states the upsert order, the per-line

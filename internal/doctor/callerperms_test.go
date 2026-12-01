@@ -9,6 +9,11 @@ import (
 	"testing"
 )
 
+// callerPin is the release the fixture callers pin: above every row's bound
+// (the newest is release.yml's v7.0.0), where the dev build these tests run as
+// judges a caller.
+const callerPin = "v8.0.0"
+
 // caller renders a minimal workflow that calls one glyph reusable with the
 // given permissions block spliced in verbatim ("" omits the block entirely —
 // which is not the same as an empty one, and the check treats them
@@ -18,7 +23,7 @@ func caller(reusable, permissions string) string {
 	if permissions != "" {
 		b += permissions + "\n"
 	}
-	return b + "jobs:\n  j:\n    uses: akira-toriyama/glyph/.github/workflows/" + reusable + "@v4.2.0\n"
+	return b + "jobs:\n  j:\n    uses: akira-toriyama/glyph/.github/workflows/" + reusable + "@" + callerPin + "\n"
 }
 
 // TestReusableNeedsMatchTheShippedWorkflows holds the requirements table to
@@ -91,6 +96,13 @@ func TestCallerPermissionsOutcomes(t *testing.T) {
 			name:  "a release caller must grant contents: write, read is the same death",
 			files: map[string]string{".github/workflows/release.yml": caller("release.yml", "permissions:\n  contents: read")},
 			want:  StatusFail, wantDetail: "contents: write",
+		},
+		{
+			// The caller README held through v7.0.0, whose reusable declared
+			// the write alone.
+			name:  "a release caller granting only the draft's write is short of the walk's read",
+			files: map[string]string{".github/workflows/release.yml": caller("release.yml", "permissions:\n  contents: write")},
+			want:  StatusFail, wantDetail: "pull-requests: read",
 		},
 		{
 			name:  "a pr-verdict caller granting pull-requests: read is short of the comment write",
@@ -211,7 +223,7 @@ func TestCallerChecksNeverPassOverAnUnreadableFile(t *testing.T) {
 	// gives neither.
 	requiringInstallNotes(t)
 	const starved = "name: c\non:\n  push:\npermissions:\n  contents: read\njobs:\n  r:\n" +
-		"    uses: akira-toriyama/glyph/.github/workflows/release.yml@v4.2.0\n"
+		"    uses: akira-toriyama/glyph/.github/workflows/release.yml@" + callerPin + "\n"
 	checks := map[string]func(string, bool) Check{
 		idCallerPerms:  func(r string, v bool) Check { return permsAt(r, v, "dev") },
 		idCallerInputs: func(r string, v bool) Check { return inputsAt(r, v, "dev") },

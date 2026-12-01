@@ -5713,6 +5713,50 @@ listing. Measured on glyph-test's `v2.0.0` draft, 2026-09-10: upload,
 tag. A `release-id` output is the withheld URL by another name and is refused
 for the same reason (`TestReleaseOutputsNeverExposeTheDraftURL`).
 
+**`release.yml` declares `pull-requests: read`, and every caller grants it.**
+The walk resolves each commit to its pull and reads the pull's commits
+(`GET /commits/{sha}/pulls` and `GET /pulls/{n}/commits`, §4). A public
+repository answers both to a token without `pull-requests: read`. A private
+one answers 403, and `glyph release` exits 4 on the first commit. A caller's
+own grant is not enough, because a reusable can only downgrade the caller's
+token. Under a `release.yml` that declared `contents: write` and nothing else,
+as v7.0.0's does, a private caller that granted `pull-requests: read` on its
+own ran with a token of `Contents: write` and `Metadata: read` (zmk-hid-host
+run 34456351039 at v3.2.0, 2026-09-10; run 46585881490 at v7.0.0 in
+glyph-private-test, a private scratch repository, 2026-12-01). With
+`pull-requests: read` declared, the same caller's token carries
+`PullRequests: read` and the walk reads a squash-merged pull's commits
+(glyph-private-test run 46585877394;
+`TestReleaseDeclaresThePullReadItsWalkMakes`, mutation row
+`release-reusable-declares-no-pull-read`). The price: a caller granting
+`contents: write` alone, which is README's caller through v7.0.0, dies as
+`startup_failure` at a pin whose reusable declares `pull-requests: read`
+(glyph-private-test run 46585725126). A caller may grant more than its
+reusable declares, so it can add the grant under its current pin, before the
+pin moves. `workflow-caller-permissions` (§7) names a caller that grants less
+than `release.yml` declares once the caller pins a release above v7.0.0. At or
+below v7.0.0 the check is could-not-run until the pin moves (§7, "The caller
+pin rule is not a latest-ness check, and a moved bound is its price").
+
+**Three alternatives to declaring `pull-requests: read` in `release.yml`
+lost.** The first is a private repository that runs `glyph release` in a job
+of its own workflow, where the token carries what the workflow grants. Two
+private repositories each kept a hand copy of that job (2026-09-10,
+2026-11-24) beside glyph's README caller, which exited 4 on a private
+repository through v7.0.0. The alternative also needed a doctor check that
+fails a private repository calling `release.yml`, and that check would guard a
+defect the declaration removes. The second is a composite release action,
+whose steps run in the calling job. It would be a second release integration,
+while the ref guard, the build and the outputs live in the reusable alone. The
+third is declaring no `permissions:` at all, so that the caller's grants pass
+through, which they do (glyph-private-test run 46586233765). The declaration
+caps what the reusable's steps hold, whatever the caller grants; those steps
+include third-party actions and the caller's build script. Without a
+declaration, a caller that does not grant `pull-requests: read` starts and
+exits 4 at run time (run 46586238022). That happens on a private repository
+alone, where no harness runs and where `workflow-caller-permissions` has no
+declaration to judge the caller by.
+
 **The grammar is the repository's file, so the reusables take no grammar
 input.** (v2, superseding the 2026-08-16 flag-not-file ratification) The
 reusables therefore take no grammar input at all: the binary finds `glyph.toml`
@@ -6309,7 +6353,9 @@ release is the notes has nothing to install, and the placeholder footer it had
 to pass to satisfy the input was the first thing a README-only adopter tripped
 on (glyph-test-2, 2026-11-04; an empty input reaches `release` as an empty
 `--footer-file`, for which it appends nothing,
-`TestReleaseEmptyFooterAppendsNothing`).
+`TestReleaseEmptyFooterAppendsNothing`). `release.yml` gained
+`pull-requests: read` after v7.0.0 (§6, "`release.yml` declares
+`pull-requests: read`, and every caller grants it").
 
 **Both caller checks judge a pin above its row's bound and, for a stamped build,
 not above the build's own release.** Each table row also names the newest
