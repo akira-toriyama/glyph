@@ -1,6 +1,7 @@
 package doctor
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"os"
@@ -22,7 +23,7 @@ import (
 // wrong verdicts measured at adfc5e1: lint.yml@v1.0.0 granting exactly what
 // v1.0.0 declares FAILED, and release.yml@v0.4.0 omitting the `app` v0.4.0
 // required PASSED. The inputs side runs under the fixture table
-// (requiringInstallNotes), the one with a bound a release pin can sit below.
+// (requiringInstallNotes), whose release bound is v0.7.0.
 func TestCallerChecksJudgeTheCallerAtItsPin(t *testing.T) {
 	requiringInstallNotes(t)
 	const granted = "permissions:\n  contents: read\n  pull-requests: read"
@@ -39,6 +40,7 @@ func TestCallerChecksJudgeTheCallerAtItsPin(t *testing.T) {
 		glyph              string
 		perms, inputs      Status
 		wantDetail         string
+		permsDetail        string // the permissions check's own, where the two checks' bounds differ
 		permsFix, inputFix string
 	}{
 		{
@@ -54,11 +56,13 @@ func TestCallerChecksJudgeTheCallerAtItsPin(t *testing.T) {
 			name: "a release caller at v0.4.0 omitting the app it then required is not blessed",
 			files: map[string]string{".github/workflows/r.yml": "name: r\non:\n  push:\npermissions:\n  contents: write\njobs:\n  r:\n" +
 				"    uses: akira-toriyama/glyph/.github/workflows/release.yml@v0.4.0\n    with:\n      install-notes: x\n"},
-			glyph:      "dev",
-			perms:      StatusPass, // release's grants bound is v0.2.0
-			inputs:     StatusUnknown,
-			wantDetail: "v0.4.0 is at or below v0.7.0",
-			inputFix:   "move the pin to a release after v0.7.0",
+			glyph:       "dev",
+			perms:       StatusUnknown, // release's grants bound is v7.0.0
+			inputs:      StatusUnknown,
+			wantDetail:  "v0.4.0 is at or below v0.7.0",
+			permsDetail: "v0.4.0 is at or below v7.0.0",
+			permsFix:    "move the pin to a release after v7.0.0",
+			inputFix:    "move the pin to a release after v0.7.0",
 		},
 		{
 			name:   "a pin above every bound is judged, and short is still a fail",
@@ -129,20 +133,20 @@ func TestCallerChecksJudgeTheCallerAtItsPin(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			root := checkoutAt(t, tt.files)
 			for _, run := range []struct {
-				check Check
-				want  Status
-				fix   string
+				check       Check
+				want        Status
+				detail, fix string
 			}{
-				{permsAt(root, true, tt.glyph), tt.perms, tt.permsFix},
-				{inputsAt(root, true, tt.glyph), tt.inputs, tt.inputFix},
+				{permsAt(root, true, tt.glyph), tt.perms, cmp.Or(tt.permsDetail, tt.wantDetail), tt.permsFix},
+				{inputsAt(root, true, tt.glyph), tt.inputs, tt.wantDetail, tt.inputFix},
 			} {
 				c := run.check
 				if c.Status != run.want {
 					t.Errorf("%s: status = %s, want %s\nobserved: %s\ndetails: %v", c.ID, c.Status, run.want, c.Observed, c.Details)
 					continue
 				}
-				if run.want == StatusUnknown && tt.wantDetail != "" && !strings.Contains(strings.Join(c.Details, "\n"), tt.wantDetail) {
-					t.Errorf("%s: details %v do not say %q", c.ID, c.Details, tt.wantDetail)
+				if run.want == StatusUnknown && run.detail != "" && !strings.Contains(strings.Join(c.Details, "\n"), run.detail) {
+					t.Errorf("%s: details %v do not say %q", c.ID, c.Details, run.detail)
 				}
 				if run.fix != "" && !strings.Contains(c.Fix, run.fix) {
 					t.Errorf("%s: fix %q does not say %q", c.ID, c.Fix, run.fix)

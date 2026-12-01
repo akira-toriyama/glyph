@@ -25,7 +25,7 @@ import (
 // TestCallerDeclarationBoundsMatchReleasedTags holds After to glyph's tags.
 var reusableNeeds = map[string]permRow{
 	"lint.yml":       {After: "v1.0.0", Needs: []permNeed{{"contents", "read"}, {"pull-requests", "read"}}},
-	"release.yml":    {After: "v0.2.0", Needs: []permNeed{{"contents", "write"}}},
+	"release.yml":    {After: "v7.0.0", Needs: []permNeed{{"contents", "write"}, {"pull-requests", "read"}}},
 	"pr-verdict.yml": {After: "v0.3.0", Needs: []permNeed{{"contents", "read"}, {"pull-requests", "write"}}},
 }
 
