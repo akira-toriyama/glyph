@@ -32,9 +32,11 @@
 #   govulncheck     govulncheck.yml `scan` → go-vuln.yml source + `-mode binary`
 #   bite            build.yml `bite`             the hub's go-bite.sh at the tag, on
 #                                                the merge commit CI tests
-#   mutations       build.yml `mutations-shard`  `MUTATIONS_SHARD= scripts/mutations.sh`,
-#                   build.yml `mutations`        the whole ledger in one run: CI's four
-#                                                shards and the job that gathers them
+#   mutations       build.yml `mutations-shard`  `MUTATIONS_SINCE=origin/main
+#                   build.yml `mutations`        scripts/mutations.sh`: the ledger rows
+#                                                this branch touches, out of the whole
+#                                                ledger that CI's four shards measure
+#                                                and one job gathers
 #   fuzz-smoke      build.yml `extras`           `scripts/fuzz-smoke.sh`
 #   release-history build.yml `extras`           the caller-check bounds against
 #                                                glyph's release tags
@@ -54,6 +56,15 @@
 #                                       exists nowhere locally. Check a planned
 #                                       one by hand with
 #                                       `glyph lint --message "<title>"`.
+#   untouched mutation rows (build.yml `mutations-shard`) the ledger rows this
+#                                       branch does not touch. A row costs a copy of
+#                                       the tree, a build and a test run, and the
+#                                       whole ledger (934 rows, 2026-12-01) held bite,
+#                                       the linter and govulncheck back until runs
+#                                       were cut short by hand (t-mg91). CI measures
+#                                       every row on every pull request; the final
+#                                       line counts the rows measured here, and
+#                                       `sh scripts/mutations.sh` measures them all.
 #   zizmor        (zizmor.yml `zizmor`) Actions-security lint over .github/. The
 #                                       policy is the fleet's; a shell copy of it
 #                                       would drift against the canonical one.
@@ -119,7 +130,7 @@ reraise_on_signals cleanup
 # here was recorded by `ran`. Keeping it as data rather than as a comment is what
 # makes "a gate silently stopped running" a failure instead of a nicer-looking log.
 MIRRORS='commit-lint dist-gate golden-gate repo-policy module-hygiene build vet race-test golangci-lint lint-floor govulncheck bite mutations fuzz-smoke release-history smoke'
-NOT_MIRRORED='commit-lint title, zizmor, actionlint, taplo, version-preview, task-status, goreleaser, codeql'
+NOT_MIRRORED='commit-lint title, untouched mutation rows, zizmor, actionlint, taplo, version-preview, task-status, goreleaser, codeql'
 RAN=''
 ran() { RAN="$RAN $1 "; }
 
@@ -341,10 +352,26 @@ ran release-history
 # breaks one argued decision and the ledger names the test that must then fail.
 # One snapshot copy, patch and build per row, so it sits after the fast gates
 # but ahead of the binary smoke.
-# MUTATIONS_SHARD is emptied so an exported shard cannot shrink the local gate
-# to a part of the ledger.
-echo "→ mutation ledger (does the suite bite?)"
-MUTATIONS_SHARD= sh scripts/mutations.sh
+#
+# The rows this branch touches, and no others: MUTATIONS_SINCE in mutations.sh
+# says which those are, and the NOT MIRRORED block above why the rest are CI's.
+# MUTATIONS_SHARD is emptied so an exported shard cannot shrink them further.
+#
+# This is sh, so the pipeline into tee answers with tee's status alone: the
+# runner's own status goes to a file. Its final line is read back because the
+# ✓ line below has to count the rows measured, and a final line with no such
+# clause is a runner that did not choose rows by MUTATIONS_SINCE.
+echo "→ mutation ledger (do the rows this branch touches bite?)"
+{ MUTATIONS_SHARD='' MUTATIONS_SINCE=origin/main sh scripts/mutations.sh || echo "$?" >"$WORK/ledger.status"; } | tee "$WORK/ledger.out"
+if [ -f "$WORK/ledger.status" ]; then
+  exit "$(cat "$WORK/ledger.status")"
+fi
+ledger_rows="$(sed -n '$s/^✓ .* — \(.* touched since .*\)$/\1/p' "$WORK/ledger.out")"
+if [ -z "$ledger_rows" ]; then
+  echo "  ✗ scripts/mutations.sh's final line does not say which rows it measured, so this run's cannot either — it is handed MUTATIONS_SINCE=origin/main and must end on the rows touched since." >&2
+  exit 1
+fi
+LEDGER_JUDGE="mutations measured on $ledger_rows, CI measures every row"
 ran mutations
 
 # Do the tests this branch ADDS bite? The ledger above asks it of a standing list
@@ -514,7 +541,7 @@ fi
 SKEW=""
 [ -n "$HUB_SKEW" ] && SKEW=" — SKEWED FROM CI: $HUB_SKEW"
 [ -n "${LINT_SKEW:-}" ] && SKEW="$SKEW — SKEWED FROM CI: $LINT_SKEW"
-CLAIMS="NOT mirrored: $NOT_MIRRORED — $LINT_JUDGE — $COVERAGE$SKEW"
+CLAIMS="NOT mirrored: $NOT_MIRRORED — $LINT_JUDGE — $LEDGER_JUDGE — $COVERAGE$SKEW"
 if [ -n "$DIRTY" ]; then
   echo "✓ passed (DIRTY TREE — not a claim about HEAD): $total/$total mirrored gates — $CLAIMS"
 else

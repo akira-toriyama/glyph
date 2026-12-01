@@ -86,8 +86,8 @@ a broken local gate never looks like a verdict.
     comment). When the hub's origin cannot be reached, the clone's copy of the tag judges
     and the final line says so. bite reads **committed** history only — an uncommitted
     test is invisible to it.
-  - Do not "fix" its two deliberate gaps, `-count=1` and `taplo`: check.sh says why at its
-    `go test` line and in its NOT-mirrored manifest.
+  - Do not "fix" its three deliberate gaps, `-count=1`, `taplo` and the untouched mutation
+    rows: check.sh says why at its `go test` line and in its NOT-mirrored manifest.
 - Run **`sh scripts/mutations.sh`** to prove fixes by re-breaking them — each
   `testdata/mutations/*.patch` breaks one argued decision and the ledger names the test that
   must then fail. Adding a decision? Add a row (`testdata/mutations/README.md` says how).

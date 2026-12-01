@@ -190,6 +190,7 @@ type checkFixture struct {
 	t                                     *testing.T
 	repo, hub, origin                     string
 	biteRecord, floorRecord, policyRecord string
+	ledgerRecord                          string
 	lintLog, distLog, goldenLog           string
 	stubs                                 string
 	env                                   []string
@@ -218,6 +219,30 @@ if [ "$shell" = bash ] && shopt -oq pipefail; then opts="$opts pipefail"; fi
 } >"$FLOOR_RECORD"
 `
 	floorStepRefuses = `echo "::error::golangci-lint ran without the fleet lint floor: misspell"
+exit 1
+`
+)
+
+// ledgerRuns is scripts/mutations.sh reduced to what the gate is handed and what
+// it answers: the two knobs it ran under, then the output handed in, whose last
+// line stands for the runner's final line.
+func ledgerRuns(output string) string {
+	return `{
+  echo "since=${MUTATIONS_SINCE-unset}"
+  echo "shard=${MUTATIONS_SHARD-unset}"
+} >"$LEDGER_RECORD"
+` + output
+}
+
+const (
+	// ledgerTouchedRows ends as a MUTATIONS_SINCE run does, on the rows it measured.
+	ledgerTouchedRows = `echo "→ [3] g-returns-two.patch"
+echo "✓ 2/2 ledger rows bite, 5/5 patches on a row — 2 of the ledger's 5 rows, the ones touched since $MUTATIONS_SINCE"
+`
+	// ledgerEveryRow ends as a run of the whole ledger does.
+	ledgerEveryRow = `echo "✓ 5/5 ledger rows bite, 5/5 patches on a row"
+`
+	ledgerRed = `echo "✗ 1/2 ledger rows bite, 5/5 patches on a row — 2 of the ledger's 5 rows, the ones touched since $MUTATIONS_SINCE — 1 row(s) and 0 patch(es) above need a look" >&2
 exit 1
 `
 )
@@ -344,6 +369,7 @@ func newCheckFixture(t *testing.T) *checkFixture {
 		biteRecord:   filepath.Join(root, "bite.record"),
 		floorRecord:  filepath.Join(root, "floor.record"),
 		policyRecord: filepath.Join(root, "policy.record"),
+		ledgerRecord: filepath.Join(root, "ledger.record"),
 		lintLog:      filepath.Join(root, "golangci-lint.log"),
 		distLog:      filepath.Join(root, "dist-gate.log"),
 		goldenLog:    filepath.Join(root, "golden-gate.log"),
@@ -365,9 +391,10 @@ func newCheckFixture(t *testing.T) *checkFixture {
 	for _, rel := range []string{"scripts/check.sh", "scripts/lib/trap.sh", ".github/workflows/build.yml", ".github/workflows/commit-lint.yml", ".github/workflows/repo-policy.yml"} {
 		testutil.WriteFile(t, f.repo, rel, repoFile(t, rel))
 	}
-	for _, gate := range []string{"mutations", "fuzz-smoke", "smoke"} {
+	for _, gate := range []string{"fuzz-smoke", "smoke"} {
 		testutil.WriteFile(t, f.repo, "scripts/"+gate+".sh", "exit 0\n")
 	}
+	testutil.WriteFile(t, f.repo, "scripts/mutations.sh", ledgerRuns(ledgerTouchedRows))
 	testutil.WriteFile(t, f.repo, "scripts/dist-gate.sh", recordArgv(f.distLog))
 	testutil.WriteFile(t, f.repo, "scripts/golden-gate.sh", recordArgv(f.goldenLog))
 	f.git("init", "-q", "-b", "main")
@@ -392,6 +419,7 @@ fi
 		"BITE_RECORD=" + f.biteRecord,
 		"FLOOR_RECORD=" + f.floorRecord,
 		"POLICY_RECORD=" + f.policyRecord,
+		"LEDGER_RECORD=" + f.ledgerRecord,
 	}
 	return f
 }
@@ -421,6 +449,12 @@ func (f *checkFixture) commitToRepo(rel, content, message string) string {
 	return f.git("rev-parse", "HEAD")
 }
 
+// checkVerdict matches check.sh's own ✓ line, over a clean tree or a dirty one.
+// The ledger runner prints a ✓ line of its own on the way there, so a ✓ somewhere
+// in the output is not a verdict. runGreen holds the pattern to the real line on
+// every green run, which is what lets the refusals read its absence.
+var checkVerdict = regexp.MustCompile(`(?m)^✓ .*mirrored gates`)
+
 func (f *checkFixture) run() stepRun {
 	f.t.Helper()
 	return execute(f.t, []string{requireTool(f.t, "sh"), filepath.Join(f.repo, "scripts", "check.sh")}, f.repo, f.env)
@@ -432,7 +466,7 @@ func (f *checkFixture) runGreen() string {
 	f.t.Helper()
 	run := f.run()
 	last := lastLine(run.stdout)
-	if run.exit != 0 || !strings.HasPrefix(last, "✓ ") {
+	if run.exit != 0 || !checkVerdict.MatchString(last) {
 		f.t.Fatalf("check.sh exited %d with final line %q, want 0 and a ✓ line\n%s", run.exit, last, run)
 	}
 	return last
@@ -442,7 +476,7 @@ func (f *checkFixture) runGreen() string {
 // stderr.
 func (f *checkFixture) refused(run stepRun, carries string) {
 	f.t.Helper()
-	if run.exit != 1 || strings.Contains(run.stdout, "✓") {
+	if run.exit != 1 || checkVerdict.MatchString(run.stdout) {
 		f.t.Fatalf("check.sh exited %d, want 1 and no ✓ line\n%s", run.exit, run)
 	}
 	if !strings.Contains(run.stderr, carries) {
@@ -459,6 +493,17 @@ func (f *checkFixture) floorSaw() map[string]string { return f.recorded(f.floorR
 // policySaw reads back what the hub's repo-policy-check.sh recorded; empty when
 // it never ran.
 func (f *checkFixture) policySaw() map[string]string { return f.recorded(f.policyRecord) }
+
+// ledgerSaw reads back what scripts/mutations.sh recorded; empty when it never ran.
+func (f *checkFixture) ledgerSaw() map[string]string { return f.recorded(f.ledgerRecord) }
+
+// ledgerAnswers replaces scripts/mutations.sh with one that prints output, and
+// commits it: the script refuses a dirty tree.
+func (f *checkFixture) ledgerAnswers(output string) {
+	f.t.Helper()
+	f.commitToRepo("scripts/mutations.sh", ledgerRuns(output), "another ledger runner")
+	f.git("update-ref", "refs/remotes/origin/main", "HEAD")
+}
 
 func (f *checkFixture) recorded(path string) map[string]string {
 	f.t.Helper()
@@ -742,7 +787,7 @@ func TestCheckScriptRunsTheLintFloorStep(t *testing.T) {
 
 		run := f.run()
 
-		if run.exit != 1 || strings.Contains(run.stdout, "✓") {
+		if run.exit != 1 || checkVerdict.MatchString(run.stdout) {
 			t.Fatalf("check.sh exited %d, want 1 and no ✓ line: CI's job fails at this step\n%s", run.exit, run)
 		}
 		if !strings.Contains(run.stdout, "::error::golangci-lint ran without the fleet lint floor") {
@@ -805,7 +850,7 @@ func TestCheckScriptRunsRepoPolicyAtThePin(t *testing.T) {
 
 		run := f.run()
 
-		if run.exit != 1 || strings.Contains(run.stdout, "✓") {
+		if run.exit != 1 || checkVerdict.MatchString(run.stdout) {
 			t.Fatalf("check.sh exited %d, want 1 and no ✓ line: CI's repo-policy job fails here\n%s", run.exit, run)
 		}
 		if !strings.Contains(run.stdout, "translation file") {
@@ -920,5 +965,64 @@ func TestCheckScriptRecordsCoverageAsAReport(t *testing.T) {
 		if strings.Contains(final, "coverage reported") {
 			t.Errorf("the final line claims a report nobody made: %s", final)
 		}
+	})
+}
+
+// TestCheckScriptMeasuresTheLedgerRowsTheBranchTouches: the whole ledger held bite,
+// the linter and govulncheck behind it until runs were cut short by hand, with the
+// rows picked by eye (934 rows, 2026-12-01; t-mg91). So check.sh measures the rows
+// the branch touches and leaves the rest to CI's shards, and the final line, the
+// one that gets read, counts the rows that were measured.
+func TestCheckScriptMeasuresTheLedgerRowsTheBranchTouches(t *testing.T) {
+	t.Run("the runner is handed origin/main", func(t *testing.T) {
+		f := newCheckFixture(t)
+		f.runGreen()
+		if got := f.ledgerSaw()["since"]; got != "origin/main" {
+			t.Errorf("scripts/mutations.sh ran under MUTATIONS_SINCE=%q, want origin/main — or it never ran (%v)", got, f.ledgerSaw())
+		}
+	})
+
+	t.Run("an exported shard is emptied", func(t *testing.T) {
+		f := newCheckFixture(t)
+		f.env = append(f.env, "MUTATIONS_SHARD=1/4")
+		f.runGreen()
+		if got, ran := f.ledgerSaw()["shard"]; !ran || got != "" {
+			t.Errorf("scripts/mutations.sh ran under MUTATIONS_SHARD=%q, want it empty: a quarter of the touched rows under a line that counts them all (%v)", got, f.ledgerSaw())
+		}
+	})
+
+	t.Run("the final line counts the rows", func(t *testing.T) {
+		f := newCheckFixture(t)
+		final := f.runGreen()
+		for _, want := range []string{
+			"mutations measured on 2 of the ledger's 5 rows, the ones touched since origin/main, CI measures every row",
+			"untouched mutation rows",
+		} {
+			if !strings.Contains(final, want) {
+				t.Errorf("the final line does not carry %q: %s", want, final)
+			}
+		}
+	})
+
+	// namesNoRows is the refusal a final line with no count of rows earns.
+	const namesNoRows = "does not say which rows it measured"
+
+	// The pipeline into tee answers with tee's status, so the runner's own has to
+	// end the run: left to the refusal below, a red ledger is reported as a runner
+	// that named no rows, which sends the reader to the wrong script.
+	t.Run("a red ledger", func(t *testing.T) {
+		f := newCheckFixture(t)
+		f.ledgerAnswers(ledgerRed)
+		run := f.run()
+		f.refused(run, "1/2 ledger rows bite")
+		if strings.Contains(run.stderr, namesNoRows) {
+			t.Errorf("the run went on past a red ledger to read its final line\n%s", run)
+		}
+	})
+
+	t.Run("a runner that names no rows", func(t *testing.T) {
+		f := newCheckFixture(t)
+		f.ledgerAnswers(ledgerEveryRow)
+		f.refused(f.run(), namesNoRows)
 	})
 }

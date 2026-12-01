@@ -1,0 +1,14 @@
+diff --git a/scripts/mutations.sh b/scripts/mutations.sh
+index 5b9aa8c..808653c 100755
+--- a/scripts/mutations.sh
++++ b/scripts/mutations.sh
+@@ -186,8 +186,7 @@ fi
+ # the `--- a/<path>` and `+++ b/<path>` lines between a `diff --git` line and the
+ # hunk after it: the paths `git apply` patches, without a git per patch.
+ if [ -n "$SINCE" ]; then
+-  if ! git -c core.quotePath=false diff --no-renames --name-only "$SINCE_BASE" -- >"$TMP/touched" ||
+-    ! git -c core.quotePath=false ls-files --others --exclude-standard >>"$TMP/touched"; then
++  if ! git -c core.quotePath=false diff --no-renames --name-only "$SINCE_BASE" -- >"$TMP/touched"; then
+     echo "mutations: cannot read what changed since $SINCE, so no row can be chosen (the errors above say why)" >&2
+     exit 1
+   fi

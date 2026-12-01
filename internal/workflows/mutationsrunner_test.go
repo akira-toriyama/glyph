@@ -288,6 +288,154 @@ func TestMutationsRunnerRefusesAMalformedShard(t *testing.T) {
 	}
 }
 
+const (
+	sinceFixtureQ = "package q\n\n// G is what q answers.\nfunc G() int { return 1 }\n\n// H is what q answers next.\nfunc H() int { return 2 }\n"
+
+	sinceFixtureQTest = "package q\n\nimport \"testing\"\n\nfunc TestG(t *testing.T) {\n\tif G() != 1 {\n\t\tt.Fatal(\"G is not one\")\n\t}\n}\n"
+
+	// sinceFixturePReadsQ puts a test of q's G in p, so a row can be judged in a
+	// package its patch does not mutate.
+	sinceFixturePReadsQ = "package p\n\nimport (\n\t\"testing\"\n\n\t\"example.com/fixture/q\"\n)\n\n" +
+		"func TestPSeesG(t *testing.T) {\n\tif q.G() != 1 {\n\t\tt.Fatal(\"G is not one\")\n\t}\n}\n"
+
+	// gReturnsTwoPatch breaks G with context on both sides, so it still applies to
+	// a q.go that has grown at its end.
+	gReturnsTwoPatch = "diff --git a/q/q.go b/q/q.go\n--- a/q/q.go\n+++ b/q/q.go\n@@ -3,3 +3,3 @@\n // G is what q answers.\n" +
+		"-func G() int { return 1 }\n+func G() int { return 2 }\n \n"
+
+	sinceLedger = "p-row.patch\t./p\tTestF\tF must answer one\n" +
+		"p-reads-q.patch\t./p\tTestPSeesG\tp must read G as one\n" +
+		"q-row.patch\t./q\tTestG\tG must answer one\n"
+)
+
+// newSinceFixture is newLedgerFixture grown to two packages and three rows:
+// p-row mutates p and is judged in p, p-reads-q mutates q and is judged in p,
+// q-row mutates q and is judged in q. All of it is committed on main, and HEAD is
+// on a branch forked there.
+func newSinceFixture(t *testing.T) string {
+	t.Helper()
+	dir := newLedgerFixture(t, sinceLedger, map[string]string{
+		"p-row.patch":     fReturnsTwoPatch,
+		"p-reads-q.patch": gReturnsTwoPatch,
+		"q-row.patch":     gReturnsTwoPatch,
+	})
+	testutil.WriteFile(t, dir, "q/q.go", sinceFixtureQ)
+	testutil.WriteFile(t, dir, "q/q_test.go", sinceFixtureQTest)
+	testutil.WriteFile(t, dir, "p/reads_q_test.go", sinceFixturePReadsQ)
+	commitAll(t, dir, "base")
+	testutil.Git(t, dir, "akira-toriyama", "checkout", "-q", "-b", "work")
+	return dir
+}
+
+func commitAll(t *testing.T, dir, message string) {
+	t.Helper()
+	testutil.Git(t, dir, "akira-toriyama", "add", "-A")
+	testutil.Git(t, dir, "akira-toriyama", "commit", "-q", "-m", message)
+}
+
+// TestMutationsRunnerMeasuresTheRowsTouchedSince: MUTATIONS_SINCE=<rev> cuts a run
+// down to the rows the tree has touched since it left <rev>, and scripts/check.sh
+// measures those ahead of a push (t-mg91). A row this passes over is a row no
+// local run measures, so each way a change reaches a row is held alone, by a row
+// nothing else selects: the file its patch mutates, a file under its package, its
+// patch, its line in the ledger. So is where the changes come from — a commit, the
+// working tree, an untracked file — and where they start, the fork point. The
+// final line counts the rows, and check.sh carries that count into its own.
+func TestMutationsRunnerMeasuresTheRowsTouchedSince(t *testing.T) {
+	for _, c := range []struct {
+		name  string
+		touch func(t *testing.T, dir string)
+		want  []string
+	}{
+		{
+			name:  "nothing",
+			touch: func(*testing.T, string) {},
+		},
+		{
+			name: "a file a patch mutates, in a commit",
+			touch: func(t *testing.T, dir string) {
+				testutil.WriteFile(t, dir, "q/q.go", sinceFixtureQ+"\n// I is what q answers last.\nfunc I() int { return 3 }\n")
+				commitAll(t, dir, "q grows")
+			},
+			want: []string{"p-reads-q.patch", "q-row.patch"},
+		},
+		{
+			name: "a file under a row's package, in the working tree",
+			touch: func(t *testing.T, dir string) {
+				testutil.WriteFile(t, dir, "p/reads_q_test.go", sinceFixturePReadsQ+"\n// p's tests moved.\n")
+			},
+			want: []string{"p-row.patch", "p-reads-q.patch"},
+		},
+		{
+			name: "an untracked file",
+			touch: func(t *testing.T, dir string) {
+				testutil.WriteFile(t, dir, "q/untracked.go", "package q\n")
+			},
+			want: []string{"q-row.patch"},
+		},
+		{
+			name: "a patch",
+			touch: func(t *testing.T, dir string) {
+				testutil.WriteFile(t, dir, "testdata/mutations/p-row.patch", strings.Replace(fReturnsTwoPatch, "return 2", "return 3", 1))
+			},
+			want: []string{"p-row.patch"},
+		},
+		{
+			name: "a row's line in the ledger",
+			touch: func(t *testing.T, dir string) {
+				testutil.WriteFile(t, dir, "testdata/mutations/ledger.tsv", strings.Replace(sinceLedger, "G must answer one", "G answers one and nothing else", 1))
+			},
+			want: []string{"q-row.patch"},
+		},
+		{
+			name: "what the rev gained after the fork",
+			touch: func(t *testing.T, dir string) {
+				testutil.Git(t, dir, "akira-toriyama", "checkout", "-q", "main")
+				testutil.WriteFile(t, dir, "q/q.go", sinceFixtureQ+"\n// main moved on.\n")
+				commitAll(t, dir, "main moves on")
+				testutil.Git(t, dir, "akira-toriyama", "checkout", "-q", "work")
+			},
+		},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			dir := newSinceFixture(t)
+			c.touch(t, dir)
+			run := runLedger(t, dir, "MUTATIONS_SINCE=main")
+			if run.exit != 0 {
+				t.Fatalf("mutations.sh exited %d, want 0\n%s", run.exit, run)
+			}
+			if got := measuredRows(run); !slices.Equal(got, c.want) {
+				t.Errorf("the run measured %q, want %q\n%s", got, c.want, run)
+			}
+			n := len(c.want)
+			want := fmt.Sprintf("✓ %d/%d ledger rows bite, 3/3 patches on a row — %d of the ledger's 3 rows, the ones touched since main", n, n, n)
+			if got := lastLine(run.stdout); got != want {
+				t.Errorf("the final line is %q, want %q", got, want)
+			}
+		})
+	}
+}
+
+// TestMutationsRunnerRefusesASinceItCannotRead: a MUTATIONS_SINCE naming no commit
+// leaves no fork point to read the changes from. It is refused as a malformed
+// shard is: one stderr line naming the value, exit 2, ahead of the snapshot.
+func TestMutationsRunnerRefusesASinceItCannotRead(t *testing.T) {
+	dir := newSinceFixture(t)
+	run := runLedger(t, dir, "MUTATIONS_SINCE=no-such-rev")
+	if run.exit != 2 {
+		t.Fatalf("mutations.sh exited %d, want 2\n%s", run.exit, run)
+	}
+	if !strings.Contains(run.stderr, "'no-such-rev'") || !strings.Contains(run.stderr, "MUTATIONS_SINCE") {
+		t.Errorf("the refusal does not name the knob and its value\n%s", run)
+	}
+	if strings.Count(strings.TrimRight(run.stderr, "\n"), "\n") != 0 {
+		t.Errorf("the refusal is not one line\n%s", run)
+	}
+	if run.stdout != "" {
+		t.Errorf("the run printed before refusing, so it went on with a value it could not read\n%s", run)
+	}
+}
+
 var (
 	// shardMatrix reads the shard job's matrix list: `shard: [1, 2, 3, 4]`.
 	shardMatrix = regexp.MustCompile(`(?m)^ +shard: *\[([^\]\n]*)\] *$`)

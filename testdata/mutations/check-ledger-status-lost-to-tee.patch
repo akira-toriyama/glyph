@@ -1,0 +1,14 @@
+diff --git a/scripts/check.sh b/scripts/check.sh
+index 8c649ab..3bc5e26 100755
+--- a/scripts/check.sh
++++ b/scripts/check.sh
+@@ -363,9 +363,6 @@ ran release-history
+ # clause is a runner that did not choose rows by MUTATIONS_SINCE.
+ echo "→ mutation ledger (do the rows this branch touches bite?)"
+ { MUTATIONS_SHARD='' MUTATIONS_SINCE=origin/main sh scripts/mutations.sh || echo "$?" >"$WORK/ledger.status"; } | tee "$WORK/ledger.out"
+-if [ -f "$WORK/ledger.status" ]; then
+-  exit "$(cat "$WORK/ledger.status")"
+-fi
+ ledger_rows="$(sed -n '$s/^✓ .* — \(.* touched since .*\)$/\1/p' "$WORK/ledger.out")"
+ if [ -z "$ledger_rows" ]; then
+   echo "  ✗ scripts/mutations.sh's final line does not say which rows it measured, so this run's cannot either — it is handed MUTATIONS_SINCE=origin/main and must end on the rows touched since." >&2
