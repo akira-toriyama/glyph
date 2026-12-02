@@ -2617,10 +2617,14 @@ holds, so the dedup passes them all and the same change renders twice; and a
 pull whose earlier commits shipped under the previous tag has them folded
 straight back in, manufacturing a minor bump out of released work. Both are the
 silent-wrong-verdict class this mechanism exists to kill, so the honest move is
-to name the loss and refuse to guess. (The merge-button shape *is* placeable
-without the anchor, since its commits sit on the branch under their own SHAs —
-so this refusal is broader than it now has to be. Narrowing it means reopening a
-decision t-7zt7 ratified, and it is tracked rather than smuggled in.)
+to name the loss and refuse to guess.
+
+**A lost pull of the merge-button shape is not expanded either, though git can
+place its commits without the canonical commit.** Its commits sit on the branch
+under their own SHAs. Expanding a lost pull of that shape was declined (t-9k0b,
+2026-12-02). It would reopen the rule t-7zt7 ratified: a lost pull is named and
+never expanded. What it would save is one re-run: the next block names this
+arm's one cause, which clears itself on the re-run the refusal asks for.
 
 **The covered-pull warning cannot fire on a repository whose merge points
 resolve.** The warning cannot fire on a repository whose merge points the walk
@@ -6669,7 +6673,4 @@ placeholder, the checkout stays `fetch-depth: 0`) plus the fake-API tests behind
 
 **Next.** Everything still open lives in the `projects` furrow board (§6
 carries the pointer): a doc-side task list is a second source of truth, and
-the two go stale against each other. The one design decision this document
-names in place — narrowing the reconciliation refusal to the merge-button
-shape, placeable without a canonical commit — sits in §4, where it is tracked
-rather than smuggled in.
+the two go stale against each other.
