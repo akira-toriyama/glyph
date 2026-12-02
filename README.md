@@ -444,10 +444,13 @@ before the push).
 **4. Open a pull request.** With two or more commits besides merge commits,
 the squash lands the pull's title as the subject on `main`; the version and
 the notes still come from the pull's own commits, which `lint.yml`'s range
-step judges one by one. Its title step judges the title by the same patterns,
-except when the pull holds exactly one commit besides merge commits: the
-squash then lands that commit's own subject, so the title gets no verdict,
-only a `::notice::` saying so. Success is a green lint job and the
+step judges one by one. Give that title the highest sigil among those commits:
+`--range` over `main` reads the title in their place, and so does a release
+run that meets the squash commit before GitHub has indexed it (DESIGN §4, "An
+unindexed single-parent commit"). `lint.yml`'s title step judges the title by
+the same patterns, except when the pull holds exactly one commit besides merge
+commits: the squash then lands that commit's own subject, so the title gets no
+verdict, only a `::notice::` saying so. Success is a green lint job and the
 merge-preview comment; exit 3 names each commit, or the title, that no pattern
 claims — reword the commit and force-push, or retitle the pull (the `edited`
 trigger re-runs the title step).
