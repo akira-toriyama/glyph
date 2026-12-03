@@ -331,7 +331,7 @@ func TestSinceTagPicksTheMergedMatch(t *testing.T) {
 }
 
 // TestSinceTagRevertPRIsWalked: a revert PR squash-merges with the subject
-// `Revert "..." (#N)` — the prefix the presets' revert pattern claims a raw
+// `Revert "..." (#N)` — the prefix the presets' revert patterns read a raw
 // git-revert message by. On the walk that subject is a POINTER to a resolvable
 // PR, not a message being classified: excluding it here would silently drop
 // the whole revert (its :rewind: inner commits drive a patch) while the

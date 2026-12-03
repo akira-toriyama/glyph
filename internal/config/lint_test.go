@@ -15,7 +15,7 @@ func TestLint(t *testing.T) {
 	}{
 		{"conforming message passes", ":bug:(cli)~ stop the crash", "akira", LintVerdict{OK: true}},
 		{"skip pattern passes", "Merge pull request #1", "akira", LintVerdict{OK: true}},
-		{"fixed-sigil pattern passes", `Revert ":bug:~ x"`, "akira", LintVerdict{OK: true}},
+		{"fixed-sigil pattern passes", `Revert ":memo:= x"`, "akira", LintVerdict{OK: true}},
 		{"excluded author is not judged", "Bump x from 1 to 2", "dependabot[bot]", LintVerdict{Excluded: true}},
 		{"excluded author with conforming message still excluded", ":bug:~ fix", "renovate[bot]", LintVerdict{Excluded: true}},
 	}

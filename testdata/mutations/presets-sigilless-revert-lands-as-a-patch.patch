@@ -1,0 +1,13 @@
+diff --git a/internal/config/presets/gemoji.toml b/internal/config/presets/gemoji.toml
+index cb79991..35b6c14 100644
+--- a/internal/config/presets/gemoji.toml
++++ b/internal/config/presets/gemoji.toml
+@@ -98,7 +98,7 @@ semver_sigil = '~'
+ # revert of a merge, of a fixup!, squash! or amend! commit, of a bot commit,
+ # or of a commit from before glyph.
+ pattern = '^(Revert|Reapply) "'
+-unlandable = '''glyph counts a revert at the sigil of the subject its quotes open with, and the quotes of this one do not open with a subject the grammar reads (the revert of a merge, of a fixup!, squash! or amend! commit, of a bot commit, or of a commit from before glyph). Reword the subject as :rewind:(<scope>)<sigil> followed by the text git wrote, with <sigil> the level of what it takes back: the highest sigil among the commits it reverts, or ! if it takes away something a published release offers that someone could use or reference. If the revert is the last commit (HEAD): git commit --amend -m ':rewind:(<scope>)<sigil> '"$(git log -1 --format=%B)"'''
++semver_sigil = '~'
+ 
+ [[patterns]]
+ # The placeholder git revert --reference (or revert.reference = true) leaves

@@ -1,13 +1,13 @@
 diff --git a/internal/config/presets/conventional.toml b/internal/config/presets/conventional.toml
-index 0b4446b..3392676 100644
+index a93df11..2fbfe56 100644
 --- a/internal/config/presets/conventional.toml
 +++ b/internal/config/presets/conventional.toml
-@@ -59,7 +59,7 @@ pattern = '^(?P<subject>(?P<type>[a-z]+)(\((?P<scope>[a-z0-9-]+)\))?(?P<semver_s
- # that change being made rather than undone (measured — glyph-test v0.4.1
- # shipped `- :sparkles:(soak)^ add the page ... (#53) (#54)` in its Fixes
- # section, describing the feature it had just removed).
--pattern = '^(?P<subject>Revert ".+")'
-+pattern = '^Revert "(?P<subject>.+)"'
- semver_sigil = '~'
+@@ -103,7 +103,7 @@ semver_sigil = '~'
+ # revert of a merge, of a fixup!, squash! or amend! commit, of a bot commit,
+ # or of a commit from before glyph.
+ pattern = '^(Revert|Reapply) "'
+-unlandable = '''glyph counts a revert at the sigil of the subject its quotes open with, and the quotes of this one do not open with a subject the grammar reads (the revert of a merge, of a fixup!, squash! or amend! commit, of a bot commit, or of a commit from before glyph). Reword the subject as revert(<scope>)<sigil>: followed by the text git wrote, with <sigil> the level of what it takes back: the highest sigil among the commits it reverts, or ! if it takes away something a published release offers that someone could use or reference. If the revert is the last commit (HEAD): git commit --amend -m 'revert(<scope>)<sigil>: '"$(git log -1 --format=%B)"'''
++unlandable = '''glyph counts a revert at the sigil of the subject its quotes open with, and the quotes of this one do not open with a subject the grammar reads (the revert of a merge or of a commit from before glyph). Reword the subject as revert(<scope>)<sigil>: followed by the text git wrote, with <sigil> the level of what it takes back: the highest sigil among the commits it reverts, or ! if it takes away something a published release offers that someone could use or reference. If the revert is the last commit (HEAD): git commit --amend -m 'revert(<scope>)<sigil>: '"$(git log -1 --format=%B)"'''
  
  [[patterns]]
+ # The placeholder git revert --reference (or revert.reference = true) leaves

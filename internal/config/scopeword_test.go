@@ -19,13 +19,26 @@ func gemojiWith(t *testing.T, block string) []byte {
 }
 
 // TestLoadRefusesAPackageNameNoScopeCanSpell: under the shipped grammar a
-// package name the scope group cannot capture is a line no commit can name —
+// package name no scope group can capture is a line no commit can name —
 // rule 3's refusal offers it as the escape, and the scope that writes it
 // matches no pattern (measured 2026-09-29: `:memo:(my_lib)~` refused by
-// lint --range and lint --message alike). The refusal quotes the pattern as
-// written, not a regexp/syntax rendering of it, and names both remedies. The
-// root package is held to the rule: its default "." is no preset's word.
+// lint --range and lint --message alike). The refusal quotes each pattern it
+// asked as written, not a regexp/syntax rendering of it, and names both
+// remedies. The preset asks four — the grammar and the three revert patterns
+// that capture the reverted commit's scope — and a file with one scope group
+// is told about that group alone. The root package is held to the rule: its
+// default "." is no preset's word.
 func TestLoadRefusesAPackageNameNoScopeCanSpell(t *testing.T) {
+	_, err := Load([]byte("schema = 1\n\n" + scopeSubject + "\n[note]\nline = '- $subject'\n\n[[packages]]\npath = \"my_lib\"\n"))
+	if err == nil {
+		t.Fatal("Load succeeded: a package no commit scope can name loaded")
+	}
+	for _, want := range []string{"the scope group of patterns[0]", "never captures it", "set name to a word that group spells", "change that scope group"} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("refusal under one scope group = %q, want substring %q", err, want)
+		}
+	}
+
 	for name, c := range map[string]struct{ block, want string }{
 		"underscore default":              {"\n[[packages]]\npath = \"my_lib\"\n", `the default name "my_lib" (the last path segment)`},
 		"uppercase default":               {"\n[[packages]]\npath = \"MyLib\"\n", `the default name "MyLib" (the last path segment)`},
@@ -39,7 +52,7 @@ func TestLoadRefusesAPackageNameNoScopeCanSpell(t *testing.T) {
 			if err == nil {
 				t.Fatal("Load succeeded: a package no commit scope can name loaded")
 			}
-			for _, want := range []string{"packages[0] (", c.want, "patterns[0]", "[a-z0-9-]+", "set name", "change that scope group"} {
+			for _, want := range []string{"packages[0] (", c.want, "patterns[0] ", "patterns[1] ", "patterns[3] ", "patterns[4] ", "[a-z0-9-]+", "set name to a word one of them spells", "change a scope group"} {
 				if !strings.Contains(err.Error(), want) {
 					t.Errorf("refusal = %q, want substring %q", err, want)
 				}

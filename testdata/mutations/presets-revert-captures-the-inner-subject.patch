@@ -1,12 +1,13 @@
 diff --git a/internal/config/presets/gemoji.toml b/internal/config/presets/gemoji.toml
+index cb79991..e7d1bca 100644
 --- a/internal/config/presets/gemoji.toml
 +++ b/internal/config/presets/gemoji.toml
-@@ -39,7 +39,7 @@
- # that change being made rather than undone (measured — glyph-test v0.4.1
- # shipped `- :sparkles:(soak)^ add the page ... (#53) (#54)` in its Fixes
- # section, describing the feature it had just removed).
--pattern = '^(?P<subject>Revert ".+")'
-+pattern = '^Revert "(?P<subject>.+)"'
+@@ -90,7 +90,7 @@ pattern = '^(?P<subject>(?:Revert "|Reapply ")+:[a-z0-9_]+:(\((?P<scope>[a-z0-9-
+ # squash lands its pull request's title, whose sigil can be lower than its
+ # commits' (a = title has landed over a ^ commit), so a = inside the quotes
+ # cannot promise that the revert moves nothing.
+-pattern = '^(?P<subject>(?:Revert "|Reapply ")+:[a-z0-9_]+:(\((?P<scope>[a-z0-9-]+)\))?= .+)'
++pattern = '^(?:Revert "|Reapply ")+(?P<subject>:[a-z0-9_]+:(\((?P<scope>[a-z0-9-]+)\))?= .+)'
  semver_sigil = '~'
  
  [[patterns]]

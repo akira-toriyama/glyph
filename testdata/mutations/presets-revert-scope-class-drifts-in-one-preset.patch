@@ -1,0 +1,13 @@
+diff --git a/internal/config/presets/conventional.toml b/internal/config/presets/conventional.toml
+index a93df11..fcdf4e3 100644
+--- a/internal/config/presets/conventional.toml
++++ b/internal/config/presets/conventional.toml
+@@ -88,7 +88,7 @@ unlandable = '''it reverts a feature (^), and the message cannot say whether a p
+ 
+ [[patterns]]
+ # Any other revert of a ~, ! or % commit counts at that sigil.
+-pattern = '^(?P<subject>(?:Revert "|Reapply ")+[a-z]+(\((?P<scope>[a-z0-9-]+)\))?(?P<semver_sigil>[~!%]): .+)'
++pattern = '^(?P<subject>(?:Revert "|Reapply ")+[a-z]+(\((?P<scope>[a-z0-9]+)\))?(?P<semver_sigil>[~!%]): .+)'
+ 
+ [[patterns]]
+ # A revert of a = commit counts as ~, whatever the number of reverts: a

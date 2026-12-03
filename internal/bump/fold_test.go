@@ -10,9 +10,9 @@ import (
 	"github.com/akira-toriyama/glyph/v7/internal/core"
 )
 
-// testCfg is the ratified `glyph init --gemoji` shape, reduced to what
-// the fold reads: the gemoji pattern, the raw-revert fixed sigil, the merge
-// skip, and the bot exclusions.
+// testCfg is a file of the fold's own, reduced to what the fold reads: a
+// gemoji grammar, a revert pattern with a fixed sigil, the merge skip, and the
+// bot exclusions.
 func testCfg(t *testing.T) *config.Config {
 	t.Helper()
 	cfg, err := config.Load([]byte(`schema = 1

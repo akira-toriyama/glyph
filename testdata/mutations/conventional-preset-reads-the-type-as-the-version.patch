@@ -1,8 +1,8 @@
 diff --git a/internal/config/presets/conventional.toml b/internal/config/presets/conventional.toml
-index 8b9193d..93c56cb 100644
+index a93df11..96c0eab 100644
 --- a/internal/config/presets/conventional.toml
 +++ b/internal/config/presets/conventional.toml
-@@ -51,6 +51,10 @@ template = '''
+@@ -55,6 +55,10 @@ template = '''
  # alike.
  pattern = '^(?P<subject>(?P<type>[a-z]+)(\((?P<scope>[a-z0-9-]+)\))?(?P<semver_sigil>[=~^!%]): .+)'
  
@@ -11,5 +11,5 @@ index 8b9193d..93c56cb 100644
 +semver_sigil = '^'
 +
  [[patterns]]
- # raw `git revert`. The subject group takes the WHOLE line, quotes and all,
- # so a release body says a revert happened: capturing only the text inside the
+ # A revert counts as the commit it reverts. git revert and GitHub's Revert
+ # button quote the subject of what they revert as Revert "…", nested once

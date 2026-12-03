@@ -617,6 +617,97 @@ text, not a divider: that divider belongs to `git interpret-trailers` reading
 a patch, and a landed commit carries none. Write the trailers together at the
 very bottom and indent any wrapped line.
 
+## Reverts
+
+A revert counts as the commit it reverts. `git revert` and GitHub's Revert
+button quote the subject of what they revert, and the shipped presets read the
+sigil and the scope inside the quotes. The release notes list the revert's
+whole subject, quotes included, in the section of the level it counts at:
+
+```
+Revert ":bug:(ui)~ fix the label (#190)"             → patch
+Revert ":boom:(api)! rename --out to --output (#12)" → major
+Revert ":memo:= rewrite the guide (#3)"              → patch
+Reapply ":sparkles:(cli)^ add --json (#20)"          → minor
+```
+
+An even number of reverts, a `Reapply` counting as two, brings the change
+back at its own sigil, and an odd number takes it away. git 2.43 and later
+write the revert of `Revert "X"` as `Reapply "X"`, unless X is itself a
+`Revert "…"`; the Revert button and older git write `Revert "Revert "X""`.
+
+A revert of a `=` commit counts as a patch, whatever the number of reverts: a
+squash lands its pull request's title, whose sigil can be lower than its
+commits' (a `=` title has landed over a `^` commit), so a `=` inside the
+quotes cannot promise that the revert moves nothing.
+
+Three subjects git writes are refused, each with a reason that says how to
+reword it:
+
+- **The revert of a feature (`^`).** Taking a feature away is `!` when a
+  published release offers the feature and someone could use or reference it,
+  and `^` otherwise — only you know which. To list the releases that offer
+  the feature, run `git fetch --tags`, then `git tag --contains <sha>` with
+  the sha the body names in `This reverts commit <sha>`. Under `[[packages]]`
+  the command lists the tags of every line, and only the tags of a line the
+  revert moves count: `haiku/v1.2.0` for `path = "haiku"`,
+  `pubsub/v2.1.0` for `path = "pubsub/v2"`, a bare `v1.2.0` for the root
+  package. Reword the subject as `:rewind:(<scope>)<sigil>` followed by the
+  text git wrote, keeping the reverted commit's scope: under `[[packages]]`
+  the scope names the line the revert moves. For the last commit:
+  `git commit --amend -m ':rewind:(<scope>)<sigil> '"$(git log -1 --format=%B)"`.
+- **A revert whose quotes do not open with a subject the grammar reads** — the
+  revert of a merge, of a `fixup!`, `squash!` or `amend!` commit, of a bot
+  commit, or of a commit from before glyph. Reword it the same way, with the
+  highest sigil among the commits it takes back, or `!` when it takes away
+  something a published release offers that someone could use or reference.
+- **The placeholder `git revert --reference` writes** under `--no-edit`
+  (`# *** SAY WHY WE ARE REVERTING ON THE TITLE LINE ***`). Replace it with a
+  subject of your own, worded the same way: the sigil of the commit the body
+  names (`~` for a `=`), or `!` when the revert takes away something a
+  published release offers that someone could use or reference.
+
+Under `--conventional` the reword is `revert(<scope>)<sigil>:` where the
+gemoji preset writes `:rewind:(<scope>)<sigil>`. A revert worded either way is
+an ordinary commit, counted at the sigil written.
+
+A refused revert is caught later than other refused messages, because when a
+`git revert` meets no conflict, it commits without running the `commit-msg`
+hook, even under `--edit`:
+
+- `commit-msg` sees a revert only when git stopped before committing it, at a
+  conflict or under `--no-commit`, and `git revert --continue` or
+  `git commit` finishes it. The hook lets the revert through with the reason
+  as a warning, as it does every message a pattern marks `unlandable`.
+- `pre-push` blocks it only on a push to the default branch, as it blocks
+  every violation; on a push to another branch it prints the reason.
+- On a topic branch, the pull request's lint job (the `lint.yml` caller) is
+  the first to fail, and it names the reason. The merge-preview comment says
+  only that glyph could not compute a verdict, and points at that job.
+
+What glyph does not do with a revert:
+
+- **It never cancels a change against its revert.** A change reverted before
+  its release still counts toward that release, and the notes list both the
+  change and the revert: a reverted `!` still makes a major, and a reverted
+  `^` a minor. Say what the release does not ship in the draft's hand region,
+  above the hand marker (the `<!-- glyph: … -->` line step 5 shows). When a
+  change and its revert are commits of one pull request, drop both before
+  merging it, because the release counts each of a pull's commits.
+- **It reads only the subject.** It does not follow `This reverts commit …`, so
+  it does not know which commit a revert undoes or whether a release offers
+  that commit, and it does not check the sigil of a revert you worded
+  yourself.
+- **It counts one reverted commit per revert commit.**
+  `git revert --no-commit A B` names only the last commit it reverts in the
+  message. Revert each commit on its own, or word the subject yourself with
+  the highest sigil among them.
+- **It counts nothing when the change comes back as the reverted commit
+  itself, under its own sha**, where a rebased copy, with a new sha, counts
+  again (DESIGN §4).
+
+DESIGN §3, "A revert counts as the commit it reverts", has the reasons.
+
 ## Packages — several version lines in one repository
 
 A repository that versions more than one thing declares each as a

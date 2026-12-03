@@ -571,7 +571,7 @@ func footer(in Input) string {
 	// under the presets) are excluded upstream, so a bot's PR legitimately shows
 	// zero here and the wording must not read as a miscount. PR.Commits is the
 	// fold's rows, the participating set (DESIGN §4.1) — a raw revert among
-	// them: the presets' revert pattern claims it, at ~.
+	// them: the presets' revert patterns claim it at the sigil inside its quotes.
 	if in.Untagged && in.Shallow {
 		return fmt.Sprintf("Computed from the %d commit(s) participating in this PR — squash-safe, a squash-merge cannot erase them. No v* release tag is within this shallow checkout's reach, so nothing merged earlier is folded in. Pushing more commits updates this comment.", n)
 	}

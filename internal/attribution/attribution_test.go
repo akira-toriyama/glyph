@@ -194,10 +194,10 @@ func refusalOf(t *testing.T, files []string, scope string, sigil config.Sigil, p
 // shown — files no package owns, no file, a merge commit's unread diff, a diff
 // the caller could not read whole — and the escapes are the ones this
 // commit's message can write under the pattern that claimed it (scope, =,
-// then the declaration, which needs files). The shipped raw-revert pattern
-// fixes ~ and captures no scope: its refusal says so and names the reword
-// that works, not two escapes the message cannot write (t-mfny (A):
-// `Revert ":memo:(haiku)= …"` exits 3, `:rewind:= Revert "…"` exits 0).
+// then the declaration, which needs files). A revert pattern that fixes ~ and
+// captures no scope gets a refusal that says so and names the reword that
+// works, not two escapes the message cannot write (t-mfny (A): under such a
+// pattern `Revert ":memo:(haiku)= …"` exits 3, `:rewind:= Revert "…"` exits 0).
 func TestNoCarrierNamesOnlyTheEscapesTheCommitCanTake(t *testing.T) {
 	// Where the loader would refuse the root's default name the declaration
 	// says the root takes a name: under the presets `path = "."` alone does
@@ -240,7 +240,7 @@ func TestNoCarrierNamesOnlyTheEscapesTheCommitCanTake(t *testing.T) {
 			docs, config.SigilMinor, two, func(r *Refusal) { r.Unread = true },
 			"the files read of it (docs/a.md, docs/b.md, docs/c.md and 2 more) belong to no declared package, and its sigil ^ claims a version impact nothing can carry: name the line it moves in the scope (one of haiku, curry), write = so it moves no line, or " + declare,
 		},
-		"the shipped revert pattern": {
+		"a revert pattern that fixes its sigil": {
 			[]string{"README.md"}, config.SigilPatch, two,
 			pattern(config.Sayable{Pattern: 1, ElsewhereScopes: []string{"haiku", "curry"}, ElsewhereNone: true, RootNeedsName: true}),
 			"its files (README.md) belong to no declared package, and its sigil ~ claims a version impact nothing can carry: patterns[1], which claimed this message, fixes the sigil at ~ and captures no scope — reword it so another pattern claims it, with a scope naming the line it moves (one of haiku, curry) or as = so it moves no line, or " + declare,
