@@ -1,0 +1,13 @@
+diff --git a/.github/workflows/lint.yml b/.github/workflows/lint.yml
+index 92cf11e..bdec367 100644
+--- a/.github/workflows/lint.yml
++++ b/.github/workflows/lint.yml
+@@ -187,7 +187,7 @@ jobs:
+               # commits, which are exactly the ones in question, or a base
+               # this clone cannot see.
+               if [ "$PUSH_BEFORE" = "0000000000000000000000000000000000000000" ]; then
+-                RANGE="$PUSH_AFTER"
++                exit 1
+               elif git merge-base --is-ancestor "$PUSH_BEFORE" "$PUSH_AFTER" 2>/dev/null; then
+                 RANGE="$PUSH_BEFORE..$PUSH_AFTER"
+               else
