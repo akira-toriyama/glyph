@@ -102,29 +102,40 @@ func runLintRange(t *testing.T, repo lintRepo, ev lintEvent, glyphExit int, glyp
 }
 
 // TestLintNoRefusalPassesSilently runs the range step over each event it must
-// refuse and over the two it must lint. A refusal stands where the
+// refuse and over the three it must lint. A refusal stands where the
 // alternative is a range linted as empty or never linted, so each must exit
 // 1, say what it refused, and never reach glyph. The glyph stub answers 0 —
 // what the real binary answers the empty range `..` — so a refusal that lets
-// the step through ends green. The two linted events are the positive
+// the step through ends green. The three linted events are the positive
 // controls: glyph is reached, with exactly the range the event names.
 func TestLintNoRefusalPassesSilently(t *testing.T) {
 	repo := newLintRepo(t)
 	cases := []struct {
 		name    string
 		ev      lintEvent
+		linted  string // the --range glyph must be handed; "" for an event the step refuses
 		refusal string // a phrase of the ::error:: annotation; "" for an event the step lints
 		why     string
 	}{
 		{
-			name: "a pull request is linted over base..head",
-			ev:   lintEvent{event: "pull_request", prBase: repo.root, prHead: repo.main, ref: "refs/pull/7/merge"},
-			why:  "the positive control for the pull_request arm",
+			name:   "a pull request is linted over base..head",
+			ev:     lintEvent{event: "pull_request", prBase: repo.root, prHead: repo.main, ref: "refs/pull/7/merge"},
+			linted: repo.root + ".." + repo.main,
+			why:    "the positive control for the pull_request arm",
 		},
 		{
-			name: "a push to the default branch is linted over before..after",
-			ev:   lintEvent{event: "push", before: repo.root, after: repo.main, ref: "refs/heads/main"},
-			why:  "the positive control for the push arm",
+			name:   "a push to the default branch is linted over before..after",
+			ev:     lintEvent{event: "push", before: repo.root, after: repo.main, ref: "refs/heads/main"},
+			linted: repo.root + ".." + repo.main,
+			why:    "the positive control for the push arm",
+		},
+		{
+			name:   "a push that created the default branch is linted over every commit after reaches",
+			ev:     lintEvent{event: "push", before: zeroSHA, after: repo.main, ref: "refs/heads/main"},
+			linted: repo.main,
+			why: "an all-zeroes before is ref creation, and every commit after reaches lands on the branch with it — " +
+				"refused, a new repository's first push was a red nobody could fix (zmk-beacon's bootstrap, t-wkdw); " +
+				"passed unlinted, it is green over commits nobody read",
 		},
 		{
 			name: "a pull request without a base SHA is refused", refusal: "empty base/head SHA",
@@ -146,11 +157,6 @@ func TestLintNoRefusalPassesSilently(t *testing.T) {
 				"one-line fix rather than linted or skipped",
 		},
 		{
-			name: "a push that created the branch is refused", refusal: "(ref creation)",
-			ev:  lintEvent{event: "push", before: zeroSHA, after: repo.main, ref: "refs/heads/main"},
-			why: "an all-zeroes before is ref creation: no base exists to lint from, and the refusal must say so",
-		},
-		{
 			name: "a force push is refused", refusal: "not an ancestor of event.after",
 			ev: lintEvent{event: "push", before: repo.main, after: repo.rewritten, ref: "refs/heads/main"},
 			why: "after a force push before..after holds everything EXCEPT the rewritten commits, which are " +
@@ -167,13 +173,7 @@ func TestLintNoRefusalPassesSilently(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			run, calls := runLintRange(t, repo, c.ev, 0, "")
 			if c.refusal == "" {
-				var base, head string
-				if c.ev.event == "pull_request" {
-					base, head = c.ev.prBase, c.ev.prHead
-				} else {
-					base, head = c.ev.before, c.ev.after
-				}
-				want := [][]string{{"lint", "--range", base + ".." + head}}
+				want := [][]string{{"lint", "--range", c.linted}}
 				if run.exit != 0 || !slices.EqualFunc(calls, want, slices.Equal) {
 					t.Errorf("the range step exited %d having called glyph %v, want exit 0 after exactly %v — %s\n%s",
 						run.exit, calls, want, c.why, run)

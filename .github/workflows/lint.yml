@@ -158,7 +158,7 @@ jobs:
                 echo "::error::glyph-lint got a pull_request event with an empty base/head SHA."
                 exit 1
               fi
-              BASE="$PR_BASE"; HEAD="$PR_HEAD"
+              RANGE="$PR_BASE..$PR_HEAD"
               ;;
             push)
               # Default branch only. A topic branch is judged by the pull_request
@@ -174,20 +174,26 @@ jobs:
                 echo "::error::glyph-lint lints pushes to the default branch only ($PUSHED_REF is not refs/heads/$DEFAULT_BRANCH); narrow the caller's push trigger to branches: [$DEFAULT_BRANCH]."
                 exit 1
               fi
-              # A range this arm cannot compute is refused, never linted as
-              # empty. An all-zeroes `before` is ref creation — no base exists.
-              # A `before` that is not an ancestor of `after` is a force push:
-              # before..after then holds everything EXCEPT the rewritten
-              # commits, which are exactly the ones in question.
+              # `before` decides the range. All zeroes is ref creation: the
+              # default branch did not exist until this push, so every commit
+              # `after` reaches lands on it now, and `after` alone is the
+              # range — git walks it to the root. Refused, that push left a
+              # red nobody could fix at the top of a new repository's Actions
+              # history (zmk-beacon's bootstrap, t-wkdw); passed unlinted, it
+              # would be green over commits nobody read. An ancestor of
+              # `after` bounds the push as before..after. Anything else is
+              # refused rather than linted as before..after: a force push,
+              # where that range holds everything EXCEPT the rewritten
+              # commits, which are exactly the ones in question, or a base
+              # this clone cannot see.
               if [ "$PUSH_BEFORE" = "0000000000000000000000000000000000000000" ]; then
-                echo "::error::glyph-lint cannot judge this push: event.before is all zeroes (ref creation), so no base exists to lint from."
-                exit 1
-              fi
-              if ! git merge-base --is-ancestor "$PUSH_BEFORE" "$PUSH_AFTER" 2>/dev/null; then
+                RANGE="$PUSH_AFTER"
+              elif git merge-base --is-ancestor "$PUSH_BEFORE" "$PUSH_AFTER" 2>/dev/null; then
+                RANGE="$PUSH_BEFORE..$PUSH_AFTER"
+              else
                 echo "::error::glyph-lint cannot judge this push: event.before is not an ancestor of event.after (a force push, or a base this clone cannot see)."
                 exit 1
               fi
-              BASE="$PUSH_BEFORE"; HEAD="$PUSH_AFTER"
               verdict=annotates
               ;;
             *)
@@ -199,7 +205,7 @@ jobs:
               ;;
           esac
           status=0
-          glyph lint --range "$BASE..$HEAD" 2>"$RUNNER_TEMP/glyph-lint.err" || status=$?
+          glyph lint --range "$RANGE" 2>"$RUNNER_TEMP/glyph-lint.err" || status=$?
           # The whole diagnostic stream goes to the log verbatim, on EVERY exit:
           # glyph has already written one `::error::` per finding onto it — and,
           # on a green run, one `::warning::` per warn-pattern commit plus the

@@ -409,14 +409,16 @@ as `.goreleaser.yaml` does.
 Two wired-in behaviours worth knowing before you read them out of the YAML:
 the lint caller's optional `push: branches: [main]` arm runs the same rules
 over each direct push to the default branch but only **annotates** (exit 3 is
-swallowed on that arm alone; DESIGN §6 says why) — a push it cannot judge, a
-force push or a ref creation, still fails. And `release.yml` hands its
-verdict back as `workflow_call` outputs — `level`, `next`, `current`, `action`,
-and `packages` once `[[packages]]` is declared — so a caller can gate
-follow-up steps without re-deriving it; gate fail-safe on `""`, which means
-**not computed**, never "none". The outputs' own `description:` lines in
-`release.yml` are the contract (what each carries, what `packages` strips);
-the draft's URL is deliberately not among them (DESIGN §6).
+swallowed on that arm alone; DESIGN §6 says why). A push that creates the
+default branch, such as a new repository's first, is linted over all of the
+branch's history; a force push, which the arm cannot judge, still fails. And
+`release.yml` hands its verdict back as `workflow_call` outputs — `level`,
+`next`, `current`, `action`, and `packages` once `[[packages]]` is declared —
+so a caller can gate follow-up steps without re-deriving it; gate fail-safe on
+`""`, which means **not computed**, never "none". The outputs' own
+`description:` lines in `release.yml` are the contract (what each carries,
+what `packages` strips); the draft's URL is deliberately not among them
+(DESIGN §6).
 
 The build step the reusable does run — `./package.sh` in `app` mode,
 `./build.sh` in `binary` mode — is told the tag it builds for as
