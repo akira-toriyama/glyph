@@ -10,11 +10,14 @@ import (
 // two prefix vocabularies (DESIGN §2, t-h9y7), and rulings land in every
 // preset on that promise. Outside the lines a prefix forces apart — the
 // header, the vocabulary note, the template's form line, the first pattern's
-// comment and regex, and the amend! body regex that mirrors it — each preset
-// is held byte for byte to gemoji, so a correction that lands in one preset
-// alone fails here. The packages paragraph drifted exactly that way while it
-// was typed into each preset (#228). What the masked lines must still agree
-// on is TestPresetsShareOneGrammar's to assert.
+// comment and regex, the amend! body regex that mirrors it, the four revert
+// regexes past the Revert "/Reapply " chain they open with, and the reword
+// the revert reasons spell — each preset is held byte for byte to gemoji, so
+// a correction that lands in one preset alone fails here. The packages
+// paragraph drifted exactly that way while it was typed into each preset
+// (#228). What the masked lines must still agree on is
+// TestPresetsShareOneGrammar's to assert, and TestPresetsCountARevertAsTheCommitItReverts's
+// for the revert regexes.
 //
 // bite-exempt: ratifies the parity the tree already has, so it cannot fail
 // against pre-PR source; the mutation-ledger rows
@@ -22,20 +25,48 @@ import (
 // presets-grammar-grows-a-key-in-one-preset.patch are what prove it still
 // bites.
 func TestPresetsDifferOnlyInThePrefix(t *testing.T) {
-	// Each region must be found exactly once: a mask that matched nothing
-	// compares nothing, and one whose end marker is gone swallows the rest of
-	// the file — either way the comparison would pass on no evidence.
-	regions := []string{"header", "vocabulary note", "template form", "first pattern", "amend! body"}
+	// Each region must be found as often as the file carries it: a mask that
+	// matched nothing compares nothing, and one whose end marker is gone
+	// swallows the rest of the file — either way the comparison would pass on
+	// no evidence. The reword is counted apart: each revert reason spells it,
+	// once or twice, and the comparison holds the count equal.
+	regions := map[string]int{"header": 1, "vocabulary note": 1, "template form": 1, "first pattern": 1, "amend! body": 1, "revert regex": 4}
+	// The revert regexes open with the chain git and GitHub write, the same
+	// in every preset; the grammar's prefix and the sigil class follow it.
+	chains := []string{
+		`pattern = '^(?P<subject>(?:Reapply "|Revert "(?:Reapply ")*Revert ")+`,
+		`pattern = '^(?P<subject>(?:Revert "|Reapply ")+`,
+		`pattern = '^(?:Revert "|Reapply ")+`,
+	}
+	// The reword a revert reason tells its author to write, in the preset's
+	// own prefix vocabulary.
+	reword := map[string]string{"gemoji": ":rewind:(<scope>)<sigil>", "conventional": "revert(<scope>)<sigil>:"}
 	mask := func(t *testing.T, name string) string {
 		t.Helper()
 		data, ok := Preset(name)
 		if !ok {
 			t.Fatalf("Preset(%s) missing", name)
 		}
+		spelled, ok := reword[name]
+		if !ok {
+			t.Fatalf("preset %q has no reword here: say how its revert reasons spell the subject they ask for", name)
+		}
 		found := map[string]int{}
 		var out []string
 		in, seenFirst := "", false
+	line:
 		for l := range strings.SplitSeq(string(data), "\n") {
+			if strings.HasPrefix(l, "unlandable = ") && strings.Contains(l, spelled) {
+				found["reword"]++
+				l = strings.ReplaceAll(l, spelled, "<reword>")
+			}
+			for _, chain := range chains {
+				if strings.HasPrefix(l, chain) {
+					found["revert regex"]++
+					out = append(out, chain+"<revert regex>")
+					continue line
+				}
+			}
 			switch {
 			case in == "vocabulary note":
 				if !strings.HasPrefix(l, "# The template is for humans") {
@@ -81,10 +112,13 @@ func TestPresetsDifferOnlyInThePrefix(t *testing.T) {
 			}
 			out = append(out, l)
 		}
-		for _, r := range regions {
-			if found[r] != 1 {
-				t.Fatalf("preset %s: the %s region was found %d times, want once — the mask no longer fits the file, so the comparison would prove nothing", name, r, found[r])
+		for r, want := range regions {
+			if found[r] != want {
+				t.Fatalf("preset %s: the %s region was found %d times, want %d — the mask no longer fits the file, so the comparison would prove nothing", name, r, found[r], want)
 			}
+		}
+		if found["reword"] == 0 {
+			t.Fatalf("preset %s: no revert reason spells %q — the mask no longer fits the file, so the comparison would prove nothing", name, spelled)
 		}
 		return strings.Join(out, "\n")
 	}
@@ -177,9 +211,10 @@ func TestPresetsShareOneGrammar(t *testing.T) {
 // whose scope is `(<i title="x">)` be claimed and lint clean, where the
 // convention refuses it at 3 (DESIGN §2, "A captured group is the author's
 // text"). Under every preset that sigil'd subject, and an amend! whose body
-// opens with it, is claimed by no pattern. The same subject without the scope
-// must be claimed, or the refusal is not the scope's (mutation row
-// presets-scope-group-admits-markup).
+// opens with it, is claimed by no pattern, and a revert of it is counted by
+// none: the revert regexes carry the class too. The same subject without the
+// scope must be claimed, or the refusal is not the scope's (mutation rows
+// presets-scope-group-admits-markup, presets-revert-scope-admits-markup).
 func TestPresetsRefuseAMarkupScope(t *testing.T) {
 	const scope = `(<i title="x">)`
 	markup := map[string]string{
@@ -202,6 +237,15 @@ func TestPresetsRefuseAMarkupScope(t *testing.T) {
 			for _, msg := range []string{subject, "amend! " + target + "\n\n" + subject} {
 				if m, err := cfg.Match(msg); err != nil || m.Matched || m.Unlandable != "" {
 					t.Errorf("%q = %+v (err %v), want no pattern claiming it: the presets' scope class is [a-z0-9-]+, so a markup scope is refused at 3", msg, m, err)
+				}
+			}
+			for _, sigil := range []Sigil{SigilNone, SigilPatch, SigilMinor, SigilMajor, SigilPromote} {
+				reverted := strings.Replace(subject, scope+"~", scope+string(sigil), 1)
+				for _, chain := range []string{`Revert "%s"`, `Reapply "%s"`} {
+					msg := fmt.Sprintf(chain, reverted)
+					if m, err := cfg.Match(msg); err != nil || m.Matched {
+						t.Errorf("%q = %+v (err %v), want it counted by no pattern: the revert regexes carry the scope class too, so a revert of a markup scope is refused at 3", msg, m, err)
+					}
 				}
 			}
 		})

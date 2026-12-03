@@ -204,8 +204,8 @@ func countFiles(n int, more string) string {
 // escapes THIS commit can take, in the order DESIGN gives them — a scope
 // naming a line, = (written, or read from a sigil left out), a declaration.
 // An escape the claiming pattern cannot write is not named: the first cut
-// named the scope and = to every commit, the raw revert included, whose
-// pattern fixes its sigil and captures no scope (t-mfny (A)).
+// named the scope and = to every commit, a revert included whose pattern
+// fixes its sigil and captures no scope (t-mfny (A)).
 func (r *Refusal) noCarrierSentence() string {
 	say := r.Sayable
 	var opening string

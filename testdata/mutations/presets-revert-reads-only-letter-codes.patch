@@ -1,0 +1,36 @@
+diff --git a/internal/config/presets/gemoji.toml b/internal/config/presets/gemoji.toml
+index cb79991..1fc888a 100644
+--- a/internal/config/presets/gemoji.toml
++++ b/internal/config/presets/gemoji.toml
+@@ -69,7 +69,7 @@ pattern = '^(?P<subject>:[a-z0-9_]+:(\((?P<scope>[a-z0-9-]+)\))?(?P<semver_sigil
+ #
+ # An even number of reverts, a Reapply counting as two, brings the change
+ # back at its own sigil.
+-pattern = '^(?P<subject>(?:Reapply "|Revert "(?:Reapply ")*Revert ")+:[a-z0-9_]+:(\((?P<scope>[a-z0-9-]+)\))?(?P<semver_sigil>[~^!%]) .+)'
++pattern = '^(?P<subject>(?:Reapply "|Revert "(?:Reapply ")*Revert ")+:[a-z]+:(\((?P<scope>[a-z0-9-]+)\))?(?P<semver_sigil>[~^!%]) .+)'
+ 
+ [[patterns]]
+ # Past the pattern above the number of reverts is odd, so the revert takes
+@@ -78,19 +78,19 @@ pattern = '^(?P<subject>(?:Reapply "|Revert "(?:Reapply ")*Revert ")+:[a-z0-9_]+
+ # someone could use or reference it, and ^ otherwise. Only the revert's
+ # author knows which, so such a revert is unlandable until that author
+ # rewords the subject.
+-pattern = '^(?:Revert "|Reapply ")+:[a-z0-9_]+:(\([a-z0-9-]+\))?\^ '
++pattern = '^(?:Revert "|Reapply ")+:[a-z]+:(\([a-z0-9-]+\))?\^ '
+ unlandable = '''it reverts a feature (^), and the message cannot say whether a published release offers that feature. To find out, run git fetch --tags, then git tag --contains <sha> with the sha the body names in This reverts commit <sha>; under [[packages]], count only the tags of a line the revert moves: haiku/v1.2.0 for path = "haiku", pubsub/v2.1.0 for path = "pubsub/v2", a bare v1.2.0 for the root package. Then reword the subject as :rewind:(<scope>)<sigil> followed by the text git wrote, with the scope of the reverted commit (no parentheses if it had none) and <sigil> chosen this way: ! if a tag that counts is listed and someone could use or reference the feature, ^ if not. If the revert is the last commit (HEAD): git commit --amend -m ':rewind:(<scope>)<sigil> '"$(git log -1 --format=%B)"'''
+ 
+ [[patterns]]
+ # Any other revert of a ~, ! or % commit counts at that sigil.
+-pattern = '^(?P<subject>(?:Revert "|Reapply ")+:[a-z0-9_]+:(\((?P<scope>[a-z0-9-]+)\))?(?P<semver_sigil>[~!%]) .+)'
++pattern = '^(?P<subject>(?:Revert "|Reapply ")+:[a-z]+:(\((?P<scope>[a-z0-9-]+)\))?(?P<semver_sigil>[~!%]) .+)'
+ 
+ [[patterns]]
+ # A revert of a = commit counts as ~, whatever the number of reverts: a
+ # squash lands its pull request's title, whose sigil can be lower than its
+ # commits' (a = title has landed over a ^ commit), so a = inside the quotes
+ # cannot promise that the revert moves nothing.
+-pattern = '^(?P<subject>(?:Revert "|Reapply ")+:[a-z0-9_]+:(\((?P<scope>[a-z0-9-]+)\))?= .+)'
++pattern = '^(?P<subject>(?:Revert "|Reapply ")+:[a-z]+:(\((?P<scope>[a-z0-9-]+)\))?= .+)'
+ semver_sigil = '~'
+ 
+ [[patterns]]

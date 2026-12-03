@@ -1,17 +1,17 @@
 diff --git a/internal/config/presets/conventional.toml b/internal/config/presets/conventional.toml
-index 316a7e9..2dc4554 100644
+index a93df11..25661a8 100644
 --- a/internal/config/presets/conventional.toml
 +++ b/internal/config/presets/conventional.toml
-@@ -51,7 +51,7 @@ template = '''
+@@ -53,7 +53,7 @@ template = '''
  # adding a `$raw` group to the template) lets one `$subject` in note.line
- # render this pattern, the revert pattern and the unmatched-commit fallback
+ # render this pattern, the revert patterns and the unmatched-commit fallback
  # alike.
 -pattern = '^(?P<subject>(?P<type>[a-z]+)(\((?P<scope>[a-z0-9-]+)\))?(?P<semver_sigil>[=~^!%]): .+)'
 +pattern = '^(?P<subject>(?P<type>[a-z]+)(\((?P<scope>[a-z0-9-]+|<[^)]*)\))?(?P<semver_sigil>[=~^!%]): .+)'
  
  [[patterns]]
- # raw `git revert`. The subject group takes the WHOLE line, quotes and all,
-@@ -101,7 +101,7 @@ unlandable = 'the files of this commit carry no sigil until autosquash folds it
+ # A revert counts as the commit it reverts. git revert and GitHub's Revert
+@@ -150,7 +150,7 @@ unlandable = 'the files of this commit carry no sigil until autosquash folds it
  # after a squash! of the same target, git APPENDS the body instead, and the
  # target's old first line lands unless the rebase's combined message is
  # edited — so the reason says it at the hook.
@@ -21,19 +21,19 @@ index 316a7e9..2dc4554 100644
  
  [note]
 diff --git a/internal/config/presets/gemoji.toml b/internal/config/presets/gemoji.toml
-index eae7e9e..11546a4 100644
+index cb79991..a436aa8 100644
 --- a/internal/config/presets/gemoji.toml
 +++ b/internal/config/presets/gemoji.toml
-@@ -46,7 +46,7 @@ template = '''
+@@ -48,7 +48,7 @@ template = '''
  # name `subject` (rather than adding a `$raw` group to the template) lets one
- # `$subject` in note.line render this pattern, the revert pattern and the
+ # `$subject` in note.line render this pattern, the revert patterns and the
  # unmatched-commit fallback alike.
 -pattern = '^(?P<subject>:[a-z0-9_]+:(\((?P<scope>[a-z0-9-]+)\))?(?P<semver_sigil>[=~^!%]) .+)'
 +pattern = '^(?P<subject>:[a-z0-9_]+:(\((?P<scope>[a-z0-9-]+|<[^)]*)\))?(?P<semver_sigil>[=~^!%]) .+)'
  
  [[patterns]]
- # raw `git revert`. The subject group takes the WHOLE line, quotes and all,
-@@ -96,7 +96,7 @@ unlandable = 'the files of this commit carry no sigil until autosquash folds it
+ # A revert counts as the commit it reverts. git revert and GitHub's Revert
+@@ -145,7 +145,7 @@ unlandable = 'the files of this commit carry no sigil until autosquash folds it
  # after a squash! of the same target, git APPENDS the body instead, and the
  # target's old first line lands unless the rebase's combined message is
  # edited — so the reason says it at the hook.

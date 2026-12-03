@@ -292,10 +292,10 @@ func TestProseAtABlockStartOpensNoBlock(t *testing.T) {
 			"#64 fix", "#x", "-x", "--flag", "+1 x", "1.2.3 released", "1.x", "=x",
 			"|a|b|", "plain text", ":", "|", ":|",
 			// A matched subject under the presets opens with its gitmoji, its type
-			// word or `Revert`, none of which is an opener.
+			// word, `Revert` or `Reapply`, none of which is an opener.
 			":bug:~ ## x", ":bug:~ > x", ":bug:~ 1. x", ":bug:~ - x", ":bug:~     x",
 			":bug:~ ``` x", ":bug:~ ~~~ x", ":bug:~ ---", ":bug:(a-b)~ *x* _y_ `z`",
-			"fix(parser)~: ## x", `Revert "## x"`,
+			"fix(parser)~: ## x", `Revert "## x"`, `Reapply "## x"`,
 		} {
 			for _, p := range prefixes {
 				if got, want := line(p, value, false), p+value; got != want {

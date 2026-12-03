@@ -14,7 +14,7 @@ import (
 // holds the FILE to "some read scope group spells every name"; which pattern
 // wins is a property of each commit, so a refusal asks again of the one that
 // claimed it (DESIGN §4.1, "The escapes are asked of this commit", has the
-// raw-revert case).
+// case of a revert pattern that fixes its sigil).
 //
 // Wording only, computed when a refusal is worded: from the patterns Load
 // accepted and the group facts capture.go read off them at load. Nothing in

@@ -1,13 +1,13 @@
 diff --git a/internal/config/presets/gemoji.toml b/internal/config/presets/gemoji.toml
-index f18003e..4e0e4a4 100644
+index cb79991..6718d92 100644
 --- a/internal/config/presets/gemoji.toml
 +++ b/internal/config/presets/gemoji.toml
-@@ -44,7 +44,7 @@ template = '''
+@@ -48,7 +48,7 @@ template = '''
  # name `subject` (rather than adding a `$raw` group to the template) lets one
- # `$subject` in note.line render this pattern, the revert pattern and the
+ # `$subject` in note.line render this pattern, the revert patterns and the
  # unmatched-commit fallback alike.
 -pattern = '^(?P<subject>:[a-z0-9_]+:(\((?P<scope>[a-z0-9-]+)\))?(?P<semver_sigil>[=~^!%]) .+)'
 +pattern = '^:[a-z0-9_]+:(\((?P<scope>[a-z0-9-]+)\))?(?P<semver_sigil>[=~^!%]) (?P<subject>.+)'
  
  [[patterns]]
- # raw `git revert`. The subject group takes the WHOLE line, quotes and all,
+ # A revert counts as the commit it reverts. git revert and GitHub's Revert

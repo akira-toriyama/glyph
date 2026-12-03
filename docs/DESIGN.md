@@ -21,8 +21,10 @@ never renumbered. Route by topic.
     derives which cleanup runs.
   - **The gemoji dictionary** — `glyph emoji`: its order and the codes it
     leaves out.
-- **§3 Sigils → semver** — classification and the fold: levels, 0.x and
-  promote, what the fold refuses. The notes: `[[note.sections]]`, `note.line`
+- **§3 Sigils → semver** — classification and the fold: levels, how a revert
+  counts and why glyph never cancels a change against its revert, 0.x and
+  promote, what the fold refuses. The
+  notes: `[[note.sections]]`, `note.line`
   and what a template may leave open, `$author` and the mention fence, the
   trailer parser, `draft_on_none`.
 - **§4 Squash-safe mechanism** — the release-time walk (`--since-tag`): the
@@ -129,8 +131,8 @@ thing a regex author reaches for.
 
 **A fixed `semver_sigil` key yields a sigil when the message captures none.** A
 pattern may carry a fixed **`semver_sigil`** key — the sigil a match yields when
-the message captures none (the presets use it to make a raw `git revert` a
-patch).
+the message captures none. The presets use it once, to count the revert of a
+`=` commit as `~` (§3, "A revert counts as the commit it reverts").
 
 **`skip = true` drops a matching commit from lint, bump and notes entirely.** A
 pattern may carry **`skip = true`**, which drops a matching commit from lint,
@@ -148,23 +150,33 @@ writes carries its own sigil.** (t-h9y7, ruled 2026-09-29;
 `TestConventionalPresetTakesTheVersionOnlyFromTheSigil`, mutation row
 `conventional-preset-reads-the-type-as-the-version.patch`, the twin of
 `gemoji-preset-grows-an-acceptance-window.patch`) Beside its grammar's own
-pattern a preset carries only messages git writes — the raw revert, merges, the
-autosquash artifacts and `amend!`.
+pattern a preset carries only messages git writes — reverts (`Revert "…"`,
+`Reapply "…"` and the placeholder `git revert --reference` leaves), merges, the
+autosquash artifacts and `amend!`. The revert patterns read, inside the
+quotes, the sigil the reverted commit's author wrote (§3).
 
 **The two presets are one grammar over two prefix vocabularies.** What `init`
 writes differs only in the header, the vocabulary note, the template's form
-line, the first pattern's comment and regex, and the `amend!` body regex that
-mirrors it. `TestPresetsDifferOnlyInThePrefix` holds every other byte equal, the
-first pattern's other keys included, and `TestPresetsShareOneGrammar` holds by
-sample what the masked lines share: every sigil over each scope shape the class
-admits, in the grammar and in the `amend!` body, the whole-line subject, the
-sigil-less refusal and the footer read as prose (mutation rows
-`presets-drift-outside-the-prefix.patch` — a conventional-only revert change
-that survived every other test —
+line, the first pattern's comment and regex, the `amend!` body regex that
+mirrors it, the regexes of the four revert patterns that read the grammar's
+subject inside the quotes (past the `Revert "`/`Reapply "` chain each opens
+with), and the reword the revert reasons spell (`:rewind:(<scope>)<sigil>`,
+`revert(<scope>)<sigil>:`). `TestPresetsDifferOnlyInThePrefix` holds every
+other byte equal, the first pattern's other keys included, and
+`TestPresetsShareOneGrammar` holds by sample what the masked lines share: every
+sigil over each scope shape the class admits, in the grammar and in the
+`amend!` body, the whole-line subject, the sigil-less refusal and the footer
+read as prose (mutation rows `presets-drift-outside-the-prefix.patch` — a
+conventional-only revert change that survived every other test —
 `presets-grammar-grows-a-key-in-one-preset.patch`,
 `presets-scope-class-drifts-in-one-preset.patch`,
 `presets-amend-body-drifts-in-one-preset.patch` and
-`presets-read-the-breaking-change-footer.patch`). So a ruling that changes one
+`presets-read-the-breaking-change-footer.patch`).
+`TestPresetsCountARevertAsTheCommitItReverts` holds the revert regexes the
+same way, over every sigil, every shape of code or type and of scope, and
+every number of reverts (mutation rows
+`presets-revert-scope-class-drifts-in-one-preset.patch` and
+`presets-revert-reads-only-letter-codes.patch`). So a ruling that changes one
 preset lands in both, and one that changes a class inside a masked line adds its
 sample there for every preset — a sample is all that holds those lines.
 
@@ -578,8 +590,8 @@ nothing else in `go test ./...` fails.)
 **A value at a block start opens no block.** (t-t10s, 2026-11-04) The head of a
 list item is a block start as much as the head of a line is, so a template's
 opening `- ` protects nothing, and every shipped template puts `$subject` right
-behind one. A matched subject opens with its gitmoji, its type word or `Revert`
-under the presets, none of them an opener, but the raw-line fallback (§3) binds
+behind one. A matched subject opens with its gitmoji, its type word, `Revert` or
+`Reapply` under the presets, none of them an opener, but the raw-line fallback (§3) binds
 the whole first line of a commit an `exclude_authors` author names, and that
 name is git's free-text `%an`. Measured at 2f9428a through
 `glyph notes --range`, then `POST /markdown` on each line and on the body inside
@@ -1163,6 +1175,124 @@ Combination across a range: `reduce` folds with max — order-independent and
 idempotent (fuzz-pinned), so squash order can never change the version.
 All-none ⇒ no release (exit 1).
 
+**A revert counts as the commit it reverts, and glyph never cancels a change
+against its revert.** (t-k9n2, ruled
+2026-12-02; `TestPresetsCountARevertAsTheCommitItReverts`, mutation rows
+`presets-revert-folds-at-a-fixed-sigil.patch`,
+`presets-feature-revert-lands.patch`,
+`presets-refuse-a-feature-brought-back.patch`,
+`presets-reapply-unclaimed.patch`,
+`presets-revert-of-a-none-commit-moves-nothing.patch`,
+`presets-sigilless-revert-lands-as-a-patch.patch` and
+`presets-placeholder-unclaimed.patch`) `git revert` and GitHub's Revert button
+quote the subject of what they revert, and the presets read the sigil and the
+scope inside the quotes, through six patterns whose order is part of the rule,
+since the first match wins. An even number of reverts brings the change back
+at its own sigil, a `Reapply "…"` counting as two. git 2.43 and later write
+the revert of `Revert "X"` as `Reapply "X"`, unless X is itself a
+`Revert "…"`; the button and older git write `Revert "Revert "X""`. An odd
+number takes the change away and counts at the same sigil, except a `=`,
+which counts `~` whatever the number (below). Three shapes are claimed
+`unlandable`: an odd number of reverts over `^` (below); a
+revert whose quotes do not open with a subject the grammar reads — the revert
+of a merge, of a `fixup!`, `squash!` or `amend!` commit, of a bot
+commit, or of a commit from before glyph; and the placeholder
+`git revert --reference` leaves as the subject under `--no-edit`. With
+`core.commentChar` set, git opens that placeholder with the comment character
+instead of `#`, and the refusal of a message no pattern claims stops it
+(measured on git 2.54.0, 2026-12-03). The ruling replaces v2's fixed `~` for a
+raw `git revert`, which counted the revert of a released `!` commit as a patch,
+though undoing a released break is itself a break for whoever adopted it.
+
+Nothing cancels: a change reverted before its release still counts toward it,
+and the notes list both the change and its revert (ruled in the v2 redesign,
+epic e-qzpz, and kept). Cancelling is rejected on three grounds:
+
+- **The fold stays monotone.** The floor's refusal of a run at an older commit
+  rests on that property (§4, "the max-fold is monotone"). With cancelling, a
+  run at a commit that holds a change but not its revert would draft a version
+  above a release published from a range that holds both.
+- **Every gate keeps one answer.** `--range` reads the default branch's
+  commits, so it cannot see a revert inside a pull, and `--pr` never holds a
+  reverted commit merged before the pull. Even an exact-inverse check answers
+  differently by which commits it reads. In the canon repository, #188 landed
+  as the squash commit a33f36c, and #194's own commit 9a3684b is the exact
+  inverse of a33f36c. But #194 landed as the squash commit e507024, which also
+  regenerated files and is not an exact inverse. The walk, which reads a
+  pull's commits, would cancel #188 against 9a3684b, and `--range` would not.
+- **A pairing by subject cannot tell a partial revert from a whole one.** It
+  cancels what the revert left in place, and nothing shows that the version
+  came out low.
+
+Prior art agrees. t-k9n2 read fifteen tools in source on 2026-12-02:
+semantic-release, conventional-changelog, release-please, git-cliff,
+cocogitto, knope, commitizen, release-drafter, GoReleaser, Nx release,
+git-chglog, python-semantic-release, convco, release-plz and
+gitmoji-changelog. Of them, only the conventional-changelog family, and
+semantic-release on it, cancels a change against its revert in the version,
+pairing on the quoted header and the body's `This reverts commit <sha>.`; in a
+GitHub squash of a revert pull the header gains ` (#194)`, the pairing fails,
+and the change and its revert both ship. Nx release cancels the pair in its
+changelog alone, pairing on the body line and not on the header, so its notes
+drop a change that its version still counts. None of them steps a version
+number down for a revert.
+
+**The revert of a feature is the one level the message cannot give.** Taking a
+feature away is `!` when a published release offers it and someone could use or
+reference it, and `^` otherwise. The revert of a `~` or `!` commit is right at
+that sigil when a release offered the change, and over-counts when none did
+(accepted, below); the revert of a `^` at `^` under-counts a published feature.
+Only the author can tell which, and the hub's CONTRIBUTING puts a removal's
+level on the author, not the linter. So the presets claim that revert
+`unlandable`, with a reason that carries the way to find out and a reword
+that keeps the reverted commit's scope. The way to find out is `git fetch
+--tags`, then `git tag --contains <sha>`. Under `[[packages]]` that lists the
+later tags of every line too (measured 2026-12-03), so the reason says which
+count: the tags of a line the revert moves — `haiku/v1.2.0` for
+`path = "haiku"`, `pubsub/v2.1.0` for `path = "pubsub/v2"`, a bare `v1.2.0` for
+the root package. A `--list "<package path>/v*"` filter misses the last two,
+since a major-version subdirectory folds into the major and the bare line's
+tags carry no prefix. Without the scope, the reword of a revert over files no
+package owns is refused for having no carrier
+(`TestLintRangePackagesPresetRevertTakesTheRevertedScope`). The reason's
+command leaves `<sigil>` for the author to fill in rather than defaulting to
+`^`, which under-counts a published feature. The revert is refused rather than
+warned:
+a warned revert lands at a level nobody chose, and a landed message cannot be
+reworded, while the refusal stops it on the pull request, where the reword is
+one amend. README, "Reverts", says which gate stops it first — a `git revert`
+that meets no conflict does not run the `commit-msg` hook.
+
+**A `=` inside the quotes counts `~`.** A squash lands its pull request's
+title, and a title can understate its commits: of 325 multi-commit pulls the
+fleet landed without a merge commit since 2026-08-16 (squash or rebase,
+counted 2026-12-02), 8 landed a subject whose sigil is below their highest
+commit's, 4 of them `=`. Three of those four were a squash's title; dotfiles
+#371, for one, landed a `=` title over a `^` commit. The fourth, glyph-test
+#68, was a rebase merge, which lands every commit. Read as `=`, the revert of
+such a pull would take a feature away and release nothing. `~` is the level
+v2's fixed sigil gave every revert, so no revert counts lower than it did.
+
+**Four gaps are accepted and named rather than closed: the over-count,
+`git revert --no-commit A B`, a reland under the reverted commit's own sha,
+and a reading of the subject alone.** The over-count: a change reverted
+before its release still moves that release, a reverted `!` to a major; the
+README points the author at the draft's hand region, and at dropping both
+commits when they share a pull. `git revert --no-commit A B` names only the
+last commit it reverts in the message, so the revert counts at B's sigil
+alone (measured: with A a `!` commit and B a `~` commit, glyph drafts v2.0.1
+over v2.0.0). A reland that reuses the reverted commit's own sha counts
+nothing (§4). And glyph reads the subject alone: it follows no
+`This reverts commit …`, and it does not judge the sigil of a revert its
+author worded.
+
+**Revisit** if the notes again list a change as shipped that a revert took back
+before its release, as the canon repository's v3.0.0 listed #188 beside its
+revert #194: then weigh pairing a revert with the commit it reverts in the
+notes alone, as Nx does. The body line survives a squash (#194's squash commit
+e507024 kept it), so the pairing would hold where the header's fails; the cost
+is Nx's, notes that drop a change the version still counts. Never in the fold.
+
 **Classification is version-blind; only the arithmetic is not.** This is the
 one split the 0.x rule rests on, and it is why the rule lives in
 `bump.Version.next` and nowhere else.
@@ -1267,9 +1397,9 @@ renders as exactly that in the release body — GitHub draws the gemoji — rath
 than as the bare `add the thing` the group used to stop at. The two shipped
 presets and every fleet `glyph.toml` moved together, so every fleet file
 carries the same `subject` group `glyph init` writes today. The group's NAME is
-what makes the change one line: `note.line` cites `$subject`, the `Revert "…"`
-pattern and the unmatched-commit fallback bind `subject` alone, and nothing
-else reads the group — bump reads `semver_sigil`, lint reads the match, and the
+what makes the change one line: `note.line` cites `$subject`, the revert
+patterns and the unmatched-commit fallback bind a `subject` of their own, and
+nothing else reads the group — bump reads `semver_sigil`, lint reads the match, and the
 verdict's `subject` field is git's first line, not the group. Rejected
 alternative: a second `$raw` group cited from the template, which would have
 emptied every revert and bot line (a placeholder neither built-in nor a group
@@ -1833,8 +1963,9 @@ Rejected: refusing a template that cites a name the fallback cannot bind —
 scope and its text (measured 2026-10-04 with the brackets bare, which loaded
 then: `- [] Bump foo from 1 to 2`; `- \[\] x` today, which GitHub renders
 `[] x`), the per-winner
-rendering every pattern already gets (the `Revert` pattern captures no scope
-either), so that refusal would ban citing any group but `$subject`; it is
+rendering every pattern already gets (a pattern with no scope group leaves
+`$scope` empty on every line it wins), so that refusal would ban citing any
+group but `$subject`; it is
 rejected on that ground alone, since no fleet file would have moved (42
 measured, every `note.line` citing only built-ins and `$subject`). Also
 rejected: refusing a template that does not cite `$subject` — whether a bot
@@ -3764,7 +3895,8 @@ written exits 2 at `lint --range`, `bump` and `preview` alike (measured
 2026-10-05).
 `TestLintRangePackagesRootDeclarationTakesANameWhereTheLoaderAsksOne` takes the
 declaration as worded under that grammar and under one that captures no scope,
-and `TestLintRangePackagesRawRevertNamesTheEscapesThatWork` under the presets.
+and `TestLintRangePackagesRawRevertNamesTheEscapesThatWork` under the gemoji
+grammar beside a revert pattern that fixes its sigil.
 
 **The escapes are asked of this commit, not of the file.** (t-mfny (A)) The
 loader holds the file to "some scope group spells every name" (above); which
@@ -3776,24 +3908,32 @@ capture — the names, a `=` — the refusal reads off the group's own
 sub-expression, like the loader's check: necessary and not sufficient. What a
 message can go without it does not read off the pattern at all (below).
 
-**A raw revert's refusal says which pattern claimed it and names what works.**
-The shipped raw-revert pattern fixes its sigil at `~` and captures no scope, so
-reverting a shared-only commit in a repository with no root package was refused
-with "name the package in the scope … or write =", neither of which that message
-can do. Measured 2026-10-05 at 135eead: the raw revert,
-`Revert ":memo:(haiku)= …"` and a `=` written after the quotes all exit 3, while
-`:rewind:= Revert "…"`, `:rewind:(haiku)~ Revert "…"` and declaring the root
-package (`path = "."`, named) each pass. Its refusal now says which pattern
-claimed the message and that it fixes the sigil and captures no scope, then
-names what works: rewording so another pattern claims it — with what the file's
-other patterns can capture, a skip, an `unlandable` and a `warn` pattern never
-counted, since a message reworded for one of those is placed nowhere, never
-lands, or takes a form the file's author would rather not see — or the
-declaration (`TestLintRangePackagesRawRevertNamesTheEscapesThatWork` takes each
-escape in turn; `TestNoCarrierNamesOnlyTheEscapesTheCommitCanTake` is the
-sentence's format spec; mutation rows
+**Under a pattern that fixes its sigil and captures no scope, the refusal says
+which pattern claimed the message and names what works.** The presets'
+raw-revert pattern had that shape until t-k9n2, so reverting a shared-only
+commit in a repository with no root package was refused with "name the package
+in the scope … or write =", neither of which that message can do. Measured
+2026-10-05 at 135eead: the raw revert, `Revert ":memo:(haiku)= …"` and a `=`
+written after the quotes all exit 3, while `:rewind:= Revert "…"`,
+`:rewind:(haiku)~ Revert "…"` and declaring the root package (`path = "."`,
+named) each pass. The refusal says which pattern claimed the message and that it
+fixes the sigil and captures no scope, then names what works: rewording so
+another pattern claims it — with what the file's other patterns can capture, a
+skip, an `unlandable` and a `warn` pattern never counted, since a message
+reworded for one of those is placed nowhere, never lands, or takes a form the
+file's author would rather not see — or the declaration
+(`TestLintRangePackagesRawRevertNamesTheEscapesThatWork` takes each escape in
+turn, under a file that carries such a pattern;
+`TestNoCarrierNamesOnlyTheEscapesTheCommitCanTake` is the sentence's format
+spec; mutation rows
 `attribution-refusal-names-an-escape-its-pattern-cannot-write`,
-`sayable-rewords-under-a-pattern-no-landed-message-may-take`).
+`sayable-rewords-under-a-pattern-no-landed-message-may-take`). The presets'
+revert patterns capture the scope inside the quotes (§3, "A revert counts as the
+commit it reverts"). Under them the same revert is refused offering two
+escapes — a scope that names one of the packages, and the declaration — and
+never a `=`, since a `=` inside the quotes counts `~` (§3).
+`Revert ":memo:(haiku)= …"` lands on haiku at `~` (measured 2026-12-03,
+`TestLintRangePackagesPresetRevertTakesTheRevertedScope`).
 
 **One helper, `Attribute`, sets what the refusal sentence reads beyond
 attribution's inputs.** The refusal's sentence reads more than attribution's

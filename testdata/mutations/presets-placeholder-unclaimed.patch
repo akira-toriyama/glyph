@@ -1,0 +1,18 @@
+diff --git a/internal/config/presets/gemoji.toml b/internal/config/presets/gemoji.toml
+index cb79991..a189ffb 100644
+--- a/internal/config/presets/gemoji.toml
++++ b/internal/config/presets/gemoji.toml
+@@ -100,13 +100,6 @@ semver_sigil = '~'
+ pattern = '^(Revert|Reapply) "'
+ unlandable = '''glyph counts a revert at the sigil of the subject its quotes open with, and the quotes of this one do not open with a subject the grammar reads (the revert of a merge, of a fixup!, squash! or amend! commit, of a bot commit, or of a commit from before glyph). Reword the subject as :rewind:(<scope>)<sigil> followed by the text git wrote, with <sigil> the level of what it takes back: the highest sigil among the commits it reverts, or ! if it takes away something a published release offers that someone could use or reference. If the revert is the last commit (HEAD): git commit --amend -m ':rewind:(<scope>)<sigil> '"$(git log -1 --format=%B)"'''
+ 
+-[[patterns]]
+-# The placeholder git revert --reference (or revert.reference = true) leaves
+-# as the subject under --no-edit. With core.commentChar set it opens with that
+-# character instead, and the refusal of a message no pattern claims stops it.
+-pattern = '^# \*\*\* SAY WHY WE ARE REVERTING ON THE TITLE LINE \*\*\*'
+-unlandable = 'this is the placeholder git revert --reference writes, not a subject. Replace it with a subject of your own, :rewind:(<scope>)<sigil> and what the revert undoes, with <sigil> the sigil of the commit the body names (~ when that sigil is =), or ! if the revert takes away something a published release offers that someone could use or reference (git commit --amend, if the revert is the last commit, HEAD)'
+-
+ [[patterns]]
+ # merge commits stay out of every check
+ pattern = '^Merge '

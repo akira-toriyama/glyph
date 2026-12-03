@@ -19,20 +19,36 @@ func sayableOf(t *testing.T, src []byte, i int, message string) Sayable {
 	return s
 }
 
-// TestSayableUnderTheShippedPresets pins the two patterns of each preset a
+// TestSayableUnderTheShippedPresets pins the four patterns of each preset a
 // landed commit's attribution can meet. The grammar captures a scope spelling
 // every declared name, which a scoped message can drop, and its own sigil, =
-// included. The raw `git revert` pattern captures neither — its sigil is the
-// fixed ~ — so a message it claims can write no escape, and both exist only
-// under the grammar: the fact rule 3's refusal was blind to when it told a
-// revert's author to name the package in the scope or write = (t-mfny (A),
-// measured 2026-10-05 at 135eead: `Revert ":memo:(haiku)= add a README"` still
-// exits 3).
+// included. The three revert patterns a landed revert can take (DESIGN §3, "A
+// revert counts as the commit it reverts") capture the reverted commit's scope
+// inside the quotes, so a revert names the line its target named. None of them
+// writes =: the two that read the sigil inside the quotes have no = in their
+// class, and the revert of a = commit counts at the fixed ~. So a revert's
+// no-carrier refusal offers the scope and the declaration, and never a = its
+// own pattern cannot read (t-mfny (A): the presets' earlier revert pattern
+// captured no scope either, and its refusal told an author to write both).
 func TestSayableUnderTheShippedPresets(t *testing.T) {
 	const block = "\n[[packages]]\npath = \"haiku\"\n\n[[packages]]\npath = \".\"\nname = \"core\"\n"
-	for preset, scoped := range map[string]string{
-		"gemoji":       ":bug:(haiku)~ fix a line\n\nA body that mentions (haiku) again.",
-		"conventional": "fix(haiku)~: fix a line\n\nA body that mentions (haiku) again.",
+	type row struct {
+		pattern int
+		message string
+	}
+	for preset, rows := range map[string][]row{
+		"gemoji": {
+			{0, ":bug:(haiku)~ fix a line\n\nA body that mentions (haiku) again."},
+			{1, `Reapply ":bug:(haiku)~ fix a line"`},
+			{3, `Revert ":bug:(haiku)~ fix a line"`},
+			{4, `Revert ":memo:= add a README"`},
+		},
+		"conventional": {
+			{0, "fix(haiku)~: fix a line\n\nA body that mentions (haiku) again."},
+			{1, `Reapply "fix(haiku)~: fix a line"`},
+			{3, `Revert "fix(haiku)~: fix a line"`},
+			{4, `Revert "docs=: add a README"`},
+		},
 	} {
 		t.Run(preset, func(t *testing.T) {
 			data, ok := Preset(preset)
@@ -40,17 +56,17 @@ func TestSayableUnderTheShippedPresets(t *testing.T) {
 				t.Fatalf("%s preset missing", preset)
 			}
 			src := append(append([]byte{}, data...), block...)
-
-			grammar := sayableOf(t, src, 0, scoped)
-			want := Sayable{Pattern: 0, ScopeGroup: true, ScopeDroppable: true, Scopes: []string{"haiku", "core"}, SigilGroup: true, None: true, RootNeedsName: true}
-			if !sameSayable(grammar, want) {
-				t.Errorf("patterns[0] = %+v, want %+v", grammar, want)
+			scopes := []string{"haiku", "core"}
+			want := map[int]Sayable{
+				0: {Pattern: 0, ScopeGroup: true, ScopeDroppable: true, Scopes: scopes, SigilGroup: true, None: true, ElsewhereScopes: scopes, RootNeedsName: true},
+				1: {Pattern: 1, ScopeGroup: true, ScopeDroppable: true, Scopes: scopes, SigilGroup: true, ElsewhereScopes: scopes, ElsewhereNone: true, RootNeedsName: true},
+				3: {Pattern: 3, ScopeGroup: true, ScopeDroppable: true, Scopes: scopes, SigilGroup: true, ElsewhereScopes: scopes, ElsewhereNone: true, RootNeedsName: true},
+				4: {Pattern: 4, ScopeGroup: true, Scopes: scopes, ElsewhereScopes: scopes, ElsewhereNone: true, RootNeedsName: true},
 			}
-
-			revert := sayableOf(t, src, 1, `Revert ":memo:= add a README"`)
-			want = Sayable{Pattern: 1, ElsewhereScopes: []string{"haiku", "core"}, ElsewhereNone: true, RootNeedsName: true}
-			if !sameSayable(revert, want) {
-				t.Errorf("patterns[1] = %+v, want %+v — the revert pattern fixes its sigil and captures no scope", revert, want)
+			for _, r := range rows {
+				if got := sayableOf(t, src, r.pattern, r.message); !sameSayable(got, want[r.pattern]) {
+					t.Errorf("patterns[%d] for %q = %+v, want %+v", r.pattern, r.message, got, want[r.pattern])
+				}
 			}
 		})
 	}

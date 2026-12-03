@@ -1,12 +1,12 @@
 diff --git a/internal/config/presets/conventional.toml b/internal/config/presets/conventional.toml
-index 8b9193d..140cde0 100644
+index a93df11..6bced43 100644
 --- a/internal/config/presets/conventional.toml
 +++ b/internal/config/presets/conventional.toml
-@@ -50,6 +50,7 @@ template = '''
- # render this pattern, the revert pattern and the unmatched-commit fallback
+@@ -54,6 +54,7 @@ template = '''
+ # render this pattern, the revert patterns and the unmatched-commit fallback
  # alike.
  pattern = '^(?P<subject>(?P<type>[a-z]+)(\((?P<scope>[a-z0-9-]+)\))?(?P<semver_sigil>[=~^!%]): .+)'
 +warn = 'this grammar is under review'
  
  [[patterns]]
- # raw `git revert`. The subject group takes the WHOLE line, quotes and all,
+ # A revert counts as the commit it reverts. git revert and GitHub's Revert

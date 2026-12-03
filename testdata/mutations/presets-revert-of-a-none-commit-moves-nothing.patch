@@ -1,0 +1,13 @@
+diff --git a/internal/config/presets/gemoji.toml b/internal/config/presets/gemoji.toml
+index cb79991..6f8206f 100644
+--- a/internal/config/presets/gemoji.toml
++++ b/internal/config/presets/gemoji.toml
+@@ -91,7 +91,7 @@ pattern = '^(?P<subject>(?:Revert "|Reapply ")+:[a-z0-9_]+:(\((?P<scope>[a-z0-9-
+ # commits' (a = title has landed over a ^ commit), so a = inside the quotes
+ # cannot promise that the revert moves nothing.
+ pattern = '^(?P<subject>(?:Revert "|Reapply ")+:[a-z0-9_]+:(\((?P<scope>[a-z0-9-]+)\))?= .+)'
+-semver_sigil = '~'
++semver_sigil = '='
+ 
+ [[patterns]]
+ # A revert whose quotes do not open with a subject the grammar reads: the

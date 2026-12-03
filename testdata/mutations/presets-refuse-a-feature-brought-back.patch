@@ -1,0 +1,13 @@
+diff --git a/internal/config/presets/gemoji.toml b/internal/config/presets/gemoji.toml
+index cb79991..631944e 100644
+--- a/internal/config/presets/gemoji.toml
++++ b/internal/config/presets/gemoji.toml
+@@ -69,7 +69,7 @@ pattern = '^(?P<subject>:[a-z0-9_]+:(\((?P<scope>[a-z0-9-]+)\))?(?P<semver_sigil
+ #
+ # An even number of reverts, a Reapply counting as two, brings the change
+ # back at its own sigil.
+-pattern = '^(?P<subject>(?:Reapply "|Revert "(?:Reapply ")*Revert ")+:[a-z0-9_]+:(\((?P<scope>[a-z0-9-]+)\))?(?P<semver_sigil>[~^!%]) .+)'
++pattern = '^(?P<subject>(?:Reapply "|Revert "(?:Reapply ")*Revert ")+:[a-z0-9_]+:(\((?P<scope>[a-z0-9-]+)\))?(?P<semver_sigil>[~!%]) .+)'
+ 
+ [[patterns]]
+ # Past the pattern above the number of reverts is odd, so the revert takes

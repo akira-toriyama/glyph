@@ -19,8 +19,8 @@ diff --git a/internal/attribution/attribution.go b/internal/attribution/attribut
  	var moved, spellable []string
  	for _, o := range r.owners {
 @@ -207,7 +208,7 @@ func countFiles(n int, more string) string {
- // named the scope and = to every commit, the raw revert included, whose
- // pattern fixes its sigil and captures no scope (t-mfny (A)).
+ // named the scope and = to every commit, a revert included whose pattern
+ // fixes its sigil and captures no scope (t-mfny (A)).
  func (r *Refusal) noCarrierSentence() string {
 -	say := r.Sayable
 +	say := config.Sayable{ScopeGroup: true, ScopeDroppable: true, Scopes: r.names, SigilGroup: true, None: true, RootNeedsName: true}

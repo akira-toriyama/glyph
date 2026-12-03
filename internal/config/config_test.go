@@ -128,23 +128,29 @@ func TestLoadGemojiConfig(t *testing.T) {
 		t.Errorf("Commit.template lost the literal placeholder: %q", cfg.commit.template)
 	}
 
-	if len(cfg.Patterns) != 5 {
-		t.Fatalf("len(Patterns) = %d, want 5", len(cfg.Patterns))
+	if len(cfg.Patterns) != 10 {
+		t.Fatalf("len(Patterns) = %d, want 10", len(cfg.Patterns))
 	}
-	if p := cfg.Patterns[4]; p.unlandable == "" || p.skip || p.fixed != nil {
-		t.Errorf("Patterns[4] should claim amend! as unlandable and nothing else: %+v", p)
+	// The grammar and the two revert patterns that read the sigil inside the
+	// quotes rely on their capture group alone.
+	for _, i := range []int{0, 1, 3} {
+		if p := cfg.Patterns[i]; p.fixed != nil || p.skip || p.unlandable != "" {
+			t.Errorf("Patterns[%d] should rely on its capture group alone: %+v", i, p)
+		}
 	}
-	if cfg.Patterns[0].fixed != nil || cfg.Patterns[0].skip {
-		t.Errorf("Patterns[0] should rely on its capture group alone: %+v", cfg.Patterns[0])
+	if p := cfg.Patterns[4]; p.fixed == nil || *p.fixed != SigilPatch {
+		t.Errorf("Patterns[4].fixed = %v, want ~ (patch): a revert of a = commit counts as ~", p.fixed)
 	}
-	if cfg.Patterns[1].fixed == nil || *cfg.Patterns[1].fixed != SigilPatch {
-		t.Errorf("Patterns[1].fixed = %v, want ~ (patch)", cfg.Patterns[1].fixed)
+	// The revert of a feature, a revert whose quotes do not open with a subject
+	// the grammar reads, git's --reference placeholder, the autosquash artifacts
+	// and amend!.
+	for _, i := range []int{2, 5, 6, 8, 9} {
+		if p := cfg.Patterns[i]; p.unlandable == "" || p.skip || p.fixed != nil {
+			t.Errorf("Patterns[%d] should claim its message as unlandable and nothing else: %+v", i, p)
+		}
 	}
-	if !cfg.Patterns[2].skip {
-		t.Errorf("Patterns[2].skip = false, want true (merge commits leave processing)")
-	}
-	if p := cfg.Patterns[3]; p.unlandable == "" || p.skip || p.fixed != nil {
-		t.Errorf("Patterns[3] should claim the fixup!/squash! autosquash artifacts as unlandable and nothing else: %+v", p)
+	if !cfg.Patterns[7].skip {
+		t.Errorf("Patterns[7].skip = false, want true (merge commits leave processing)")
 	}
 
 	if want, err := parseLine("- $subject$[ ($pr)] @$author$[ with $coauthors]"); err != nil || !reflect.DeepEqual(cfg.Note.Spans, want) {

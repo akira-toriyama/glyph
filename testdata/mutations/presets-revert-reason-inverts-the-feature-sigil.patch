@@ -1,0 +1,13 @@
+diff --git a/internal/config/presets/gemoji.toml b/internal/config/presets/gemoji.toml
+index cb79991..30ebe57 100644
+--- a/internal/config/presets/gemoji.toml
++++ b/internal/config/presets/gemoji.toml
+@@ -79,7 +79,7 @@ pattern = '^(?P<subject>(?:Reapply "|Revert "(?:Reapply ")*Revert ")+:[a-z0-9_]+
+ # author knows which, so such a revert is unlandable until that author
+ # rewords the subject.
+ pattern = '^(?:Revert "|Reapply ")+:[a-z0-9_]+:(\([a-z0-9-]+\))?\^ '
+-unlandable = '''it reverts a feature (^), and the message cannot say whether a published release offers that feature. To find out, run git fetch --tags, then git tag --contains <sha> with the sha the body names in This reverts commit <sha>; under [[packages]], count only the tags of a line the revert moves: haiku/v1.2.0 for path = "haiku", pubsub/v2.1.0 for path = "pubsub/v2", a bare v1.2.0 for the root package. Then reword the subject as :rewind:(<scope>)<sigil> followed by the text git wrote, with the scope of the reverted commit (no parentheses if it had none) and <sigil> chosen this way: ! if a tag that counts is listed and someone could use or reference the feature, ^ if not. If the revert is the last commit (HEAD): git commit --amend -m ':rewind:(<scope>)<sigil> '"$(git log -1 --format=%B)"'''
++unlandable = '''it reverts a feature (^), and the message cannot say whether a published release offers that feature. To find out, run git fetch --tags, then git tag --contains <sha> with the sha the body names in This reverts commit <sha>; under [[packages]], count only the tags of a line the revert moves: haiku/v1.2.0 for path = "haiku", pubsub/v2.1.0 for path = "pubsub/v2", a bare v1.2.0 for the root package. Then reword the subject as :rewind:(<scope>)<sigil> followed by the text git wrote, with the scope of the reverted commit (no parentheses if it had none) and <sigil> chosen this way: ^ if a tag that counts is listed and someone could use or reference the feature, ! if not. If the revert is the last commit (HEAD): git commit --amend -m ':rewind:(<scope>)<sigil> '"$(git log -1 --format=%B)"'''
+ 
+ [[patterns]]
+ # Any other revert of a ~, ! or % commit counts at that sigil.

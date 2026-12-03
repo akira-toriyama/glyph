@@ -15,7 +15,7 @@
     "code": ":rewind:",
     "emoji": "⏪",
     "name": "revert",
-    "description": "Undo an earlier commit, restoring what stood before it. The preset already reads git's own `Revert \"…\"` subject; write this when you word the subject yourself."
+    "description": "Undo an earlier commit, restoring what stood before it. A revert counts as the commit it undoes: write the sigil of what it takes back (`~` for a `=`), or `!` when it takes away a feature a published release offers that someone could use or reference. The presets read git's own `Revert \"…\"` and `Reapply \"…\"` subjects that way. Both refuse git's revert of a feature until its author words the subject, and the gemoji preset's reason suggests this code. Undo one commit per revert commit."
   },
   {
     "code": ":fire:",

@@ -731,16 +731,26 @@ func TestPackagesWalkRefusesAClaimedMergeInItsOwnWords(t *testing.T) {
 	}
 }
 
+// fixedSigilRevert is a gemoji grammar beside a revert pattern of the file's
+// own that fixes the sigil at ~ and captures no scope: the shape the presets
+// wrote through glyph v7, and one any repository's glyph.toml may still carry.
+const fixedSigilRevert = "schema = 1\n\n[[patterns]]\npattern = '^(?P<subject>:[a-z0-9_]+:(\\((?P<scope>[a-z0-9-]+)\\))?(?P<semver_sigil>[=~^!%]) .+)'\n\n" +
+	"[[patterns]]\npattern = '^(?P<subject>Revert \".+\")'\nsemver_sigil = '~'\n\n[note]\nline = '- $subject'\n" + testutil.PackagesSnippet
+
 // TestLintRangePackagesRawRevertNamesTheEscapesThatWork: `git revert` writes
-// `Revert "…"`, which the presets claim with a pattern that fixes the sigil at
-// ~ and captures no scope. Reverting a shared-only commit in a repository with
-// no root package is therefore refused, and the refusal names the escapes that
-// work and not two that message cannot take — "name the package in the scope
-// … or write =" (t-mfny (A)); the test takes each working one in turn rather
-// than trusting the sentence: the reword as =, the reword with a scope, the
-// declaration; and it shows the two unwritable ones still fail.
+// `Revert "…"`, which fixedSigilRevert claims with a pattern that fixes the
+// sigil at ~ and captures no scope. Reverting a shared-only commit in a
+// repository with no root package is therefore refused, and the refusal names
+// the escapes that work and not two that message cannot take — "name the
+// package in the scope … or write =" (t-mfny (A)); the test takes each working
+// one in turn rather than trusting the sentence: the reword as =, the reword
+// with a scope, the declaration; and it shows the two unwritable ones still
+// fail. The presets' own revert patterns capture the reverted commit's scope
+// (TestLintRangePackagesPresetRevertTakesTheRevertedScope).
 func TestLintRangePackagesRawRevertNamesTheEscapesThatWork(t *testing.T) {
 	dir, _ := packagesRepo(t)
+	testutil.WriteFile(t, dir, "glyph.toml", fixedSigilRevert)
+	testutil.Git(t, dir, "akira-toriyama", "commit", "-q", "-am", ":wrench:= fix the revert pattern's sigil")
 	testutil.Touch(t, dir, "akira-toriyama", ":memo:= add a README", "README.md")
 	testutil.Git(t, dir, "akira-toriyama", "revert", "--no-edit", "HEAD")
 	t.Chdir(dir)
@@ -800,6 +810,59 @@ func TestLintRangePackagesRawRevertNamesTheEscapesThatWork(t *testing.T) {
 	testutil.WriteFile(t, dir, "glyph.toml", string(declared)+"\n[[packages]]\npath = \".\"\nname = \"core\"\n")
 	if code, stderr := lint(t); code != 0 {
 		t.Errorf("with the root package declared and named the raw revert exited %d, want 0\nstderr: %s", code, stderr)
+	}
+}
+
+// TestLintRangePackagesPresetRevertTakesTheRevertedScope: the presets count a
+// revert as the commit it reverts (DESIGN §3), scope included, so under
+// [[packages]] a revert of shared files names the line the reverted commit
+// named. The
+// revert of a scope-less = commit is refused like any ~ on no line, offering
+// the scope it can write inside its quotes and no = its pattern cannot read;
+// with the scope there it lands on haiku at ~. The revert of a feature is the
+// unlandable claim, and the reword its reason asks for has to keep the
+// reverted commit's scope: without it a shared-only revert has no line again
+// (measured 2026-12-03, t-k9n2).
+func TestLintRangePackagesPresetRevertTakesTheRevertedScope(t *testing.T) {
+	dir, _ := packagesRepo(t)
+	t.Chdir(dir)
+	lint := func(t *testing.T) (int, string) {
+		t.Helper()
+		code, _, stderr := runGlyph(t, "lint", "--range", "HEAD~1..HEAD")
+		return code, stderr
+	}
+	reword := func(t *testing.T, message string) {
+		t.Helper()
+		testutil.Git(t, dir, "akira-toriyama", "commit", "-q", "--amend", "-m", message)
+	}
+
+	testutil.Touch(t, dir, "akira-toriyama", ":memo:= add a README", "README.md")
+	testutil.Git(t, dir, "akira-toriyama", "revert", "--no-edit", "HEAD")
+	code, stderr := lint(t)
+	want := `its files (README.md) belong to no declared package, and its sigil ~ claims a version impact nothing can carry: ` +
+		`name the line it moves in the scope (one of haiku, curry), ` +
+		`or declare the package these files belong to ([[packages]] path = "<its directory>"; path = "." and a name declare the root package, which holds every file no other package claims)`
+	if code != 3 || !strings.Contains(stderr, ": "+want+"\n") {
+		t.Fatalf("the revert of a shared-only = commit exited %d, want 3 with the finding\n  %s\ngot:\n%s", code, want, stderr)
+	}
+	reword(t, `Revert ":memo:(haiku)= add a README"`)
+	if code, stdout, stderr := runGlyph(t, "bump", "--range", "HEAD~1..HEAD"); code != 0 || stdout != "haiku/v0.1.1\n" {
+		t.Errorf("the revert scoped (haiku) inside its quotes exited %d with %q, want 0 and haiku at ~\nstderr: %s", code, stdout, stderr)
+	}
+
+	testutil.Touch(t, dir, "akira-toriyama", ":sparkles:(haiku)^ add the shared doc", "DOC.md")
+	testutil.Git(t, dir, "akira-toriyama", "revert", "--no-edit", "HEAD")
+	if code, stderr := lint(t); code != 3 || !strings.Contains(stderr, "patterns[2] marks this message unlandable: it reverts a feature (^)") {
+		t.Fatalf("the raw revert of a feature exited %d, want 3 with the feature claim\nstderr: %s", code, stderr)
+	}
+	raw := testutil.Git(t, dir, "akira-toriyama", "log", "-1", "--format=%B")
+	reword(t, ":rewind:^ "+raw)
+	if code, stderr := lint(t); code != 3 || !strings.Contains(stderr, "its files (DOC.md) belong to no declared package, and its sigil ^ claims a version impact nothing can carry") {
+		t.Errorf("the reword without the reverted commit's scope exited %d, want 3: its files place it on no line\nstderr: %s", code, stderr)
+	}
+	reword(t, ":rewind:(haiku)^ "+raw)
+	if code, stdout, stderr := runGlyph(t, "bump", "--range", "HEAD~1..HEAD"); code != 0 || stdout != "haiku/v0.2.0\n" {
+		t.Errorf("the reword with the reverted commit's scope exited %d with %q, want 0 and haiku at ^\nstderr: %s", code, stdout, stderr)
 	}
 }
 

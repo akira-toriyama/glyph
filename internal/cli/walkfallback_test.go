@@ -18,8 +18,8 @@ import (
 
 // TestSinceTagRawRevertDirectPushIsAPatch: a raw `git revert` pushed straight
 // to main has no PR to resolve, so the fallback reads its own message — and
-// says so in a ::warning:: — and the presets' raw-revert pattern makes it a
-// patch through its fixed semver_sigil (DESIGN §2).
+// says so in a ::warning:: — and the presets count it at the ~ inside its
+// quotes (DESIGN §3, "A revert counts as the commit it reverts").
 func TestSinceTagRawRevertDirectPushIsAPatch(t *testing.T) {
 	dir, _ := testutil.NewTaggedRepo(t)
 	testutil.Commit(t, dir, "akira-toriyama", `Revert ":bug:~ fix a crash"`)
@@ -32,7 +32,7 @@ func TestSinceTagRawRevertDirectPushIsAPatch(t *testing.T) {
 
 	code, stdout, stderr := runGlyph(t, "bump", "--since-tag")
 	if code != 0 {
-		t.Fatalf("a lone raw-revert direct push exited %d, want 0 — the preset's Revert pattern supplies the ~ sigil (ratified: a raw git revert is a patch)\nstderr: %s", code, stderr)
+		t.Fatalf("a lone raw-revert direct push exited %d, want 0 — the presets count a revert at the sigil inside its quotes, here ~\nstderr: %s", code, stderr)
 	}
 	if stdout != "v0.1.1\n" {
 		t.Fatalf("stdout = %q, want v0.1.1", stdout)
