@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/akira-toriyama/glyph/v7/internal/github"
-	"github.com/akira-toriyama/glyph/v7/internal/testutil"
+	"github.com/akira-toriyama/glyph/v8/internal/github"
+	"github.com/akira-toriyama/glyph/v8/internal/testutil"
 )
 
 // This file pins what a file listing GitHub did not give whole — capped,

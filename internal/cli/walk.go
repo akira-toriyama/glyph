@@ -3,10 +3,10 @@ package cli
 import (
 	"context"
 
-	"github.com/akira-toriyama/glyph/v7/internal/config"
-	"github.com/akira-toriyama/glyph/v7/internal/github"
-	"github.com/akira-toriyama/glyph/v7/internal/gitsource"
-	"github.com/akira-toriyama/glyph/v7/internal/walk"
+	"github.com/akira-toriyama/glyph/v8/internal/config"
+	"github.com/akira-toriyama/glyph/v8/internal/github"
+	"github.com/akira-toriyama/glyph/v8/internal/gitsource"
+	"github.com/akira-toriyama/glyph/v8/internal/walk"
 )
 
 // This file is cli's side of internal/walk's ports: the checkout the walk

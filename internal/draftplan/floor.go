@@ -4,9 +4,9 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/akira-toriyama/glyph/v7/internal/bump"
-	"github.com/akira-toriyama/glyph/v7/internal/config"
-	"github.com/akira-toriyama/glyph/v7/internal/core"
+	"github.com/akira-toriyama/glyph/v8/internal/bump"
+	"github.com/akira-toriyama/glyph/v8/internal/config"
+	"github.com/akira-toriyama/glyph/v8/internal/core"
 )
 
 // CheckPublishedFloor is the published-floor guard: the next version must be

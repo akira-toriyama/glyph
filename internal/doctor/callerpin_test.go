@@ -11,8 +11,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/akira-toriyama/glyph/v7/internal/bump"
-	"github.com/akira-toriyama/glyph/v7/internal/testutil"
+	"github.com/akira-toriyama/glyph/v8/internal/bump"
+	"github.com/akira-toriyama/glyph/v8/internal/testutil"
 )
 
 // TestCallerChecksJudgeTheCallerAtItsPin: GitHub starts a caller against the

@@ -6,10 +6,10 @@ import (
 	"testing"
 	"unicode/utf8"
 
-	"github.com/akira-toriyama/glyph/v7/internal/bump"
-	"github.com/akira-toriyama/glyph/v7/internal/core"
-	"github.com/akira-toriyama/glyph/v7/internal/preview"
-	"github.com/akira-toriyama/glyph/v7/internal/testutil"
+	"github.com/akira-toriyama/glyph/v8/internal/bump"
+	"github.com/akira-toriyama/glyph/v8/internal/core"
+	"github.com/akira-toriyama/glyph/v8/internal/preview"
+	"github.com/akira-toriyama/glyph/v8/internal/testutil"
 )
 
 // TestReleaseBodyCapBoundary pins the measured cap at its exact edge, in the

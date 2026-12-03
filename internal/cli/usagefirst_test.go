@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/akira-toriyama/glyph/v7/internal/core"
-	"github.com/akira-toriyama/glyph/v7/internal/testutil"
+	"github.com/akira-toriyama/glyph/v8/internal/core"
+	"github.com/akira-toriyama/glyph/v8/internal/testutil"
 )
 
 // The caller's input is judged before the environment, on every verdict

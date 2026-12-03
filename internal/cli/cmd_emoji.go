@@ -3,7 +3,7 @@ package cli
 import (
 	"fmt"
 
-	"github.com/akira-toriyama/glyph/v7/internal/emoji"
+	"github.com/akira-toriyama/glyph/v8/internal/emoji"
 	"github.com/spf13/cobra"
 )
 

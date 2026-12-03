@@ -14,7 +14,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/akira-toriyama/glyph/v7/internal/core"
+	"github.com/akira-toriyama/glyph/v8/internal/core"
 )
 
 // withHTTPClient injects the HTTP client — an httptest.Server's Client(), one

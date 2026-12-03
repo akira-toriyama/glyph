@@ -53,8 +53,8 @@ index 0180303..fe63b29 100644
  	"context"
 +	"strings"
  
- 	"github.com/akira-toriyama/glyph/v7/internal/bump"
- 	"github.com/akira-toriyama/glyph/v7/internal/config"
+ 	"github.com/akira-toriyama/glyph/v8/internal/bump"
+ 	"github.com/akira-toriyama/glyph/v8/internal/config"
 @@ -239,7 +240,11 @@ func NoteCommits(ws []Commit) []notes.Commit {
  		if w.Pull > 0 && !w.Landed {
  			sha = ""

@@ -8,10 +8,10 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/akira-toriyama/glyph/v7/internal/config"
-	"github.com/akira-toriyama/glyph/v7/internal/core"
-	"github.com/akira-toriyama/glyph/v7/internal/github"
-	"github.com/akira-toriyama/glyph/v7/internal/gitsource"
+	"github.com/akira-toriyama/glyph/v8/internal/config"
+	"github.com/akira-toriyama/glyph/v8/internal/core"
+	"github.com/akira-toriyama/glyph/v8/internal/github"
+	"github.com/akira-toriyama/glyph/v8/internal/gitsource"
 )
 
 // This file is the GitHub-side input plumbing — the remote twin of range.go. It

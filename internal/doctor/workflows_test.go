@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/akira-toriyama/glyph/v7/internal/gitsource"
+	"github.com/akira-toriyama/glyph/v8/internal/gitsource"
 )
 
 // commentedStub is THE trap, reproduced in shape: a caller file that kept a

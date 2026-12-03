@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/akira-toriyama/glyph/v7/internal/bump"
+	"github.com/akira-toriyama/glyph/v8/internal/bump"
 )
 
 // This file pins how a line with no release tag is rendered: its versions

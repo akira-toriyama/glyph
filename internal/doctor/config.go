@@ -12,7 +12,7 @@ import (
 	"fmt"
 	"io/fs"
 
-	"github.com/akira-toriyama/glyph/v7/internal/config"
+	"github.com/akira-toriyama/glyph/v8/internal/config"
 )
 
 // fixOutsideCheckout is the one remedy every local check gives when git could

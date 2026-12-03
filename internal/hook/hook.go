@@ -20,7 +20,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/akira-toriyama/glyph/v7/internal/core"
+	"github.com/akira-toriyama/glyph/v8/internal/core"
 )
 
 // Marker identifies a hook this command wrote. Re-installing over one is a

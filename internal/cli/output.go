@@ -9,8 +9,8 @@ import (
 	"os"
 	"strings"
 
-	"github.com/akira-toriyama/glyph/v7/internal/bump"
-	"github.com/akira-toriyama/glyph/v7/internal/core"
+	"github.com/akira-toriyama/glyph/v8/internal/bump"
+	"github.com/akira-toriyama/glyph/v8/internal/core"
 )
 
 // stdout carries the payload; stderr carries diagnostics. glyph's own writes

@@ -27,10 +27,10 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/akira-toriyama/glyph/v7/internal/config"
-	"github.com/akira-toriyama/glyph/v7/internal/github"
-	"github.com/akira-toriyama/glyph/v7/internal/gitsource"
-	"github.com/akira-toriyama/glyph/v7/internal/hook"
+	"github.com/akira-toriyama/glyph/v8/internal/config"
+	"github.com/akira-toriyama/glyph/v8/internal/github"
+	"github.com/akira-toriyama/glyph/v8/internal/gitsource"
+	"github.com/akira-toriyama/glyph/v8/internal/hook"
 )
 
 // Status is a check's verdict. Four values, and the distinction between fail

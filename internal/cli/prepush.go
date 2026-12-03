@@ -6,10 +6,10 @@ import (
 	"io"
 	"strings"
 
-	"github.com/akira-toriyama/glyph/v7/internal/bump"
-	"github.com/akira-toriyama/glyph/v7/internal/core"
-	"github.com/akira-toriyama/glyph/v7/internal/gitsource"
-	"github.com/akira-toriyama/glyph/v7/internal/hook"
+	"github.com/akira-toriyama/glyph/v8/internal/bump"
+	"github.com/akira-toriyama/glyph/v8/internal/core"
+	"github.com/akira-toriyama/glyph/v8/internal/gitsource"
+	"github.com/akira-toriyama/glyph/v8/internal/hook"
 )
 
 // This file is `glyph hook pre-push`: the verdict a pre-push hook asks for.

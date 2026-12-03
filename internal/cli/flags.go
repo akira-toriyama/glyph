@@ -3,8 +3,8 @@ package cli
 import (
 	"strings"
 
-	"github.com/akira-toriyama/glyph/v7/internal/core"
-	"github.com/akira-toriyama/glyph/v7/internal/walk"
+	"github.com/akira-toriyama/glyph/v8/internal/core"
+	"github.com/akira-toriyama/glyph/v8/internal/walk"
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 )

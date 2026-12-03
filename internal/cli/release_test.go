@@ -15,10 +15,10 @@ import (
 	"syscall"
 	"testing"
 
-	"github.com/akira-toriyama/glyph/v7/internal/core"
-	"github.com/akira-toriyama/glyph/v7/internal/github"
-	"github.com/akira-toriyama/glyph/v7/internal/testutil"
-	"github.com/akira-toriyama/glyph/v7/internal/walk"
+	"github.com/akira-toriyama/glyph/v8/internal/core"
+	"github.com/akira-toriyama/glyph/v8/internal/github"
+	"github.com/akira-toriyama/glyph/v8/internal/testutil"
+	"github.com/akira-toriyama/glyph/v8/internal/walk"
 )
 
 // releasesPath is the releases collection for the repository the tests query.

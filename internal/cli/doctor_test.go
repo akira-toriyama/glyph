@@ -17,10 +17,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/akira-toriyama/glyph/v7/internal/config"
-	"github.com/akira-toriyama/glyph/v7/internal/core"
-	"github.com/akira-toriyama/glyph/v7/internal/hook"
-	"github.com/akira-toriyama/glyph/v7/internal/testutil"
+	"github.com/akira-toriyama/glyph/v8/internal/config"
+	"github.com/akira-toriyama/glyph/v8/internal/core"
+	"github.com/akira-toriyama/glyph/v8/internal/hook"
+	"github.com/akira-toriyama/glyph/v8/internal/testutil"
 )
 
 // doctorRepoPath is the one endpoint doctor reads: the repository object for

@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/akira-toriyama/glyph/v7/internal/bump"
-	"github.com/akira-toriyama/glyph/v7/internal/config"
+	"github.com/akira-toriyama/glyph/v8/internal/bump"
+	"github.com/akira-toriyama/glyph/v8/internal/config"
 )
 
 func d(id int64, tag string) Draft { return Draft{ID: id, TagName: tag, Draft: true} }
