@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/akira-toriyama/glyph/v7/internal/testutil"
-	"github.com/akira-toriyama/glyph/v7/internal/walk"
+	"github.com/akira-toriyama/glyph/v8/internal/testutil"
+	"github.com/akira-toriyama/glyph/v8/internal/walk"
 )
 
 // This file pins the walk's fallback arm (DESIGN §4; internal/walk/expand.go:

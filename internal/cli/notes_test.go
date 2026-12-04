@@ -6,9 +6,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/akira-toriyama/glyph/v7/internal/config"
-	"github.com/akira-toriyama/glyph/v7/internal/core"
-	"github.com/akira-toriyama/glyph/v7/internal/testutil"
+	"github.com/akira-toriyama/glyph/v8/internal/config"
+	"github.com/akira-toriyama/glyph/v8/internal/core"
+	"github.com/akira-toriyama/glyph/v8/internal/testutil"
 )
 
 // TestNotesMarkdown: the full Markdown body under the gemoji preset — the

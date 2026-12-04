@@ -4,10 +4,10 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/akira-toriyama/glyph/v7/internal/bump"
-	"github.com/akira-toriyama/glyph/v7/internal/config"
-	"github.com/akira-toriyama/glyph/v7/internal/core"
-	"github.com/akira-toriyama/glyph/v7/internal/markdown"
+	"github.com/akira-toriyama/glyph/v8/internal/bump"
+	"github.com/akira-toriyama/glyph/v8/internal/config"
+	"github.com/akira-toriyama/glyph/v8/internal/core"
+	"github.com/akira-toriyama/glyph/v8/internal/markdown"
 )
 
 // Commit is the slice of a commit the notes read. Nothing is parsed

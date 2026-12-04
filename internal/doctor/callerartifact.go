@@ -21,7 +21,7 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
-	"github.com/akira-toriyama/glyph/v7/internal/config"
+	"github.com/akira-toriyama/glyph/v8/internal/config"
 )
 
 // artifactInputs are the release.yml inputs that name one artifact for one

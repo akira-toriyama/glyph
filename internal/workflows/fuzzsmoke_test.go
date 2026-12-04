@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/akira-toriyama/glyph/v7/internal/testutil"
+	"github.com/akira-toriyama/glyph/v8/internal/testutil"
 )
 
 // realGoEnv is the whole environment for a fixture that runs the real go over a

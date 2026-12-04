@@ -12,8 +12,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/akira-toriyama/glyph/v7/internal/config"
-	"github.com/akira-toriyama/glyph/v7/internal/testutil"
+	"github.com/akira-toriyama/glyph/v8/internal/config"
+	"github.com/akira-toriyama/glyph/v8/internal/testutil"
 )
 
 // The table is the measurement. Every `want` below was read off git's commit

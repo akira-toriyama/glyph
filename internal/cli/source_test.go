@@ -5,9 +5,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/akira-toriyama/glyph/v7/internal/core"
-	"github.com/akira-toriyama/glyph/v7/internal/testutil"
-	"github.com/akira-toriyama/glyph/v7/internal/walk"
+	"github.com/akira-toriyama/glyph/v8/internal/core"
+	"github.com/akira-toriyama/glyph/v8/internal/testutil"
+	"github.com/akira-toriyama/glyph/v8/internal/walk"
 )
 
 func rangeSource(revRange string) source {

@@ -19,11 +19,11 @@ package walk
 import (
 	"context"
 
-	"github.com/akira-toriyama/glyph/v7/internal/bump"
-	"github.com/akira-toriyama/glyph/v7/internal/config"
-	"github.com/akira-toriyama/glyph/v7/internal/github"
-	"github.com/akira-toriyama/glyph/v7/internal/gitsource"
-	"github.com/akira-toriyama/glyph/v7/internal/notes"
+	"github.com/akira-toriyama/glyph/v8/internal/bump"
+	"github.com/akira-toriyama/glyph/v8/internal/config"
+	"github.com/akira-toriyama/glyph/v8/internal/github"
+	"github.com/akira-toriyama/glyph/v8/internal/gitsource"
+	"github.com/akira-toriyama/glyph/v8/internal/notes"
 )
 
 // Git is the checkout the walk reads: the eleven questions it asks local git,

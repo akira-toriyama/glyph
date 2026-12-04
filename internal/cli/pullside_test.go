@@ -9,7 +9,7 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/akira-toriyama/glyph/v7/internal/testutil"
+	"github.com/akira-toriyama/glyph/v8/internal/testutil"
 )
 
 // This file pins what --pr reads of an open pull (walk.Walker.OpenPull; DESIGN

@@ -5194,7 +5194,7 @@ does not supply it: without it the proxy answers `go install …@latest` with th
 last unsuffixed version (v1.0.0) forever.
 
 **The release refuses a tag whose major the module path does not carry.**
-Cutting v8 means editing the module path, and `goreleaser.yml`'s first step
+Cutting v9 means editing the module path, and `goreleaser.yml`'s first step
 holds the edit to the tag: a tag whose major the path does not carry is refused
 before any asset is built
 (`TestReleaseRefusesATagWhoseMajorTheModulePathDoesNotCarry`, mutation row

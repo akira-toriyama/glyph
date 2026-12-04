@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/akira-toriyama/glyph/v7/internal/testutil"
+	"github.com/akira-toriyama/glyph/v8/internal/testutil"
 )
 
 // This file pins what a stacked pull adds to a release (DESIGN §4, "A stacked

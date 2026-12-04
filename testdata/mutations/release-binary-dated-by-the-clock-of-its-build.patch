@@ -4,10 +4,10 @@ index a56c72b..29621c0 100644
 +++ b/.goreleaser.yaml
 @@ -25,7 +25,7 @@ builds:
        # below keeps {{ .Version }}: the install action derives it as ${ver#v}.
-       - -X github.com/akira-toriyama/glyph/v7/internal/version.Version={{.Tag}}
-       - -X github.com/akira-toriyama/glyph/v7/internal/version.Commit={{.Commit}}
--      - -X github.com/akira-toriyama/glyph/v7/internal/version.Date={{.CommitDate}}
-+      - -X github.com/akira-toriyama/glyph/v7/internal/version.Date={{.Date}}
+       - -X github.com/akira-toriyama/glyph/v8/internal/version.Version={{.Tag}}
+       - -X github.com/akira-toriyama/glyph/v8/internal/version.Commit={{.Commit}}
+-      - -X github.com/akira-toriyama/glyph/v8/internal/version.Date={{.CommitDate}}
++      - -X github.com/akira-toriyama/glyph/v8/internal/version.Date={{.Date}}
      goos: [linux, darwin]
      goarch: [amd64, arm64]
  

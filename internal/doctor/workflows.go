@@ -27,9 +27,9 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
-	"github.com/akira-toriyama/glyph/v7/internal/bump"
-	"github.com/akira-toriyama/glyph/v7/internal/config"
-	"github.com/akira-toriyama/glyph/v7/internal/gitsource"
+	"github.com/akira-toriyama/glyph/v8/internal/bump"
+	"github.com/akira-toriyama/glyph/v8/internal/config"
+	"github.com/akira-toriyama/glyph/v8/internal/gitsource"
 )
 
 // glyphRepo is the owner/name whose references must be pinned. Matched on the

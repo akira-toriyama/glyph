@@ -13,8 +13,8 @@ package doctor
 import (
 	"fmt"
 
-	"github.com/akira-toriyama/glyph/v7/internal/bump"
-	"github.com/akira-toriyama/glyph/v7/internal/config"
+	"github.com/akira-toriyama/glyph/v8/internal/bump"
+	"github.com/akira-toriyama/glyph/v8/internal/config"
 )
 
 // checkRootLineTags reports whether the bare v* tags in the checkout belong

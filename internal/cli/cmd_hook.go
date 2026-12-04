@@ -6,10 +6,10 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/akira-toriyama/glyph/v7/internal/core"
+	"github.com/akira-toriyama/glyph/v8/internal/core"
 
-	"github.com/akira-toriyama/glyph/v7/internal/gitsource"
-	"github.com/akira-toriyama/glyph/v7/internal/hook"
+	"github.com/akira-toriyama/glyph/v8/internal/gitsource"
+	"github.com/akira-toriyama/glyph/v8/internal/hook"
 	"github.com/spf13/cobra"
 )
 

@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"testing"
 
-	"github.com/akira-toriyama/glyph/v7/internal/emoji"
+	"github.com/akira-toriyama/glyph/v8/internal/emoji"
 )
 
 // TestEmojiPrintsTheShippedBytes: stdout is the embedded dictionary byte for

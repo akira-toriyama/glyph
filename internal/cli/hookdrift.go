@@ -3,8 +3,8 @@ package cli
 import (
 	"context"
 
-	"github.com/akira-toriyama/glyph/v7/internal/gitsource"
-	"github.com/akira-toriyama/glyph/v7/internal/hook"
+	"github.com/akira-toriyama/glyph/v8/internal/gitsource"
+	"github.com/akira-toriyama/glyph/v8/internal/hook"
 )
 
 // warnIfHookStale tells the developer, at the moment the hook runs, that the

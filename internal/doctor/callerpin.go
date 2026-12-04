@@ -19,7 +19,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/akira-toriyama/glyph/v7/internal/bump"
+	"github.com/akira-toriyama/glyph/v8/internal/bump"
 )
 
 // callerRow is a row of either caller table: bound is its After.

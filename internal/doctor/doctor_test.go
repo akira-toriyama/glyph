@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/akira-toriyama/glyph/v7/internal/github"
+	"github.com/akira-toriyama/glyph/v8/internal/github"
 )
 
 // yes/no build the *bool the merge settings decode into — a pointer precisely

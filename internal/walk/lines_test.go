@@ -4,7 +4,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/akira-toriyama/glyph/v7/internal/config"
+	"github.com/akira-toriyama/glyph/v8/internal/config"
 )
 
 // TestLinePathspec pins the construction of a line's own files, not git's
