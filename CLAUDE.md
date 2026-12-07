@@ -15,10 +15,10 @@ the reasons and the incidents that ratified them follow.
   for how far to verify first.
 
 Why: every fleet repo runs this binary as its commit-lint gate and merge-preview verdict, but
-only at **the tag it pins**, and no single mechanism moves all six pin sites (the runbook names
-what moves each, and that a major's pin pulls are a human merge). So a wrong
-answer is wrong in this repo until a tag is cut, then wrong fleet-wide until the pins move
-back.
+only at **the tag it pins**, and no single mechanism moves all six pin sites. The runbook names
+what moves each site. It also says that the session that rolls out a major merges that major's
+pin pulls itself, in the order its step 5 gives. So a wrong answer is wrong in this repo until
+a tag is cut, then wrong fleet-wide until the pins move back.
 
 ## Where the facts live
 
