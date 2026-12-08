@@ -1,0 +1,13 @@
+diff --git a/internal/doctor/callerperms.go b/internal/doctor/callerperms.go
+index d64b564..d39ee7e 100644
+--- a/internal/doctor/callerperms.go
++++ b/internal/doctor/callerperms.go
+@@ -175,7 +175,7 @@ func reusablesCalled(docs []*yaml.Node) []reusableCall {
+ 		for range keyed(m, "uses") {
+ 			own++
+ 		}
+-		if own > 0 {
++		if own > 0 && false {
+ 			continue
+ 		}
+ 		for _, call := range handedCalls(m, held, map[*yaml.Node]bool{m: true}) {

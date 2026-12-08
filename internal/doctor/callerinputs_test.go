@@ -1,6 +1,7 @@
 package doctor
 
 import (
+	"fmt"
 	"maps"
 	"os"
 	"path/filepath"
@@ -342,6 +343,75 @@ func TestAMergeKeyIsCouldNotRunInEveryCallerCheck(t *testing.T) {
 	quoted := map[string]string{".github/workflows/release.yml": callerWith("release.yml", "    with:\n      \"<<\": x\n      install-notes: x\n")}
 	if c := checks[idCallerInputs](checkoutAt(t, quoted)); c.Status != StatusPass {
 		t.Errorf("a quoted \"<<\" is a string key and no merge: inputs = %s %q, want pass", c.Status, c.Observed)
+	}
+}
+
+// TestACallAMergeKeyHandsAMappingIsCouldNotRunInEveryCallerCheck holds the
+// other side of the merge key: a mapping that takes its uses from one —
+// `<<: *call` over an anchored job — is a call no check reads, so each answers
+// could-not-run for it as for a job holding the merge key beside its own uses.
+// Read at the anchor alone, j below was no call: the anchored job passed, and
+// the binary j spells beside the merge key went unread at exit 0 on a packages
+// repository (measured at 4f6e521, t-dz9n).
+func TestACallAMergeKeyHandsAMappingIsCouldNotRunInEveryCallerCheck(t *testing.T) {
+	requiringInstallNotes(t)
+	cfg := loaded(t, packagesConfig("camp"))
+	checks := map[string]func(string) Check{
+		idCallerPerms:    func(r string) Check { return permsAt(r, true, "dev") },
+		idCallerInputs:   func(r string) Check { return inputsAt(r, true, "dev") },
+		idCallerArtifact: func(r string) Check { return artifactAt(r, cfg) },
+	}
+	clean := map[string]string{
+		idCallerPerms:    "no judged caller is short",
+		idCallerInputs:   "no judged caller is short",
+		idCallerArtifact: "no judged caller names an artifact input",
+	}
+	const uses = "uses: akira-toriyama/glyph/.github/workflows/release.yml@" + callerPin
+	// base passes every check on its own: it names install-notes and no artifact.
+	const base = "name: caller\non:\n  pull_request:\njobs:\n  base: &call\n    " + uses + "\n    with:\n      install-notes: x\n"
+	const binary = "    with:\n      binary: probe\n"
+	tests := []struct {
+		name, body string
+		lines      []int // each merge key a call is read through, in Details order
+	}{
+		{"a job that is the merge of an anchored call", base + "  j:\n    <<: *call\n" + binary, []int{10}},
+		{"in the flow form", base + "  j: { <<: *call, with: { binary: probe } }\n", []int{9}},
+		{"an entry of a sequence of merges", base + "  j:\n    <<: [{ env: { A: b } }, *call]\n" + binary, []int{10}},
+		{"a mapping written out as the merge key's value", "name: caller\non:\n  pull_request:\njobs:\n  j:\n    <<: { " + uses + ", with: { install-notes: x } }\n" + binary, []int{6}},
+		{"through a second merge key", base + "  k: &k\n    <<: *call\n  j:\n    <<: *k\n" + binary, []int{10, 12}},
+		{"behind an alias of an anchored merge key", base + "  k: { &mk <<: { a: b } }\n  j:\n    *mk : *call\n" + binary, []int{11}},
+		// env merges the job it sits in and the job merges env back: the job is
+		// read through its own merge key, env through the call it is handed.
+		{"a mapping merging the job that merges it", base + "    env: &e\n      <<: *call\n    <<: *e\n", []int{11, 10}},
+	}
+	for _, tt := range tests {
+		for id, check := range checks {
+			t.Run(tt.name+", "+id, func(t *testing.T) {
+				c := check(checkoutAt(t, map[string]string{".github/workflows/release.yml": tt.body}))
+				if c.Status != StatusUnknown {
+					t.Fatalf("status = %s, want unknown (observed %q, details %v)", c.Status, c.Observed, c.Details)
+				}
+				if want := fmt.Sprintf("%d caller(s) read through a merge key `<<`; %s", len(tt.lines), clean[id]); c.Observed != want {
+					t.Errorf("observed = %q, want %q", c.Observed, want)
+				}
+				var want []string
+				for _, line := range tt.lines {
+					want = append(want, mergeKeyLine("release.yml", reusableCall{Reusable: "release.yml", Ref: callerPin}, line))
+				}
+				if !slices.Equal(c.Details, want) {
+					t.Errorf("details = %q, want %q", c.Details, want)
+				}
+			})
+		}
+	}
+
+	// A uses the mapping spells itself is the one a merge keeps: j runs another
+	// workflow, so it is handed no call, and the anchored one is judged alone.
+	own := map[string]string{".github/workflows/release.yml": base + "  j:\n    <<: *call\n    uses: ./.github/workflows/other.yml\n" + binary}
+	for id, check := range checks {
+		if c := check(checkoutAt(t, own)); c.Status != StatusPass {
+			t.Errorf("a job with a uses of its own beside the merge key: %s = %s %q, want pass", id, c.Status, c.Observed)
+		}
 	}
 }
 
