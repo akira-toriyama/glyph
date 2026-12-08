@@ -6425,9 +6425,11 @@ string and is named, run 43690585767; mutation rows
 `doctor-caller-artifact-fails-a-spelled-null`).
 
 **The caller checks read a call's job from the pin scan's node tree.** A call is
-a mapping whose `uses` names a file under glyph's `.github/workflows/` — the pin
-scan's own answer, so no caller check reads a call the others do not — and its
-`with:` is that mapping's `with` entry: its keys as YAML reads them (`"binary"`
+a mapping whose `uses` names a file under glyph's `.github/workflows/`, or a
+mapping whose merge key hands it that `uses` ("A mapping whose merge key hands
+it a call's `uses`", below). Both are found from the pin scan's own answer, so
+no caller check reads a call the others do not. A call's `with:` is the `with`
+entry of the mapping that is the call: its keys as YAML reads them (`"binary"`
 is the key binary), in block or flow form, an alias resolved to its anchor.
 `permissions:` is read the same way, wherever a mapping holds the key. A job
 written as a flow mapping is the mapping its block twin is
@@ -6455,6 +6457,24 @@ read (`TestAMergeKeyIsCouldNotRunInEveryCallerCheck`,
 `doctor-yaml-reads-an-aliased-merge-key-as-a-plain-key`). Where the pinned
 release requires no input the inputs check does not read `with:` at all, so a
 merge key there is no gap for it.
+
+**A mapping whose merge key hands it a call's `uses` is that call too, and
+could-not-run.** The caller checks count a call for each mapping whose merge key
+names a mapping that holds a call's `uses`, and the merging mapping is that
+call's job. The merge key names that mapping in any of these forms: an alias of
+an anchored job (`<<: *call`), an entry of a sequence that is the key's value, a
+mapping written out as the key's value, or a mapping reached through a second
+merge key. The merging mapping holds the merge key, so every caller check
+answers could-not-run for it. The mapping that holds the `uses` is judged as
+well, by the keys it spells. When calls were counted at the anchor alone, a job
+written `<<: *call` beside `with: { binary: probe }` was no call: the anchored
+job passed, and the `binary` went unread at exit `0` on a repository that
+declares `[[packages]]` (measured at `4f6e521`, 2026-12-08). A mapping that
+spells a `uses` of its own is handed no call, because its own key is the one a
+merge keeps (`TestACallAMergeKeyHandsAMappingIsCouldNotRunInEveryCallerCheck`;
+mutation rows
+`doctor-caller-checks-read-a-job-handed-its-uses-by-a-merge-key-as-no-call` and
+`doctor-caller-checks-hand-a-merged-uses-to-a-job-that-spells-its-own`).
 
 **A `with:` value is graded as the scalar YAML reads; one the checkout does not
 hold is `unknown`.** The value is the parser's: a comment is no part of it

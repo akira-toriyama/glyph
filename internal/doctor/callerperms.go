@@ -146,14 +146,71 @@ type reusableCall struct {
 // declares nothing the caller must match. The pin is kept: GitHub starts the
 // caller against the reusable at that ref, and judgeAt decides whether this
 // binary can speak for it.
+//
+// A mapping whose merge key `<<` names a mapping holding such a uses is that
+// call too, with itself as the Job: merged, it runs the reusable under keys of
+// its own. Its Job holds the merge key, so every caller check answers
+// could-not-run for it (mergeKeyWhy). Read at the anchor alone — where the pin
+// scan reads the reference, and rightly: the ref is the same wherever it runs —
+// a job handed its uses by `<<: *call` was no call, and the with: it spells
+// beside the merge key passed all three checks unread (t-dz9n).
 func reusablesCalled(docs []*yaml.Node) []reusableCall {
 	var calls []reusableCall
+	held := map[*yaml.Node][]reusableCall{}
 	for _, ref := range scanUses("", docs) {
 		spec, _, _ := strings.Cut(ref.Uses, "@")
 		if !strings.Contains(strings.ToLower(spec), "/.github/workflows/") {
 			continue
 		}
-		calls = append(calls, reusableCall{Reusable: spec[strings.LastIndex(spec, "/")+1:], Ref: ref.Ref, Line: ref.Line, Job: ref.Job})
+		call := reusableCall{Reusable: spec[strings.LastIndex(spec, "/")+1:], Ref: ref.Ref, Line: ref.Line, Job: ref.Job}
+		calls = append(calls, call)
+		held[ref.Job] = append(held[ref.Job], call)
+	}
+	if len(calls) == 0 {
+		return nil
+	}
+	for m := range mappings(docs) {
+		// A uses m spells itself is the one a merge keeps, and it is read above.
+		own := 0
+		for range keyed(m, "uses") {
+			own++
+		}
+		if own > 0 {
+			continue
+		}
+		for _, call := range handedCalls(m, held, map[*yaml.Node]bool{m: true}) {
+			call.Job = m
+			calls = append(calls, call)
+		}
+	}
+	return calls
+}
+
+// handedCalls returns the calls the merge keys of m would hand it: the calls
+// held by each mapping a merge key names — its value, or each entry of a value
+// that is a sequence — and the calls handed to that mapping in turn, since a
+// merge reads through the merge keys of what it merges. asked holds the
+// mappings already read, m among them: an anchored mapping may merge one it
+// sits in.
+func handedCalls(m *yaml.Node, held map[*yaml.Node][]reusableCall, asked map[*yaml.Node]bool) []reusableCall {
+	var calls []reusableCall
+	for key, value := range entries(m) {
+		if !isMergeKey(key) {
+			continue
+		}
+		sources := []*yaml.Node{value}
+		if v := resolved(value); v.Kind == yaml.SequenceNode {
+			sources = v.Content
+		}
+		for _, source := range sources {
+			source = resolved(source)
+			if source.Kind != yaml.MappingNode || asked[source] {
+				continue
+			}
+			asked[source] = true
+			calls = append(calls, held[source]...)
+			calls = append(calls, handedCalls(source, held, asked)...)
+		}
 	}
 	return calls
 }

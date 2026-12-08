@@ -119,14 +119,20 @@ func scalarEntries(m *yaml.Node) iter.Seq2[string, *yaml.Node] {
 	}
 }
 
-// mergeLine returns the line of m's merge key, 0 when it has none. The parser
-// tags a plain `<<` key !!merge and merges nothing into the node tree; a
-// quoted "<<" is a string key and no merge. An alias of an anchored `<<` is
-// that key (PyYAML merges through one), so the key's alias is resolved as
-// every other reader here resolves it.
+// isMergeKey reports whether key, a mapping's key node as the file writes it,
+// is the merge key. The parser tags a plain `<<` key !!merge and merges nothing
+// into the node tree; a quoted "<<" is a string key and no merge. An alias of
+// an anchored `<<` is that key (PyYAML merges through one), so the key's alias
+// is resolved as every other reader here resolves it.
+func isMergeKey(key *yaml.Node) bool {
+	k := resolved(key)
+	return k.Kind == yaml.ScalarNode && k.Tag == "!!merge"
+}
+
+// mergeLine returns the line of m's first merge key, 0 when it has none.
 func mergeLine(m *yaml.Node) int {
 	for key := range entries(m) {
-		if k := resolved(key); k.Kind == yaml.ScalarNode && k.Tag == "!!merge" {
+		if isMergeKey(key) {
 			return key.Line
 		}
 	}
