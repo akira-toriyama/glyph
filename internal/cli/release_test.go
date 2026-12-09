@@ -1564,3 +1564,75 @@ func TestReleaseMalformedCurrentIsUsageBeforeTheListing(t *testing.T) {
 		t.Errorf("a dry run refused at 2 wrote %v", seq)
 	}
 }
+
+// TestReleaseWedgeLeavesTheRollingDraftAndSaysSo holds release's own closing
+// of the walk's refusal (wedgedDraft) against what it claims, in the shape
+// glyph-test-3 was wedged in (release run 48264253340): a green run left the
+// draft v0.1.1 at a squash merge, then a commit no pattern claims was pushed
+// straight to the released branch. The walk's sentence says "cut a release
+// tag" for every command; only release has a draft, and unsaid, both acts the
+// sentence suggests go wrong — the three steps below.
+func TestReleaseWedgeLeavesTheRollingDraftAndSaysSo(t *testing.T) {
+	dir, _ := testutil.NewTaggedRepo(t)
+	fix := squashCommit(t, dir, "Fix a crash", 8)
+	testutil.Commit(t, dir, "akira-toriyama", "Update README.md")
+	bad := testutil.Git(t, dir, "akira-toriyama", "rev-parse", "HEAD")
+	t.Chdir(dir)
+
+	var writes []apiWrite
+	listed := 0
+	surface := releaseHandler(t, map[string]string{
+		commitPullsPath(fix): `[` + apiPullRef(8, "2026-07-13T00:00:00Z", fix) + `]`,
+		pullCommitsPath(8):   `[` + apiCommit("b1", "akira-toriyama", ":bug:~ fix a crash") + `]`,
+		commitPullsPath(bad): `[]`,
+	}, `[`+draftJSON(11, "v0.1.1")+`]`, &writes)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodGet && r.URL.Path == releasesPath {
+			listed++
+		}
+		surface(w, r)
+	}))
+	t.Cleanup(srv.Close)
+	usePR(t, srv)
+
+	// The refused run touches no release — the listing is not read, so the
+	// sentence cannot name the draft and is conditional on one — and its
+	// message closes on the draft, after the walk's own escape.
+	code, _, stderr := runGlyph(t, "release")
+	if code != 3 {
+		t.Fatalf("a wedged release exited %d, want 3\nstderr: %s", code, stderr)
+	}
+	if len(writes) != 0 || listed != 0 {
+		t.Fatalf("a wedged release read the listing %d time(s) and wrote %+v, want neither", listed, writes)
+	}
+	env := decodeErrorEnvelope(t, stderr[strings.Index(stderr, "{"):])
+	if !strings.Contains(env.Message, "AT OR PAST "+bad[:7]) || !strings.HasSuffix(env.Message, wedgedDraft) {
+		t.Fatalf("the refusal must name the escape and close on the rolling draft:\n%s", env.Message)
+	}
+
+	// Control: the closing is release's alone. bump answers the same walk's
+	// refusal and has no draft to speak of.
+	if code, _, stderr := runGlyph(t, "bump", "--since-tag"); code != 3 || !strings.Contains(stderr, "AT OR PAST "+bad[:7]) || strings.Contains(stderr, "rolling draft") {
+		t.Fatalf("bump over the same walk exited %d, want 3 with the walk's escape and no word of a draft\nstderr: %s", code, stderr)
+	}
+
+	// "Publishing it cuts that tag at the draft's target": the last green
+	// run's HEAD, the squash merge, below the refused commit. Still wedged.
+	testutil.Git(t, dir, "akira-toriyama", "tag", "v0.1.1", fix)
+	if code, _, stderr := runGlyph(t, "release"); code != 3 || !strings.Contains(stderr, "AT OR PAST "+bad[:7]) || len(writes) != 0 {
+		t.Fatalf("with v0.1.1 cut at the draft's own target the run exited %d and wrote %+v, want the same refusal and no write\nstderr: %s", code, writes, stderr)
+	}
+
+	// The tag at the escape clears the wedge. Cut by hand, it published
+	// nothing: the draft is still listed, and this green run converges it to
+	// the range above the tag — nothing is due there, so the draft and the
+	// notes it held are deleted.
+	testutil.Git(t, dir, "akira-toriyama", "tag", "-f", "v0.1.1", bad)
+	code, _, stderr = runGlyph(t, "release")
+	if code != 1 {
+		t.Fatalf("with v0.1.1 cut at the escape the run exited %d, want 1 (nothing above the tag)\nstderr: %s", code, stderr)
+	}
+	if len(writes) != 1 || writes[0].method != "DELETE" || !strings.HasSuffix(writes[0].path, "/11") {
+		t.Fatalf("writes = %+v, want the one pending draft (11) deleted", writes)
+	}
+}

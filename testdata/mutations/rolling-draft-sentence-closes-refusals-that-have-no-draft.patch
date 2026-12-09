@@ -1,0 +1,12 @@
+diff --git a/internal/cli/walk.go b/internal/cli/walk.go
+index 77fbaba..87c9417 100644
+--- a/internal/cli/walk.go
++++ b/internal/cli/walk.go
+@@ -69,5 +69,6 @@ func sinceTagInputScoped(ctx context.Context, cfg *config.Config, tagFlag, repoF
+ 	if err != nil {
+ 		return walk.Result{}, err
+ 	}
+-	return apiWalker(newGitHub()).Since(ctx, cfg, tagFlag, owner, repo, scope)
++	res, err := apiWalker(newGitHub()).Since(ctx, cfg, tagFlag, owner, repo, scope)
++	return res, closeOnTheDraft(err)
+ }

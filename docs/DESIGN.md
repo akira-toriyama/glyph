@@ -3460,6 +3460,45 @@ bound kind `release` and `bump` take too (glyph-test's `e2e-v2.yml` runs
 from the release body with nothing on the page saying so; tag-time leniency
 inside glyph falls to the same objection.
 
+**The release run's refusal ends with four facts about the rolling draft.**
+(t-fxw8) `release` appends them to the walk's refusal, and no other consumer
+of the walk does (`internal/cli/cmd_release.go: wedgedDraft,
+closeOnTheDraft`):
+
+- The refused run wrote nothing, so a pending rolling draft is as the last
+  green run left it: its tag and notes cover what that run walked, and its
+  target is that run's HEAD.
+- Publishing a draft written before the refused commit landed cuts its tag
+  below that commit's escape, and a tag there does not clear the wedge.
+- The draft clears the wedge once its target is moved to a commit at or past
+  every escape. Publishing then cuts the tag there with the draft's notes, and
+  whatever landed between the last green run's HEAD and the new target is
+  released without being listed or counted in the version.
+- A tag cut by hand does not publish the draft. The next green run converges
+  the draft to the range above that tag, and the notes it held are gone.
+
+The walk's sentence stops at "cut a release tag" because `bump`, `notes`,
+`preview` and the tag-time notes share it and write no draft. A repository
+that releases by publishing the rolling draft reads that sentence with a draft
+pending, and the sentence says neither what the draft's own publish does nor
+what a hand-cut tag does to the draft. Measured 2026-12-09 on `glyph-test-3`:
+commit `04d9af3` (`Update README.md`) was made through the contents API, the
+shape of an edit in GitHub's web editor. It wedged release run 48264253340
+while a draft `v0.1.1` was pending. That draft, published with its target
+moved to `04d9af3`, put the tag there, and dry run 48264486482 then answered
+`0 commit(s) participate in v0.1.1..HEAD`.
+`TestReleaseWedgeLeavesTheRollingDraftAndSaysSo` holds the facts against a
+recorded releases surface (mutation rows
+`release-wedge-refusal-says-nothing-of-the-rolling-draft`,
+`rolling-draft-sentence-closes-refusals-that-have-no-draft`).
+
+The four facts are conditional on a draft and name none, because the walk
+refuses before the releases listing is read. Rejected: reading the listing on a
+refusal to name the draft and its tag — a second read that can fail at 4
+beside a refusal already found, for a name the releases page shows. Rejected
+too: naming the version of a hand-cut tag — the version due at the escape is
+the fold of a range the walk has just refused to version.
+
 ### 4.1 Packages — independently versioned lines in one repository
 
 **Packages are shipped, and the fleet pins a tag that carries them.** Designed
