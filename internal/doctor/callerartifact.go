@@ -25,7 +25,7 @@ import (
 )
 
 // artifactInputs are the release.yml inputs that name one artifact for one
-// draft, as the caller's `with:` spells them.
+// draft, as release.yml declares them.
 var artifactInputs = []string{"app", "binary"}
 
 // inputValue is what a checkout says about one `with:` value, graded against
@@ -124,16 +124,16 @@ func checkCallerArtifact(root string, rootVerified bool, workflows []workflowFil
 				continue
 			}
 			for _, input := range artifactInputs {
-				for _, value := range with[input] {
-					switch gradeInput(value) {
+				for _, entry := range with[inputName(input)] {
+					switch gradeInput(entry.Value) {
 					case valueNamed:
 						findings = append(findings, fmt.Sprintf(
 							".github/workflows/%s calls %s@%s with %s, and this repository declares %d [[packages]] line(s)",
-							f.Name, call.Reusable, call.Ref, input, len(cfg.Packages)))
+							f.Name, call.Reusable, call.Ref, entry.Key, len(cfg.Packages)))
 					case valueUnread:
 						unevaluated = append(unevaluated, fmt.Sprintf(
 							".github/workflows/%s calls %s@%s with %s: %s — a value this checkout does not hold",
-							f.Name, call.Reusable, call.Ref, input, spelled(value)))
+							f.Name, call.Reusable, call.Ref, entry.Key, spelled(entry.Value)))
 					case valueEmpty:
 						// "" at run time: the reusable's condition is false for it.
 					}

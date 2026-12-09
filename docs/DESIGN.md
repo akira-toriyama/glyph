@@ -6439,6 +6439,34 @@ of `with:` and answered could-not-run for every other and for every flow-mapped
 job; before that, read as text, a quoted key and `with: *w` passed callers that
 name `binary`, and a flow-mapped `write-all` caller failed as granting nothing.
 
+**An input's name in `with:` is matched without regard to case, because GitHub's
+matching is.** GitHub hands a reusable the value under a `with:` key that spells
+an input's name in any case. `Binary: probe` reached `release.yml@v8.0.0` as
+`binary`, and the reusable refused the run on a repository that declares
+`[[packages]]` (glyph-monorepo-test-3 run 48254418990); `Install-Notes: x`
+satisfied a required `install-notes` (glyph-test run 48281181866; both measured
+2026-12-09). Matching the key as written, the artifact check passed the first
+caller at exit `0` (measured at `53bc306`). Matched as written, the key also
+made the inputs check fail the second caller for a reusable that requires
+`install-notes`, though GitHub starts that caller. No reusable requires an
+input today, so no released doctor printed that failure. The reader the two
+checks share therefore keys each entry of `with:` by its name in lower case,
+and a Details line names the key as the caller spelled it. One input under two
+spellings is that input written twice: GitHub refused such a file (`'Binary' is
+already defined`, glyph-test run 48281164971), and doctor grades every entry,
+as it does for any key written twice (`TestCallerArtifactOutcomes`,
+`TestCallerInputsOutcomes`, `TestJobWithReadsEveryFormYAMLDoes`; mutation row
+`doctor-caller-with-matches-an-input-by-the-case-of-its-key`).
+
+**Every other key or permission value a workflow check reads is matched as
+written, because GitHub refuses it in another case.** GitHub named each of
+`With`, `Uses`, `Permissions`, a scope written `Contents` and the scalar
+`Read-All` an unexpected value and refused the workflow file (glyph-test runs
+48281168153, 48281171287, 48281174010, 48281176006 and 48281179691,
+2026-12-09). `contents: Read` failed the run before any job (run 48281177983).
+GitHub runs nothing from such a file, so a `Uses` that doctor reads as no
+reference and a `With` it reads as no input hide nothing that executes.
+
 **A call read through a merge key is could-not-run in every caller check.** A
 merge key `<<` in the calling job's mapping, in its `with:` or in a
 `permissions:` mapping — whose grants are unioned over the file, so one such

@@ -47,6 +47,18 @@ func TestCallerArtifactOutcomes(t *testing.T) {
 			cfg: packages, want: StatusFail, wantDetail: "with binary, and this repository declares 2 [[packages]]",
 		},
 		{
+			name: "binary spelled Binary, which GitHub hands release.yml as binary (glyph-monorepo-test-3 run 48254418990)",
+			files: map[string]string{".github/workflows/release.yml": callerWith("release.yml",
+				"    with:\n      Binary: probe\n")},
+			cfg: packages, want: StatusFail, wantDetail: "with Binary, and this repository declares 2 [[packages]]",
+		},
+		{
+			name: "an input in two spellings is graded entry by entry (GitHub refused the file, glyph-test run 48281164971)",
+			files: map[string]string{".github/workflows/release.yml": callerWith("release.yml",
+				"    with:\n      app: ''\n      APP: MyApp\n")},
+			cfg: packages, want: StatusFail, wantDetail: "with APP",
+		},
+		{
 			name: "app on a packages repository",
 			files: map[string]string{".github/workflows/release.yml": callerWith("release.yml",
 				"    with:\n      app: MyApp\n")},

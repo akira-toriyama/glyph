@@ -1,0 +1,9 @@
+diff --git a/internal/doctor/callerinputs.go b/internal/doctor/callerinputs.go
+index 9b64fab..c8417e5 100644
+--- a/internal/doctor/callerinputs.go
++++ b/internal/doctor/callerinputs.go
+@@ -124,3 +124,3 @@ type withEntry struct {
+ func inputName(key string) string {
+-	return strings.ToLower(key)
++	return key
+ }
