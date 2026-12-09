@@ -10,12 +10,13 @@ import (
 
 // TestVerdictReusablesAnnotateEachRefusedCommitOnce runs the verdict steps of
 // pr-verdict.yml and release.yml over a stub glyph that writes a refusal's
-// stream — one `::error::` per refused commit, then the envelope, whose message
-// names the first of them — and reads the step's log. Each refused commit must
-// be annotated exactly once, by glyph's own line replayed verbatim: dropped,
-// the second commit never reaches the log (t-q733); framed again from
-// .error.message, the first is annotated twice. DESIGN §5: the binary that
-// computed a finding renders it.
+// stream — the message as an `::error::`, one more per refused commit past the
+// first, then the envelope — and reads the step's log. Each refused commit
+// must be annotated exactly once, by glyph's own line replayed verbatim:
+// dropped, the way out and the second commit never reach the log (t-q733,
+// t-fxw8); framed again from .error.message, the first commit and the way out
+// are annotated twice. DESIGN §5: the binary that computed a finding renders
+// it.
 //
 // Positive control: over an error glyph did not annotate (a warning, then an
 // exit-4 envelope), pr-verdict.yml's frame must be the step's one `::error::`,
@@ -24,13 +25,14 @@ import (
 func TestVerdictReusablesAnnotateEachRefusedCommitOnce(t *testing.T) {
 	requireTool(t, "jq")
 	const (
-		first  = "::error::glyph: commit 89c1b0e: matches none of the 5 configured patterns"
-		second = "::error::glyph: commit 72bb395: matches none of the 5 configured patterns"
+		message = "commit 89c1b0e in pull request o/r#7: matches none of the 5 configured patterns (+1 more refused commit(s), all in details) — the release walk will refuse this commit the same way once it is merged, and a merged commit cannot be rewritten; fix it on the branch"
+		first   = "::error::glyph: " + message
+		second  = "::error::glyph: commit 72bb395: matches none of the 5 configured patterns"
 	)
 	refusal := first + "\n" + second + "\n" + `{
   "error": {
     "code": 3,
-    "message": "commit 89c1b0e in pull request o/r#7: matches none of the 5 configured patterns (+1 more refused commit(s), all in details) — the release walk will refuse this commit the same way once it is merged, and a merged commit cannot be rewritten; fix it on the branch",
+    "message": "` + message + `",
     "details": [
       {"sha": "89c1b0e15ec06228f6ab56e168c5b59d0fc5e269", "subject": "no sigil one", "detail": "matches none of the 5 configured patterns"},
       {"sha": "72bb395a61c74fb929e92745a902a23bc36a3d6b", "subject": "no sigil two", "detail": "matches none of the 5 configured patterns"}

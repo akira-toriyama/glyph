@@ -5529,20 +5529,42 @@ invisible.
 **The binary that computed a finding renders it; a consumer replays the
 stream.** The same incident settled who *renders* a finding: the binary that
 computed it. `lint --range` writes one `::error::` per violation onto the stream
-before the envelope, and a `bump`, `notes`, `preview` or `release` refusal
-writes the same line, through the same function (`annotateFindings`), for each
-commit row in its details, whatever the input; so a consumer's whole job is
-`cat` — replay the stream verbatim and frame only the summary
-(`.error.message`), and only where the binary annotated nothing: a refusal's
-message opens on its first refused commit, so pr-verdict.yml frames it only when
-the stream carries no `::error::` of glyph's
+before the envelope. A `bump`, `notes`, `preview` or `release` refusal (exit 3)
+writes its message as an `::error::` (`annotateRefusal`). Then, for each commit
+row in its details past the first, it writes the line `lint --range` writes,
+through the same function (`annotateFindings`), whatever the input. So a
+consumer's whole job is `cat` — replay the stream verbatim and frame only the
+summary (`.error.message`), and only where the binary annotated nothing:
+pr-verdict.yml frames it only when the stream carries no `::error::` of glyph's
 (`TestVerdictReusablesAnnotateEachRefusedCommitOnce`). Rebuilding the
 per-finding lines out of `.error.details` in a caller's jq is exactly the
 reconstruction that vanished under `|| true`, on the fleet's side of the pin
 where no test here could see it, so `internal/workflows` bans the read itself
 (`TestNoWorkflowRebuildsPerFindingAnnotations`) and the mutation ledger holds
 the producer half (`lint-findings-lose-their-annotations`,
-`verdict-refusals-annotate-only-their-first-commit`).
+`verdict-refusals-annotate-only-their-first-commit`,
+`verdict-refusal-annotations-name-no-way-out`).
+
+**A verdict refusal's first annotation is its message.** (t-fxw8) The message
+opens on the first refused commit and ends with what clears the refusal: the
+wedge's escape, the fold's remedy, `release`'s four facts about the rolling
+draft (§4). No details row carries what clears the refusal. `gh run view` and
+a run's page list the run's annotations. The envelope is only in the job's
+log, and release.yml frames nothing. With one `::error::` per row and the
+message in the envelope alone, a wedged release run's annotations read `commit
+04d9af3: matches none of the 10 configured patterns` and named no escape
+(`glyph-test-3` run 48264253340, measured 2026-12-09). A refusal with no rows,
+such as a line stepping off its major (`bump.NextOn`), had no annotation of
+glyph's. The message stands in for the first row, whose commit it names, so
+each refused commit is annotated once
+(`TestVerdictRefusalsAnnotateEachRefusedCommit`,
+`TestVerdictRefusalWithNoRowsAnnotatesItsMessage`). Rejected: a frame in
+release.yml, as pr-verdict.yml has — a repository that runs `glyph release` in
+its own job would still have no annotation, and beside the first row's
+annotation the frame would annotate the first commit a second time. Rejected
+too: the rows as they were and one more annotation for what clears the
+refusal — the message would have to be built in two parts, and a reader would
+meet a commit and its escape in two places.
 
 **What stderr warns about, stdout carries.** (t-xr9d) `bump`, `notes`, `release`
 and `preview` `--json` carry `unknown: [{sha, arm}]` — exactly the commits a
@@ -5767,12 +5789,12 @@ single home for it.** §8 keeps no copy.
 
 **`pr-verdict.yml` is advisory and not meant to be a required check.**
 Convention enforcement is `lint.yml`'s. A pull carrying a commit the lint
-rejects fails the verdict job too — the walk refuses an unclassifiable commit
-(§3) — and the job goes red with one `::error::` per refused commit — preview
-writes them and the compose step replays its stderr, adding its own headline
-only for an error glyph did not annotate (an API failure, a refusal with no
-commit rows) — while commit-lint stays the one authoritative signal, the verdict
-job being advisory.
+rejects fails the verdict job too, because the walk refuses an unclassifiable
+commit (§3). The job goes red with one `::error::` per refused commit: preview
+writes them, and the compose step replays its stderr. The step adds its own
+headline only for an error that glyph did not annotate (an API failure, a
+usage error). Commit-lint stays the one authoritative signal; the verdict job
+is advisory.
 
 **The verdict comment is refreshed on every push, a red one included.**
 (executed by `TestPRVerdictCommentNeverOutlivesARedPush`, wired by

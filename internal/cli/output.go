@@ -102,28 +102,35 @@ func errorf(format string, a ...any) {
 	fmt.Fprintln(errOut, "::error::glyph: "+oneLine(fmt.Sprintf(format, a...)))
 }
 
-// annotateFindings is the one rendering of a refused commit: one error
-// annotation per row — lint --range's findings, and the rows a verdict
-// command's refusal carries in details (annotateRefusal). The envelope's
-// message names only the first row, and no caller may rebuild the rest from
-// details (TestNoWorkflowRebuildsPerFindingAnnotations), so a row this skips
-// reaches no workflow log.
+// annotateFindings writes one error annotation per row: lint --range's
+// findings, and every row past the first in a verdict command's refusal
+// (annotateRefusal). No caller may rebuild a row from the envelope's details
+// (TestNoWorkflowRebuildsPerFindingAnnotations), so a row this skips reaches no
+// workflow log.
 func annotateFindings(rows []bump.Refusal) {
 	for _, f := range rows {
 		errorf("commit %.7s: %s", f.SHA, f.Detail)
 	}
 }
 
-// annotateRefusal renders err's details through annotateFindings when err is a
-// gate refusal (3) whose details are commit rows, and returns err unchanged.
-// bump, notes, preview and release wrap their run in it, so every input
-// (--range, --pr, --since-tag) annotates the same way.
+// annotateRefusal renders a gate refusal (3) of bump, notes, preview or
+// release as annotations and returns err unchanged: the envelope's message,
+// then one line per commit row past the first. Every such message opens on
+// its first row's commit and closes on the way out — the walk's escape, the
+// fold's remedy, release's sentence on the rolling draft — which no row
+// carries, and an annotation is all a run's page and `gh run view` show: with
+// rows alone, a wedged release run named its commit and no way out
+// (glyph-test-3 run 48264253340, t-fxw8). The message stands in for the first
+// row, whose commit it names, so each refused commit is annotated once. A
+// refusal with no rows (bump.NextOn's) is its message alone.
 func annotateRefusal(err error) error {
 	var ce *core.Error
-	if errors.As(err, &ce) && ce.Code == core.CodeLint {
-		if rows, ok := ce.Details.([]bump.Refusal); ok {
-			annotateFindings(rows)
-		}
+	if !errors.As(err, &ce) || ce.Code != core.CodeLint {
+		return err
+	}
+	errorf("%s", ce.Msg)
+	if rows, ok := ce.Details.([]bump.Refusal); ok && len(rows) > 1 {
+		annotateFindings(rows[1:])
 	}
 	return err
 }
