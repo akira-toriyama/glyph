@@ -827,6 +827,22 @@ consequence is not — a repository's patterns may bless a WIP shape mid-branch
 that its gate rejects at the merge — and refusing a legal mid-branch commit
 would leave the branch unpushable without `--no-verify`.
 
+**With no default branch recorded, the hook's warning names the consequence on
+both kinds of branch.** (t-fxw8) A clone that records no default branch for the
+remote cannot tell which kind of branch a push writes, so the hook blocks
+nothing there (§7, "The pre-push check advises when a clone records no remote
+default branch"). Its warning names what refuses the commits later on each
+kind. On a pull request it is the commit-lint job. On the default branch it is
+the release walk, which refuses them on every release until a release tag is
+cut at or past them. Naming the commit-lint job alone was wrong for a push to
+the default branch. That job's push arm annotates and exits 0 there (§6,
+"`lint.yml` swallows exit 3 on its annotate-only push arm alone"), and the
+release walk is what refuses the commit: measured 2026-12-09 on
+`glyph-test-3`, where one push of a commit no pattern claims left lint run
+48264253516 green and release run 48264253340 at exit 3
+(`TestPrePushDefaultBranchUnresolvedWarnsOnly`, mutation row
+`prepush-unrecorded-default-branch-promises-a-commit-lint-rejection`).
+
 **The hook passes a message an `unlandable` pattern claims; CI refuses it.** One
 gap is argued rather than accidental: a message an `unlandable` pattern claims
 (§2). The hook passes it and CI refuses it, deliberately, in the direction this

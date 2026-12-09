@@ -292,13 +292,17 @@ func prePushRun(ctx context.Context, args []string) error {
 	// is mid-branch by construction — a repo's patterns may bless a WIP shape
 	// here that its gate rejects at the merge — and a hook that refused it
 	// would make the branch unpushable. With no default branch recorded the push
-	// may be to it, so the line gives no reason and the next warning the cause.
-	reason := " off the default branch"
+	// may be to it, so the line gives no reason, the next warning gives the
+	// cause, and the consequence is named for both kinds of branch: on the
+	// default branch the lint caller's push arm only annotates, and what
+	// refuses the commit is the release walk (measured on glyph-test-3, lint
+	// run 48264253516 green beside release run 48264253340 at exit 3; t-fxw8).
+	reason, later := " off the default branch", "the commit-lint job will reject them"
 	if defaultBranch == "" {
-		reason = ""
+		reason, later = "", "the commit-lint job will reject them on a pull request, and on the default branch the release walk refuses them on every release until a release tag is cut at or past them"
 	}
-	warnf("%d commit-convention violation(s) in this push — not blocking%s, but the commit-lint job will reject them: %s",
-		len(findings), reason, summariseFindings(findings))
+	warnf("%d commit-convention violation(s) in this push — not blocking%s, but %s: %s",
+		len(findings), reason, later, summariseFindings(findings))
 	if defaultBranch == "" {
 		// Which remedy to name is all this read decides, so a git failure here
 		// keeps set-head rather than failing a push the findings above already

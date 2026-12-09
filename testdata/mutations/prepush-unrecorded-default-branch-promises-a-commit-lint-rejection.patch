@@ -1,0 +1,13 @@
+diff --git a/internal/cli/prepush.go b/internal/cli/prepush.go
+index 53a55e1..e492f7b 100644
+--- a/internal/cli/prepush.go
++++ b/internal/cli/prepush.go
+@@ -299,7 +299,7 @@ func prePushRun(ctx context.Context, args []string) error {
+ 	// run 48264253516 green beside release run 48264253340 at exit 3; t-fxw8).
+ 	reason, later := " off the default branch", "the commit-lint job will reject them"
+ 	if defaultBranch == "" {
+-		reason, later = "", "the commit-lint job will reject them on a pull request, and on the default branch the release walk refuses them on every release until a release tag is cut at or past them"
++		reason = ""
+ 	}
+ 	warnf("%d commit-convention violation(s) in this push — not blocking%s, but %s: %s",
+ 		len(findings), reason, later, summariseFindings(findings))
