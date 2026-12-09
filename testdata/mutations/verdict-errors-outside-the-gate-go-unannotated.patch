@@ -1,0 +1,13 @@
+diff --git a/internal/cli/output.go b/internal/cli/output.go
+index c70fdf1..b4bb342 100644
+--- a/internal/cli/output.go
++++ b/internal/cli/output.go
+@@ -155,7 +155,7 @@ func annotateError(err error) error {
+ 		return nil
+ 	}
+ 	ce := classify(err)
+-	if ce.Code == core.CodeNoRelease || ce.Code == core.CodeInterrupted {
++	if ce.Code != core.CodeLint {
+ 		return err
+ 	}
+ 	errorf("%s", ce.Msg)

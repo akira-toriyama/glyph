@@ -1,0 +1,13 @@
+diff --git a/internal/cli/cmd_lint.go b/internal/cli/cmd_lint.go
+index a1f5ce2..419753b 100644
+--- a/internal/cli/cmd_lint.go
++++ b/internal/cli/cmd_lint.go
+@@ -135,7 +135,7 @@ func newLintCmd() *cobra.Command {
+ 			if cmd.Flags().Changed("repo") && o.mode != lintByPull {
+ 				return core.Usagef("--repo rides only with --pr, the one mode that reads the API — drop it, or lint a pull request's title with --pr N")
+ 			}
+-			return lintRun(cmd.Context(), o)
++			return annotateError(lintRun(cmd.Context(), o))
+ 		},
+ 	}
+ 	cmd.Flags().StringVar(&o.rng, "range", "", "lint every commit in a git revision range (BASE..HEAD)")

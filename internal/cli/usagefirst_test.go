@@ -164,7 +164,7 @@ func TestSinceTagNamingNoCommitIsUsage(t *testing.T) {
 			if code != 2 || stdout != "" {
 				t.Fatalf("%v exited %d with %q on stdout, want 2 and nothing\nstderr: %s", tc.args, code, stdout, stderr)
 			}
-			env := decodeErrorEnvelope(t, stderr)
+			env := decodeEnvelopeOf(t, tc.args, stderr)
 			for _, want := range tc.want {
 				if !strings.Contains(env.Message, want) {
 					t.Errorf("%v: the refusal is missing %q: %q", tc.args, want, env.Message)
@@ -220,7 +220,7 @@ func TestSinceTagPackagesNamingNoCommitIsUsage(t *testing.T) {
 			if code != 2 || stdout != "" {
 				t.Fatalf("%v exited %d with %q on stdout, want 2 and nothing\nstderr: %s", tc.args, code, stdout, stderr)
 			}
-			env := decodeErrorEnvelope(t, stderr)
+			env := decodeEnvelopeOf(t, tc.args, stderr)
 			if !strings.Contains(env.Message, tc.want) || !strings.Contains(env.Message, "fetch-depth: 0") {
 				t.Errorf("%v: the refusal must name the value (%q) and the remedy: %q", tc.args, tc.want, env.Message)
 			}
@@ -283,7 +283,7 @@ func TestRangeEndpointNamingNoCommitIsUsage(t *testing.T) {
 			if code != 2 || stdout != "" {
 				t.Fatalf("%v exited %d with %q on stdout, want 2 and nothing\nstderr: %s", tc.args, code, stdout, stderr)
 			}
-			env := decodeErrorEnvelope(t, stderr)
+			env := decodeEnvelopeOf(t, tc.args, stderr)
 			if !strings.Contains(env.Message, tc.want) {
 				t.Errorf("%v: the refusal is missing %q: %q", tc.args, tc.want, env.Message)
 			}
@@ -429,7 +429,7 @@ func unreadableAt(t *testing.T, reader, wantMsg, over string, args ...string) {
 		t.Errorf("%v over %s exited %d with %q on stdout, want 4 and nothing — the value names a commit git could not read\nstderr: %s", args, over, code, stdout, stderr)
 		return
 	}
-	env := decodeErrorEnvelope(t, stderr)
+	env := decodeEnvelopeOf(t, args, stderr)
 	if !strings.Contains(env.Message, reader) || !strings.Contains(env.Message, wantMsg) || strings.Contains(env.Message, "names no commit") {
 		t.Errorf("%v over %s must carry git's own diagnosis from the existence question (`%s`, %q): %q", args, over, reader, wantMsg, env.Message)
 	}
@@ -616,7 +616,7 @@ func TestReleaseFooterFileIsClassifiedByWhatWasObserved(t *testing.T) {
 			if code != int(core.CodeUsage) {
 				t.Fatalf("--footer-file %s exited %d, want exactly %d (the path names nothing, which is the caller's input)\nstderr: %s", name, code, core.CodeUsage, stderr)
 			}
-			if env := decodeErrorEnvelope(t, stderr); !strings.Contains(env.Message, "--footer-file") || strings.Contains(env.Message, "could not read the footer") {
+			if env := decodeAnnotatedEnvelope(t, stderr); !strings.Contains(env.Message, "--footer-file") || strings.Contains(env.Message, "could not read the footer") {
 				t.Errorf("the refusal must be the flag's, not a read failure: %q", env.Message)
 			}
 		})
@@ -636,7 +636,7 @@ func TestReleaseFooterFileIsClassifiedByWhatWasObserved(t *testing.T) {
 		if code != int(core.CodeAPI) {
 			t.Fatalf("an unreadable --footer-file exited %d, want exactly %d (no trustworthy answer)\nstderr: %s", code, core.CodeAPI, stderr)
 		}
-		if env := decodeErrorEnvelope(t, stderr); env.Code != int(core.CodeAPI) || strings.Count(env.Message, footer) != 1 || !strings.Contains(env.Message, "permission denied") {
+		if env := decodeAnnotatedEnvelope(t, stderr); env.Code != int(core.CodeAPI) || strings.Count(env.Message, footer) != 1 || !strings.Contains(env.Message, "permission denied") {
 			t.Errorf("the envelope must carry code %d and name the path once with the refused read: %q", core.CodeAPI, env.Message)
 		}
 	})

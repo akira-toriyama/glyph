@@ -640,7 +640,7 @@ func TestSinceTagAPIFailureMidWalkPassesThrough(t *testing.T) {
 	if code != 4 {
 		t.Fatalf("a 500 mid-walk exited %d, want 4 (API)\nstderr: %s", code, stderr)
 	}
-	env := decodeErrorEnvelope(t, stderr)
+	env := decodeAnnotatedEnvelope(t, stderr)
 	if env.Code != 4 || !strings.Contains(env.Message, "boom") {
 		t.Fatalf("envelope = %+v, want code 4 carrying GitHub's message", env)
 	}

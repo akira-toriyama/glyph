@@ -84,12 +84,12 @@ func newNotesCmd() *cobra.Command {
 			"(exit 2: a pull's listing carries\n" +
 			"messages and no files, so nothing can be attributed to a line).",
 		Args: sinceTagArgs,
-		RunE: func(cmd *cobra.Command, _ []string) error {
+		RunE: annotated(func(cmd *cobra.Command, _ []string) error {
 			if err := checkNamingFlags(cmd, [][3]string{{"repo", "repository", repoHint}}); err != nil {
 				return err
 			}
-			return annotateRefusal(notesRun(cmd.Context(), notesOptions{source: sourceOf(cmd, f), json: asJSON}))
-		},
+			return notesRun(cmd.Context(), notesOptions{source: sourceOf(cmd, f), json: asJSON})
+		}),
 	}
 	cmd.Flags().StringVar(&f.rng, "range", "", "render notes for every commit in a git revision range (BASE..HEAD)")
 	cmd.Flags().IntVar(&f.pull, "pr", 0, "render notes from a pull request's individual (pre-squash) commits, read over the API")

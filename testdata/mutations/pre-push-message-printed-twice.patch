@@ -1,0 +1,13 @@
+diff --git a/internal/cli/cmd_hook.go b/internal/cli/cmd_hook.go
+index 5d6572d..b1e5341 100644
+--- a/internal/cli/cmd_hook.go
++++ b/internal/cli/cmd_hook.go
+@@ -68,7 +68,7 @@ func newHookPrePushCmd() *cobra.Command {
+ 			"over the network; where nothing records it, nothing blocks and the run says so.",
+ 		Args: cobra.ArbitraryArgs,
+ 		RunE: func(cmd *cobra.Command, args []string) error {
+-			return prePushRun(cmd.Context(), args)
++			return annotateError(prePushRun(cmd.Context(), args))
+ 		},
+ 	}
+ }

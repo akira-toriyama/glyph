@@ -275,7 +275,7 @@ func TestPRMalformedRepoIsUsage(t *testing.T) {
 		if code != 2 {
 			t.Fatalf("bump --pr --repo %q exited %d, want 2 (usage)\nstderr: %s", spec, code, stderr)
 		}
-		if want := fmt.Sprintf("--repo %q is not owner/name", spec); !strings.Contains(decodeErrorEnvelope(t, stderr).Message, want) {
+		if want := fmt.Sprintf("--repo %q is not owner/name", spec); !strings.Contains(decodeAnnotatedEnvelope(t, stderr).Message, want) {
 			t.Fatalf("bump --pr --repo %q must be refused as %s:\n%s", spec, want, stderr)
 		}
 	}

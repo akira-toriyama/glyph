@@ -389,6 +389,10 @@ jobs:
           fi
           status=0
           glyph "${args[@]}" > "$RUNNER_TEMP/verdict.json" 2> "$RUNNER_TEMP/verdict.err" || status=$?
+          # The replay is the run's annotations: glyph writes the message of
+          # every error release returns as an `::error::` itself (glyph
+          # docs/DESIGN.md §5, "A verdict command's error is annotated by the
+          # binary"), so nothing is framed from the envelope here.
           cat "$RUNNER_TEMP/verdict.err" >&2
           # The four caller-facing outputs are written on BOTH answer arms from
           # the same envelope the run itself acts on — never re-derived. On any

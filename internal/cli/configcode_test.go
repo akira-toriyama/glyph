@@ -178,7 +178,7 @@ func TestVerdictCommandsRefuseAGlyphTomlThatIsNotAFile(t *testing.T) {
 					t.Fatalf("exit = %d, want %d (usage, the missing config's code) — what is at the path was "+
 						"observed, nothing was left unread\nstderr: %s", code, core.CodeUsage, stderr)
 				}
-				env := decodeErrorEnvelope(t, stderr)
+				env := decodeEnvelopeOf(t, args, stderr)
 				// Both halves of the remedy: glyph init refuses a path that
 				// is not a regular file, so without "remove it" the
 				// refusal sends the user into a second one.

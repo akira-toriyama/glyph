@@ -436,7 +436,7 @@ func TestSinceTagBelowOnAnUndeclaredLineIsUsage(t *testing.T) {
 	if stdout != "" {
 		t.Errorf("a refused bound still answered on stdout: %q", stdout)
 	}
-	env := decodeErrorEnvelope(t, stderr)
+	env := decodeAnnotatedEnvelope(t, stderr)
 	if env.Code != int(core.CodeUsage) || !strings.Contains(env.Message, "names the haiku/ line") || !strings.Contains(env.Message, "declares no [[packages]]") {
 		t.Errorf("envelope = %+v, want code %d naming the line and the missing declaration", env, core.CodeUsage)
 	}

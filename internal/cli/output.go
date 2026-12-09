@@ -3,7 +3,6 @@ package cli
 import (
 	"bytes"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -11,6 +10,7 @@ import (
 
 	"github.com/akira-toriyama/glyph/v8/internal/bump"
 	"github.com/akira-toriyama/glyph/v8/internal/core"
+	"github.com/spf13/cobra"
 )
 
 // stdout carries the payload; stderr carries diagnostics. glyph's own writes
@@ -104,7 +104,7 @@ func errorf(format string, a ...any) {
 
 // annotateFindings writes one error annotation per row: lint --range's
 // findings, and every row past the first in a verdict command's refusal
-// (annotateRefusal). No caller may rebuild a row from the envelope's details
+// (annotateError). No caller may rebuild a row from the envelope's details
 // (TestNoWorkflowRebuildsPerFindingAnnotations), so a row this skips reaches no
 // workflow log.
 func annotateFindings(rows []bump.Refusal) {
@@ -113,19 +113,49 @@ func annotateFindings(rows []bump.Refusal) {
 	}
 }
 
-// annotateRefusal renders a gate refusal (3) of bump, notes, preview or
-// release as annotations and returns err unchanged: the envelope's message,
-// then one line per commit row past the first. Every such message opens on
-// its first row's commit and closes on the way out — the walk's escape, the
-// fold's remedy, release's sentence on the rolling draft — which no row
-// carries, and an annotation is all a run's page and `gh run view` show: with
-// rows alone, a wedged release run named its commit and no way out
-// (glyph-test-3 run 48264253340, t-fxw8). The message stands in for the first
-// row, whose commit it names, so each refused commit is annotated once. A
-// refusal with no rows (bump.NextOn's) is its message alone.
-func annotateRefusal(err error) error {
-	var ce *core.Error
-	if !errors.As(err, &ce) || ce.Code != core.CodeLint {
+// annotated wraps the RunE of a verdict command — bump, notes, preview,
+// release — so every error it returns goes through annotateError.
+func annotated(runE func(*cobra.Command, []string) error) func(*cobra.Command, []string) error {
+	return func(cmd *cobra.Command, args []string) error {
+		return annotateError(runE(cmd, args))
+	}
+}
+
+// annotateError renders the error a verdict command returned as annotations
+// and returns err unchanged: the envelope's message as an ::error::, then, for
+// a gate refusal (3), one line per commit row past the first. An annotation is
+// all a run's page and `gh run view` show, and pr-verdict.yml and release.yml
+// replay the stream and frame nothing. With the message in the envelope alone,
+// a release run the published floor refused showed "Process completed with
+// exit code 4" and nothing of glyph's (glyph-test run 48313197428, t-yg81),
+// and a wedged one named its commit and no way out (glyph-test-3 run
+// 48264253340, t-fxw8).
+//
+// A refusal's message opens on its first row's commit and closes on the way
+// out — the walk's escape, the fold's remedy, release's sentence on the
+// rolling draft — which no row carries. The message stands in for the first
+// row, so each refused commit is annotated once. A refusal with no rows
+// (bump.NextOn's) is its message alone.
+//
+// Not annotated:
+//   - the soft no-release (1): an answer, and release.yml's green no-op;
+//   - the interrupt (130): the operator's own stop;
+//   - what cobra refuses before RunE runs (an unknown flag, a stray
+//     argument): the reusables pass fixed flags, so no run of theirs meets
+//     one, and a job that spells its own reads the envelope in its log;
+//   - a failed stdout write, which run raises after RunE returned
+//     (TestStdoutWriteFailureIsAPI).
+//
+// lint and hook pre-push are outside on purpose. lint's findings are its
+// annotations and lint.yml frames lint's message on every failing exit; the
+// installed hooks run those two commands and hand their stderr to the
+// developer's terminal, where the envelope already says the message once.
+func annotateError(err error) error {
+	if err == nil {
+		return nil
+	}
+	ce := classify(err)
+	if ce.Code == core.CodeNoRelease || ce.Code == core.CodeInterrupted {
 		return err
 	}
 	errorf("%s", ce.Msg)

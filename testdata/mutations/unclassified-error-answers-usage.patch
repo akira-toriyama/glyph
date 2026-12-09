@@ -1,13 +1,13 @@
 diff --git a/internal/cli/root.go b/internal/cli/root.go
-index 44cae7a..b4498ce 100644
+index 7c1bce7..221c693 100644
 --- a/internal/cli/root.go
 +++ b/internal/cli/root.go
-@@ -88,7 +88,7 @@ func finish(err error) int {
+@@ -117,7 +117,7 @@ func classify(err error) *core.Error {
+ 	if ce := core.AsError(err); ce != nil {
+ 		return ce
  	}
- 	ce := core.AsError(err)
- 	if ce == nil {
--		ce = core.APIf("%s", err.Error())
-+		ce = core.Usagef("%s", err.Error())
- 	}
- 	if !ce.Silent {
- 		renderError(ce)
+-	return core.APIf("%s", err.Error())
++	return core.Usagef("%s", err.Error())
+ }
+ 
+ func newRootCmd() *cobra.Command {
