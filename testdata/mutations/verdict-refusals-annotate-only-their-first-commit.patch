@@ -1,13 +1,14 @@
 diff --git a/internal/cli/output.go b/internal/cli/output.go
-index d4b6905..2bf39c1 100644
+index 09a19c9..5199e4a 100644
 --- a/internal/cli/output.go
 +++ b/internal/cli/output.go
-@@ -120,7 +120,7 @@ func annotateRefusal(err error) error {
- 	var ce *core.Error
- 	if errors.As(err, &ce) && ce.Code == core.CodeLint {
- 		if rows, ok := ce.Details.([]bump.Refusal); ok {
--			annotateFindings(rows)
-+			_ = rows
- 		}
+@@ -129,9 +129,6 @@ func annotateRefusal(err error) error {
+ 		return err
  	}
+ 	errorf("%s", ce.Msg)
+-	if rows, ok := ce.Details.([]bump.Refusal); ok && len(rows) > 1 {
+-		annotateFindings(rows[1:])
+-	}
  	return err
+ }
+ 

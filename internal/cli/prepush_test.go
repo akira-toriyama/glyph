@@ -132,6 +132,9 @@ func TestPrePushWarnsOffTheDefaultBranchAndBlocksOnIt(t *testing.T) {
 		if !strings.Contains(stderr, "not blocking off the default branch") {
 			t.Fatalf("with the default branch recorded, the warning must say why it does not block:\n%s", stderr)
 		}
+		if strings.Contains(stderr, "release walk") {
+			t.Fatalf("a push known to be off the default branch must not name the default branch's consequence:\n%s", stderr)
+		}
 	})
 
 	t.Run("default branch blocks", func(t *testing.T) {
@@ -172,6 +175,12 @@ func TestPrePushDefaultBranchUnresolvedWarnsOnly(t *testing.T) {
 	// would be false, and the next warning gives the real cause.
 	if strings.Contains(stderr, "off the default branch") || !strings.Contains(stderr, "commit-lint job will reject") {
 		t.Fatalf("with no default branch recorded, the finding must be reported with no claim that the push is off it:\n%s", stderr)
+	}
+	// This push is the one the commit-lint job does not reject: on the default
+	// branch the lint caller's push arm annotates and exits 0, and the release
+	// walk is what refuses the commit (t-fxw8).
+	if !strings.Contains(stderr, "on the default branch the release walk refuses them on every release until a release tag is cut at or past them") {
+		t.Fatalf("with no default branch recorded, the warning must name what refuses the commits on the default branch:\n%s", stderr)
 	}
 }
 

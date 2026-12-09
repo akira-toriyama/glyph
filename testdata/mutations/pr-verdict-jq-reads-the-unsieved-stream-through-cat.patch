@@ -1,10 +1,10 @@
 diff --git a/.github/workflows/pr-verdict.yml b/.github/workflows/pr-verdict.yml
-index a8200af..907f96d 100644
+index ea4076f..a0ba738 100644
 --- a/.github/workflows/pr-verdict.yml
 +++ b/.github/workflows/pr-verdict.yml
-@@ -292,8 +292,7 @@ jobs:
-             # annotate (an API failure, a refusal with no commit rows) has the
-             # frame as its only headline.
+@@ -290,8 +290,7 @@ jobs:
+             # would annotate it twice. An error glyph did not annotate (an API
+             # failure, a usage error) has the frame as its only headline.
              if ! grep -q '^::error::' "$RUNNER_TEMP/preview.err"; then
 -              sed -n '/^[{]/,$p' "$RUNNER_TEMP/preview.err" \
 -                | jq -r '"::error::glyph preview: \(.error.message)"' || true

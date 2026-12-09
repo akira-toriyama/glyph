@@ -1,0 +1,13 @@
+diff --git a/internal/cli/cmd_release.go b/internal/cli/cmd_release.go
+index cabd0d8..d927ae9 100644
+--- a/internal/cli/cmd_release.go
++++ b/internal/cli/cmd_release.go
+@@ -233,7 +233,7 @@ func releaseRun(ctx context.Context, o releaseOptions) error {
+ 	}
+ 	w, perr := sinceTagInput(ctx, cfg, o.tag, o.repo)
+ 	if perr != nil {
+-		return closeOnTheDraft(perr)
++		return perr
+ 	}
+ 	// A verdict is a claim about the range only when the walk READ it, and
+ 	// release acts on its verdict irreversibly: a walk that came back short

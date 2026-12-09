@@ -184,6 +184,35 @@ func newReleaseCmd() *cobra.Command {
 	return cmd
 }
 
+// wedgedDraft is what release alone adds to the walk's refusal: the rolling
+// draft. The refusal's own sentence is shared with bump, notes, preview and
+// the tag-time notes, which have no draft, so it says "cut a release tag" and
+// stops. A repository that releases by publishing the draft reads that with a
+// draft pending, and neither act it suggests ends well unsaid: the draft
+// published as it is cuts its tag below the wedge, and a tag cut by hand
+// leaves the draft to be rewritten (DESIGN §4, "The release run's refusal
+// ends with four facts about the rolling draft"). No release listing is read
+// to say it — the walk refused before the listing — so the sentence is
+// conditional on a draft being there.
+const wedgedDraft = "release wrote nothing, so a pending rolling draft is as the last green run left it: its tag and notes cover what that run walked, and its target is that run's HEAD. " +
+	"A draft written before the refused commit landed therefore publishes its tag below the wedge, which clears nothing. " +
+	"To clear the wedge with the draft, first move its target to a commit at or past every escape named above: publishing then cuts the tag there with the draft's notes, and whatever landed between that run and the new target is released without being listed or counted in the version. " +
+	"A tag cut by hand does not publish the draft: the next green run converges it to the range above that tag, and the notes it holds now are gone."
+
+// closeOnTheDraft appends wedgedDraft to the walk's refusal (3) and passes
+// every other error through. Every lint-class error the since-tag walk
+// returns is a refusal of commits on a published branch (walk.Since:
+// walkRefusal, attributionWedge).
+func closeOnTheDraft(err error) error {
+	var ce *core.Error
+	if !errors.As(err, &ce) || ce.Code != core.CodeLint {
+		return err
+	}
+	closed := *ce
+	closed.Msg += " " + wedgedDraft
+	return &closed
+}
+
 // releaseRun is release below its flags: the gates and the walk, the releases
 // listing and the target, one plan per line (planLine), the run's writes in
 // order (draftplan.PlanRun), then the dry run's render (renderDryRun) or the
@@ -233,7 +262,7 @@ func releaseRun(ctx context.Context, o releaseOptions) error {
 	}
 	w, perr := sinceTagInput(ctx, cfg, o.tag, o.repo)
 	if perr != nil {
-		return perr
+		return closeOnTheDraft(perr)
 	}
 	// A verdict is a claim about the range only when the walk READ it, and
 	// release acts on its verdict irreversibly: a walk that came back short

@@ -355,9 +355,13 @@ read back from: a stacked pull whose listing forks at a held commit below an
 escape named already clears with that one, and the sentence names it alone
 (DESIGN §4, "Neither the order of the merges nor a refused commit changes the
 third question's answer" and "A listing no checkout can read back from keeps
-its own merge point as a second escape").
+its own merge point as a second escape"). `release` alone ends the message with
+four facts about the *rolling draft* (DESIGN §4, "The release run's refusal
+ends with four facts about the rolling draft"). One of them concerns the
+escape: a draft published as it is cuts its tag at its own target, so the draft
+clears the wedge only once that target is at or past every escape.
 `internal/walk/refusal.go: wedge, walkRefusal, onMain`; `internal/walk/expand.go:
-readsBackTo`
+readsBackTo`; `internal/cli/cmd_release.go: wedgedDraft`
 
 **package** — a declared subtree of the repository with a version line of its
 own: its own tags (`<prefix>vX.Y.Z`), its own walk base, its own rolling draft.
