@@ -101,14 +101,22 @@ func finish(err error) int {
 	if err == nil {
 		return int(core.CodeOK)
 	}
-	ce := core.AsError(err)
-	if ce == nil {
-		ce = core.APIf("%s", err.Error())
-	}
+	ce := classify(err)
 	if !ce.Silent {
 		renderError(ce)
 	}
 	return core.ExitCode(ce)
+}
+
+// classify returns a non-nil err as a *core.Error: the one in its chain, or
+// CodeAPI over the text of an error nobody classified (finish's doc says why
+// that is never usage). finish and annotateError share it, so an annotation
+// and the envelope after it carry one message.
+func classify(err error) *core.Error {
+	if ce := core.AsError(err); ce != nil {
+		return ce
+	}
+	return core.APIf("%s", err.Error())
 }
 
 func newRootCmd() *cobra.Command {

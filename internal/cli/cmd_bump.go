@@ -118,15 +118,15 @@ func newBumpCmd() *cobra.Command {
 			"files, so nothing can be attributed to a line), and --current is refused\n" +
 			"(exit 2) unless the walk selects one line.",
 		Args: sinceTagArgs,
-		RunE: func(cmd *cobra.Command, _ []string) error {
+		RunE: annotated(func(cmd *cobra.Command, _ []string) error {
 			if err := checkNamingFlags(cmd, [][3]string{
 				{"current", "version", currentHint},
 				{"repo", "repository", repoHint},
 			}); err != nil {
 				return err
 			}
-			return annotateRefusal(bumpRun(cmd.Context(), bumpOptions{source: sourceOf(cmd, f), current: current, json: asJSON}))
-		},
+			return bumpRun(cmd.Context(), bumpOptions{source: sourceOf(cmd, f), current: current, json: asJSON})
+		}),
 	}
 	cmd.Flags().StringVar(&f.rng, "range", "", "fold every commit in a git revision range (BASE..HEAD)")
 	cmd.Flags().IntVar(&f.pull, "pr", 0, "fold a pull request's individual (pre-squash) commits, read over the API")

@@ -267,32 +267,16 @@ jobs:
           # and the gate values are the same computation, not two opinions.
           glyph preview --pr "$PR_NUMBER" --notes --json \
             > "$RUNNER_TEMP/verdict.json" 2> "$RUNNER_TEMP/preview.err" || status=$?
+          # The step's whole diagnostic job: glyph writes the message of every
+          # error preview returns as an `::error::` itself, and one more per
+          # refused commit past the first, so the replay is the annotations
+          # (glyph docs/DESIGN.md §5, "A verdict command's error is annotated by
+          # the binary"). Nothing is framed from the envelope here: a frame
+          # beside glyph's own line annotates the message twice.
           cat "$RUNNER_TEMP/preview.err" >&2
           if [ "$status" -ne 0 ]; then
-            # Best-effort headline from the structured envelope; the preserved
-            # glyph exit code is the verdict either way (a commit the lint
+            # The preserved glyph exit code is the verdict (a commit the lint
             # would reject fails here too — commit-lint owns that signal).
-            #
-            # SIEVE FIRST. glyph's stderr carries ::warning:: annotations AND
-            # the envelope, and jq over the two together is a parse error — the
-            # `|| true` then dropped this heading in silence, which is exactly
-            # what happened (t-sws7: measured, zero output). The envelope is the
-            # last thing written, so everything from the first line opening with
-            # `{` is the whole document. `[{]` rather than a bare `{` because an
-            # unmatched brace in a BRE is POSIX-undefined; sed, not grep,
-            # because a grep that matches nothing exits 1 and would kill the
-            # step under `set -o pipefail` on every Silent error.
-            #
-            # FRAMED ONLY WHEN glyph ANNOTATED NOTHING. A refusal (exit 3)
-            # already wrote its message as an `::error::` onto the stream
-            # replayed above, and one more per refused commit past the first
-            # (glyph's only `::error::` writer here), so framing the message
-            # would annotate it twice. An error glyph did not annotate (an API
-            # failure, a usage error) has the frame as its only headline.
-            if ! grep -q '^::error::' "$RUNNER_TEMP/preview.err"; then
-              sed -n '/^[{]/,$p' "$RUNNER_TEMP/preview.err" \
-                | jq -r '"::error::glyph preview: \(.error.message)"' || true
-            fi
             exit "$status"
           fi
 

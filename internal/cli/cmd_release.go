@@ -156,7 +156,7 @@ func newReleaseCmd() *cobra.Command {
 			"entry declares is refused (exit 2). --current is refused (exit 2) unless\n" +
 			"the walk selects one line.",
 		Args: sinceTagArgs,
-		RunE: func(cmd *cobra.Command, _ []string) error {
+		RunE: annotated(func(cmd *cobra.Command, _ []string) error {
 			// release is where a silently-ignored empty flag costs most:
 			// --current decides the tag, --target decides the commit that tag
 			// will point at, and both defaults look plausible enough to publish.
@@ -171,8 +171,8 @@ func newReleaseCmd() *cobra.Command {
 			if !cmd.Flags().Changed("since-tag") {
 				o.tag = walk.Auto
 			}
-			return annotateRefusal(releaseRun(cmd.Context(), o))
-		},
+			return releaseRun(cmd.Context(), o)
+		}),
 	}
 	addSinceTagFlag(cmd, &o.tag, "compose the release from")
 	cmd.Flags().StringVar(&o.repo, "repo", "", "owner/name to query (default: $GITHUB_REPOSITORY, else the origin remote)")

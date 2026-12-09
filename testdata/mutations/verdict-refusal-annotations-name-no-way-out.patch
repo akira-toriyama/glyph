@@ -1,9 +1,9 @@
 diff --git a/internal/cli/output.go b/internal/cli/output.go
-index 09a19c9..766018f 100644
+index 384ca7b..190b04b 100644
 --- a/internal/cli/output.go
 +++ b/internal/cli/output.go
-@@ -128,9 +128,8 @@ func annotateRefusal(err error) error {
- 	if !errors.As(err, &ce) || ce.Code != core.CodeLint {
+@@ -156,9 +156,8 @@ func annotateError(err error) error {
+ 	case core.CodeNoRelease, core.CodeInterrupted:
  		return err
  	}
 -	errorf("%s", ce.Msg)

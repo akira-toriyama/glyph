@@ -64,14 +64,25 @@ type errEnvelope struct {
 // decodeErrorEnvelope decodes the stderr envelope — the machine API scripts
 // and agents branch on — so tests pin its keys and numeric code instead of
 // grepping substrings (a renamed key would pass every substring assertion).
-// It expects stderr to be exactly the envelope (no ::warning:: lines before).
+// It expects stderr to be exactly the envelope, or the envelope behind the
+// one ::error:: line a verdict command writes for it (annotateError), which
+// must carry the envelope's message: no ::warning:: lines before, and no
+// second ::error::.
 func decodeErrorEnvelope(t *testing.T, stderr string) errEnvelope {
 	t.Helper()
+	const annotation = "::error::glyph: "
+	line, document, annotated := "", stderr, false
+	if strings.HasPrefix(stderr, annotation) {
+		line, document, annotated = strings.Cut(stderr, "\n")
+	}
 	var env struct {
 		Error *errEnvelope `json:"error"`
 	}
-	if err := json.Unmarshal([]byte(stderr), &env); err != nil || env.Error == nil {
+	if err := json.Unmarshal([]byte(document), &env); err != nil || env.Error == nil {
 		t.Fatalf("stderr is not the {\"error\":{...}} envelope (decode: %v):\n%s", err, stderr)
+	}
+	if annotated && line != annotation+env.Error.Message {
+		t.Fatalf("the ::error:: line ahead of the envelope must carry the envelope's message:\n%s", stderr)
 	}
 	return *env.Error
 }

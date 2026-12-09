@@ -144,12 +144,12 @@ func newPreviewCmd() *cobra.Command {
 			"no line can carry (a version sigil on shared files with no package scope)\n" +
 			"is refused at exit 3 the same way.",
 		Args: noArgs,
-		RunE: func(cmd *cobra.Command, _ []string) error {
+		RunE: annotated(func(cmd *cobra.Command, _ []string) error {
 			if err := checkNamingFlags(cmd, [][3]string{{"repo", "repository", repoHint}}); err != nil {
 				return err
 			}
-			return annotateRefusal(previewRun(cmd.Context(), o))
-		},
+			return previewRun(cmd.Context(), o)
+		}),
 	}
 	cmd.Flags().IntVar(&o.pr, "pr", 0, "the pull request to preview, read over the API (required)")
 	cmd.Flags().StringVar(&o.repo, "repo", "", "owner/name to query (default: $GITHUB_REPOSITORY, else the origin remote)")

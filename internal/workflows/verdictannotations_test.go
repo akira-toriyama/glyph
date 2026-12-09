@@ -8,21 +8,17 @@ import (
 	"testing"
 )
 
-// TestVerdictReusablesAnnotateEachRefusedCommitOnce runs the verdict steps of
-// pr-verdict.yml and release.yml over a stub glyph that writes a refusal's
-// stream — the message as an `::error::`, one more per refused commit past the
-// first, then the envelope — and reads the step's log. Each refused commit
-// must be annotated exactly once, by glyph's own line replayed verbatim:
-// dropped, the way out and the second commit never reach the log (t-q733,
-// t-fxw8); framed again from .error.message, the first commit and the way out
-// are annotated twice. DESIGN §5: the binary that computed a finding renders
-// it.
-//
-// Positive control: over an error glyph did not annotate (a warning, then an
-// exit-4 envelope), pr-verdict.yml's frame must be the step's one `::error::`,
-// so the frame path ran, its sieve fed jq, and a "no second annotation" above
-// is not the frame having gone missing altogether.
-func TestVerdictReusablesAnnotateEachRefusedCommitOnce(t *testing.T) {
+// TestVerdictReusablesAnnotateEachErrorOnce runs the steps of pr-verdict.yml
+// and release.yml that call a verdict command over a stub glyph that writes a
+// failed run's stream, and reads the step's log. The stream is glyph's own:
+// the message as an `::error::`, one more per refused commit past the first
+// on a refusal, then the envelope (DESIGN §5, "A verdict command's error is
+// annotated by the binary"). The log must carry exactly those `::error::`
+// lines, as glyph wrote them, and the step must exit glyph's code. A step
+// that drops the replay leaves the run's page with "Process completed with
+// exit code N" alone (glyph-test run 48313197428); one that frames
+// .error.message beside it annotates the message twice.
+func TestVerdictReusablesAnnotateEachErrorOnce(t *testing.T) {
 	requireTool(t, "jq")
 	const (
 		message = "commit 89c1b0e in pull request o/r#7: matches none of the 5 configured patterns (+1 more refused commit(s), all in details) — the release walk will refuse this commit the same way once it is merged, and a merged commit cannot be rewritten; fix it on the branch"
@@ -40,30 +36,27 @@ func TestVerdictReusablesAnnotateEachRefusedCommitOnce(t *testing.T) {
   }
 }
 `
-	const apiMessage = "GET repos/o/r/pulls/7/commits: 502 Bad Gateway"
-	unannotated := "::warning::glyph: a warning before the failure\n" +
-		`{"error":{"code":4,"message":"` + apiMessage + `"}}` + "\n"
+	const apiError = "::error::glyph: GET repos/o/r/pulls/7/commits: 502 Bad Gateway"
+	outsideTheGate := "::warning::glyph: a warning before the failure\n" + apiError + "\n" +
+		`{"error":{"code":4,"message":"GET repos/o/r/pulls/7/commits: 502 Bad Gateway"}}` + "\n"
 
 	steps := []struct{ file, step string }{
 		{"pr-verdict.yml", "Compose the verdict comment"},
+		{"release.yml", "Refuse an artifact input on a packages repository"},
 		{"release.yml", "Compose the verdict and upsert the rolling DRAFT"},
 	}
 	cases := []struct {
 		name, stream string
 		exit         int
 		want         []string // the step's `::error::` lines, in order
-		only         string   // the one workflow the case runs against, or "" for every step
 	}{
-		{"a refusal glyph annotated", refusal, 3, []string{first, second}, ""},
-		{"an error glyph did not annotate", unannotated, 4, []string{"::error::glyph preview: " + apiMessage}, "pr-verdict.yml"},
+		{"a refusal", refusal, 3, []string{first, second}},
+		{"an error outside the gate", outsideTheGate, 4, []string{apiError}},
 	}
 	for _, s := range steps {
 		script := extractRun(t, repoFile(t, filepath.Join(".github", "workflows", s.file)), s.step)
 		for _, c := range cases {
-			if c.only != "" && c.only != s.file {
-				continue
-			}
-			t.Run(s.file+"/"+c.name, func(t *testing.T) {
+			t.Run(s.file+"/"+s.step+"/"+c.name, func(t *testing.T) {
 				dir := t.TempDir()
 				stream := filepath.Join(dir, "stream")
 				if err := os.WriteFile(stream, []byte(c.stream), 0o600); err != nil {
@@ -85,6 +78,8 @@ func TestVerdictReusablesAnnotateEachRefusedCommitOnce(t *testing.T) {
 					"PR_NUMBER=7",
 					"DRY_RUN=false",
 					"INSTALL_NOTES=",
+					"APP=App",
+					"BINARY=",
 					"RUNNER_TEMP=" + dir,
 					"GITHUB_OUTPUT=" + output,
 				})
@@ -99,8 +94,7 @@ func TestVerdictReusablesAnnotateEachRefusedCommitOnce(t *testing.T) {
 				}
 				if strings.Join(got, "\n") != strings.Join(c.want, "\n") {
 					t.Errorf("the step's log carries these ::error:: lines:\n  %s\nwant exactly:\n  %s\n"+
-						"each refused commit annotated once, by glyph's own line as glyph wrote it; "+
-						"the frame only where glyph annotated nothing\n%s",
+						"each error annotated once, by glyph's own lines as glyph wrote them, and nothing framed\n%s",
 						strings.Join(got, "\n  "), strings.Join(c.want, "\n  "), run)
 				}
 			})

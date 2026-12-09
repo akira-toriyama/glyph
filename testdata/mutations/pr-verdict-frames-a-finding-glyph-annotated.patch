@@ -1,15 +1,11 @@
 diff --git a/.github/workflows/pr-verdict.yml b/.github/workflows/pr-verdict.yml
-index ea4076f..92524b0 100644
+index 00c23f2..16f91b7 100644
 --- a/.github/workflows/pr-verdict.yml
 +++ b/.github/workflows/pr-verdict.yml
-@@ -289,10 +289,8 @@ jobs:
-             # (glyph's only `::error::` writer here), so framing the message
-             # would annotate it twice. An error glyph did not annotate (an API
-             # failure, a usage error) has the frame as its only headline.
--            if ! grep -q '^::error::' "$RUNNER_TEMP/preview.err"; then
--              sed -n '/^[{]/,$p' "$RUNNER_TEMP/preview.err" \
--                | jq -r '"::error::glyph preview: \(.error.message)"' || true
--            fi
+@@ -277,6 +277,8 @@ jobs:
+           if [ "$status" -ne 0 ]; then
+             # The preserved glyph exit code is the verdict (a commit the lint
+             # would reject fails here too — commit-lint owns that signal).
 +            sed -n '/^[{]/,$p' "$RUNNER_TEMP/preview.err" \
 +              | jq -r '"::error::glyph preview: \(.error.message)"' || true
              exit "$status"
