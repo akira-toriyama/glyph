@@ -155,8 +155,7 @@ func annotateError(err error) error {
 		return nil
 	}
 	ce := classify(err)
-	switch ce.Code {
-	case core.CodeNoRelease, core.CodeInterrupted:
+	if ce.Code == core.CodeNoRelease || ce.Code == core.CodeInterrupted {
 		return err
 	}
 	errorf("%s", ce.Msg)
