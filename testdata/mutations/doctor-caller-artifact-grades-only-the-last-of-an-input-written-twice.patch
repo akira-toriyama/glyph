@@ -1,13 +1,13 @@
 diff --git a/internal/doctor/callerartifact.go b/internal/doctor/callerartifact.go
-index bdec3e5..c631153 100644
+index 0ac03cb..2ee5c1e 100644
 --- a/internal/doctor/callerartifact.go
 +++ b/internal/doctor/callerartifact.go
 @@ -124,7 +124,7 @@ func checkCallerArtifact(root string, rootVerified bool, workflows []workflowFil
  				continue
  			}
  			for _, input := range artifactInputs {
--				for _, value := range with[input] {
-+				for _, value := range with[input][max(0, len(with[input])-1):] {
- 					switch gradeInput(value) {
+-				for _, entry := range with[inputName(input)] {
++				for _, entry := range with[inputName(input)][max(0, len(with[inputName(input)])-1):] {
+ 					switch gradeInput(entry.Value) {
  					case valueNamed:
  						findings = append(findings, fmt.Sprintf(

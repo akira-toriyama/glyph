@@ -8,8 +8,6 @@ import (
 	"slices"
 	"strings"
 	"testing"
-
-	"go.yaml.in/yaml/v3"
 )
 
 // callerWith renders a minimal workflow calling one glyph reusable, with the
@@ -162,6 +160,12 @@ func TestCallerInputsOutcomes(t *testing.T) {
 			want: StatusPass,
 		},
 		{
+			name: "a key in another case is the input GitHub reads it as (glyph-test run 48281181866)",
+			files: map[string]string{".github/workflows/release.yml": callerWith("release.yml",
+				"    with:\n      Install-Notes: x\n")},
+			want: StatusPass,
+		},
+		{
 			name: "a missing input beside a with: read through a merge key still fails",
 			files: map[string]string{
 				".github/workflows/release.yml": callerWith("release.yml", "    env: &w { install-notes: x }\n    with:\n      <<: *w\n"),
@@ -222,7 +226,7 @@ func TestCallerInputsOutcomes(t *testing.T) {
 
 // withOf parses a workflow holding one glyph reusable call and returns that
 // job's with: as jobWith reads it.
-func withOf(t *testing.T, body string) (map[string][]*yaml.Node, int) {
+func withOf(t *testing.T, body string) (map[string][]withEntry, int) {
 	t.Helper()
 	docs, err := parseYAML("w.yml", body)
 	if err != nil {
@@ -269,7 +273,7 @@ func TestJobWithHandsTheValueYAMLReads(t *testing.T) {
 			if merge != 0 || len(with["binary"]) != 1 {
 				t.Fatalf("jobWith = %v, merge key on line %d — want binary named once", with, merge)
 			}
-			if got := with["binary"][0]; got.Value != tt.want || gradeInput(got) != tt.grade {
+			if got := with["binary"][0].Value; got.Value != tt.want || gradeInput(got) != tt.grade {
 				t.Errorf("binary = %q graded %d, want %q graded %d", got.Value, gradeInput(got), tt.want, tt.grade)
 			}
 		})
@@ -438,7 +442,9 @@ func TestCallerInputsAsksNothingOfWithWhereNothingIsRequired(t *testing.T) {
 // with:, whatever its form: each want is the key set YAML reads from the same
 // lines. The line reader this replaced named two forms it read and answered
 // could-not-run for every other; read as text, a quoted key passed a caller
-// naming binary.
+// naming binary. The two rows on a key's case hold the one place jobWith
+// leaves the parser's reading for GitHub's: an input is named whatever the
+// case of its key (inputName).
 func TestJobWithReadsEveryFormYAMLDoes(t *testing.T) {
 	probe := map[string]string{"binary": "probe"}
 	tests := []struct {
@@ -467,6 +473,8 @@ func TestJobWithReadsEveryFormYAMLDoes(t *testing.T) {
 		{"a quoted key with an escape", "    with:\n      \"bin\\x61ry\": probe\n", probe},
 		{"a with: written twice", "    with:\n      a: 1\n    with:\n      binary: probe\n", map[string]string{"a": "1", "binary": "probe"}},
 		{"an input written twice keeps both values", "    with:\n      binary: probe\n      binary: ''\n", map[string]string{"binary": "probe|"}},
+		{"a key in another case names the same input", "    with:\n      Binary: probe\n", probe},
+		{"an input written in two spellings keeps both values", "    with:\n      binary: ''\n      BINARY: probe\n", map[string]string{"binary": "|probe"}},
 		{"no with: at all", "", map[string]string{}},
 		{"an empty with:", "    with:\n", map[string]string{}},
 		{"a with: that is a scalar", "    with: binary\n", map[string]string{}},
@@ -478,7 +486,7 @@ func TestJobWithReadsEveryFormYAMLDoes(t *testing.T) {
 			for k, values := range with {
 				var texts []string
 				for _, v := range values {
-					texts = append(texts, v.Value)
+					texts = append(texts, v.Value.Value)
 				}
 				got[k] = strings.Join(texts, "|")
 			}

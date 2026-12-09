@@ -68,7 +68,7 @@ func checkCallerInputs(root string, rootVerified bool, workflows []workflowFile,
 					return nil, mergeKeyLine(f.Name, call, merge)
 				}
 				for _, want := range row.Required {
-					if _, named := with[want]; !named {
+					if _, named := with[inputName(want)]; !named {
 						missing = append(missing, fmt.Sprintf(
 							".github/workflows/%s calls %s@%s but its with: never names %s", f.Name, call.Reusable, call.Ref, want))
 					}
@@ -109,25 +109,43 @@ func inputsExpected(glyph string) string {
 		"judged for " + judgedRange(glyph) + " (" + strings.Join(rows, "; ") + ") — any other pin is could-not-run"
 }
 
+// withEntry is one entry of a call's with: mapping.
+type withEntry struct {
+	Key   string     // as the caller spelled it, for a Details line
+	Value *yaml.Node // alias resolved
+}
+
+// inputName is the name GitHub matches a with: key to an input by, which is
+// the key without regard to case: `Binary: probe` reached release.yml as
+// binary and `Install-Notes: x` satisfied a required install-notes (DESIGN §7,
+// "An input's name in `with:` is matched without regard to case"). Only an
+// input's name folds. GitHub refused `With`, `Uses`, `Permissions` and a scope
+// `Contents` as unexpected values, so keyed and callerGrants match as written.
+func inputName(key string) string {
+	return strings.ToLower(key)
+}
+
 // jobWith returns the entries of the `with:` mapping of job, the mapping that
-// holds a call's uses key: each key as YAML reads it (a quoted `"binary"` is
-// the key binary) and the value node of every entry that names it, alias
-// resolved — a key written twice keeps both, since which one a workflow parser
-// takes is not doctor's to guess. A job with no with:, an empty one or one
-// that is no mapping names no input. merge is the line of a merge key the
-// job's mapping or its with: holds, 0 for none: the keys are then not read
-// (mergeKeyWhy), and the map is nil.
-func jobWith(job *yaml.Node) (with map[string][]*yaml.Node, merge int) {
+// holds a call's uses key, under each input's name (inputName): a key is the
+// one YAML reads (a quoted `"binary"` is the key binary), and every entry that
+// names an input is kept, alias resolved — an input written twice, in one
+// spelling or in two, keeps both, since which one a workflow parser takes is
+// not doctor's to guess. A job with no with:, an empty one or one that is no
+// mapping names no input. merge is the line of a merge key the job's mapping
+// or its with: holds, 0 for none: the keys are then not read (mergeKeyWhy),
+// and the map is nil.
+func jobWith(job *yaml.Node) (with map[string][]withEntry, merge int) {
 	if at := mergeLine(job); at != 0 {
 		return nil, at
 	}
-	with = map[string][]*yaml.Node{}
+	with = map[string][]withEntry{}
 	for _, value := range keyed(job, "with") {
 		if at := mergeLine(value); at != 0 {
 			return nil, at
 		}
 		for key, v := range scalarEntries(value) {
-			with[key] = append(with[key], v)
+			name := inputName(key)
+			with[name] = append(with[name], withEntry{Key: key, Value: v})
 		}
 	}
 	return with, 0
