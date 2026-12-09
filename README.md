@@ -436,9 +436,13 @@ it on `needs.release.outputs.next != ''` and on the dry-run input, then
 `gh release upload "$next" <files> --clobber`. gh resolves an unpublished
 draft by its intended tag (DESIGN §6 measured it), the same call the
 reusable's own upload step makes. It is a follow-up job rather than a
-`needs:`-fed input because the reusable upserts before it builds — DESIGN §6 argues why. A monorepo
-attaches the same way, per line: iterate the `packages` output
-(`jq -r '.[] | select(.tag != null) | .tag'`) and upload to each `tag`;
+`needs:`-fed input because the reusable upserts before it builds — DESIGN §6 argues why. A packages
+repository attaches per line: its follow-up job gates on
+`needs.release.outputs.packages != ''` in place of `next`, because
+`release.yml` leaves `level`, `next`, `current` and `action` empty there, as
+the `packages` output's `description:` says. The job iterates the `packages`
+output
+(`jq -r '.[] | select(.tag != null) | .tag'`) and uploads to each `tag`;
 `app` / `binary` name one artifact for one draft and are refused on a
 packages repository before the verdict runs (`glyph doctor` names the pair
 before the push).
