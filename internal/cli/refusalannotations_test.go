@@ -193,6 +193,42 @@ func TestVerdictSoftNoReleaseIsNotAnnotated(t *testing.T) {
 	}
 }
 
+// TestHookCommandsPrintTheirMessageOnce: `lint --stdin` and `hook pre-push`,
+// the two commands the installed hooks run, write an error as the envelope
+// alone. Their stderr is a developer's terminal, and an ::error:: line ahead
+// of the envelope would print the message there a second time (mutation rows
+// lint-message-printed-twice and pre-push-message-printed-twice).
+func TestHookCommandsPrintTheirMessageOnce(t *testing.T) {
+	work, _ := testClone(t)
+	t.Chdir(work)
+	testutil.Git(t, work, "akira-toriyama", "checkout", "-q", "-b", "topic")
+	testutil.Commit(t, work, "akira-toriyama", "wip try an idea with no pattern shape")
+	toDefaultBranch := "refs/heads/topic " + rev(t, work, "HEAD") + " refs/heads/main " + rev(t, work, "origin/main") + "\n"
+
+	prePush := []string{"hook", "pre-push", "origin", "ignored"}
+	for _, tc := range []struct {
+		name  string
+		args  []string
+		stdin string
+		code  int
+	}{
+		{"commit-msg refuses the message", []string{"lint", "--stdin"}, "wip try an idea with no pattern shape\n", 3},
+		{"pre-push blocks on the default branch", prePush, toDefaultBranch, 3},
+		{"pre-push cannot read git's line", prePush, "refs/heads/topic deadbeef\n", 4},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			setStdin(t, tc.stdin)
+			code, _, stderr := runGlyph(t, tc.args...)
+			if code != tc.code {
+				t.Fatalf("%v exited %d, want %d\nstderr: %s", tc.args, code, tc.code, stderr)
+			}
+			if env := decodeErrorEnvelope(t, stderr); env.Code != tc.code {
+				t.Errorf("%v: envelope code = %d, want %d", tc.args, env.Code, tc.code)
+			}
+		})
+	}
+}
+
 // errorStream splits a failed verdict command's stderr into the envelope's
 // message and rows and the ::error:: lines written before the envelope, and
 // fails the test unless the envelope carries code.

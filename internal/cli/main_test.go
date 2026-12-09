@@ -64,27 +64,50 @@ type errEnvelope struct {
 // decodeErrorEnvelope decodes the stderr envelope — the machine API scripts
 // and agents branch on — so tests pin its keys and numeric code instead of
 // grepping substrings (a renamed key would pass every substring assertion).
-// It expects stderr to be exactly the envelope, or the envelope behind the
-// one ::error:: line a verdict command writes for it (annotateError), which
-// must carry the envelope's message: no ::warning:: lines before, and no
-// second ::error::.
+// It expects stderr to be exactly the envelope: no ::warning:: or ::error::
+// line before it. That is every error of a command outside the verdict four,
+// and an error a verdict command raises outside RunE; an error a verdict
+// command's RunE returns is read with decodeAnnotatedEnvelope.
 func decodeErrorEnvelope(t *testing.T, stderr string) errEnvelope {
 	t.Helper()
-	const annotation = "::error::glyph: "
-	line, document, annotated := "", stderr, false
-	if strings.HasPrefix(stderr, annotation) {
-		line, document, annotated = strings.Cut(stderr, "\n")
-	}
 	var env struct {
 		Error *errEnvelope `json:"error"`
 	}
-	if err := json.Unmarshal([]byte(document), &env); err != nil || env.Error == nil {
+	if err := json.Unmarshal([]byte(stderr), &env); err != nil || env.Error == nil {
 		t.Fatalf("stderr is not the {\"error\":{...}} envelope (decode: %v):\n%s", err, stderr)
 	}
-	if annotated && line != annotation+env.Error.Message {
+	return *env.Error
+}
+
+// decodeAnnotatedEnvelope decodes the envelope of an error a verdict
+// command's RunE returned at exit 2 or 4. It expects stderr to be exactly the
+// one ::error:: line annotateError writes, carrying the envelope's message,
+// and then the envelope: a missing line fails it, and so does a second one.
+func decodeAnnotatedEnvelope(t *testing.T, stderr string) errEnvelope {
+	t.Helper()
+	const annotation = "::error::glyph: "
+	line, document, ok := strings.Cut(stderr, "\n")
+	if !ok || !strings.HasPrefix(line, annotation) {
+		t.Fatalf("stderr must open with the %q line of a verdict command's error:\n%s", annotation, stderr)
+	}
+	env := decodeErrorEnvelope(t, document)
+	if line != annotation+env.Message {
 		t.Fatalf("the ::error:: line ahead of the envelope must carry the envelope's message:\n%s", stderr)
 	}
-	return *env.Error
+	return env
+}
+
+// decodeEnvelopeOf decodes the envelope of an error the RunE of args[0]
+// returned, for a table that runs one refusal through several commands:
+// behind its ::error:: line when the command is one of the verdict four,
+// alone when it is any other.
+func decodeEnvelopeOf(t *testing.T, args []string, stderr string) errEnvelope {
+	t.Helper()
+	switch args[0] {
+	case "bump", "notes", "preview", "release":
+		return decodeAnnotatedEnvelope(t, stderr)
+	}
+	return decodeErrorEnvelope(t, stderr)
 }
 
 // decodeJSON decodes a command's JSON stdout into T, failing the test when it

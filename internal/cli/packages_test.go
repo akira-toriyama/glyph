@@ -1165,7 +1165,7 @@ func TestPackagesNameNoScopeCanSpellIsUsage(t *testing.T) {
 		if code != int(core.CodeUsage) {
 			t.Fatalf("%v exited %d, want exactly %d (a config that does not load)\nstderr: %s", args, code, core.CodeUsage, stderr)
 		}
-		if env := decodeErrorEnvelope(t, stderr); !strings.Contains(env.Message, `packages[0] ("my_lib")`) || !strings.Contains(env.Message, "set name") {
+		if env := decodeEnvelopeOf(t, args, stderr); !strings.Contains(env.Message, `packages[0] ("my_lib")`) || !strings.Contains(env.Message, "set name") {
 			t.Errorf("%v refusal = %q, want it to name packages[0] (\"my_lib\") and `set name`", args, env.Message)
 		}
 	}

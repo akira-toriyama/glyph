@@ -169,7 +169,7 @@ func TestNotesRefusesATemplateThatOpensAnHTMLBlock(t *testing.T) {
 	if stdout != "" {
 		t.Errorf("a refused config printed a body:\n%s", stdout)
 	}
-	env := decodeErrorEnvelope(t, stderr)
+	env := decodeAnnotatedEnvelope(t, stderr)
 	if want := `note.line: "- <div>$subject</div>" puts "<" at a block start, line 1 column 3: `; env.Code != int(core.CodeUsage) || !strings.Contains(env.Message, want) {
 		t.Errorf("envelope = %+v, want code %d and a message holding %q", env, core.CodeUsage, want)
 	}
@@ -214,7 +214,7 @@ func TestNotesRefusesATemplateThatLeavesAConstructOpen(t *testing.T) {
 			if stdout != "" {
 				t.Errorf("a refused config printed a body:\n%s", stdout)
 			}
-			env := decodeErrorEnvelope(t, stderr)
+			env := decodeAnnotatedEnvelope(t, stderr)
 			if want := `note.line: "` + c.line + `" ` + c.want; env.Code != int(core.CodeUsage) || !strings.Contains(env.Message, want) {
 				t.Errorf("envelope = %+v, want code %d and a message holding %q", env, core.CodeUsage, want)
 			}

@@ -5619,7 +5619,9 @@ its log. The exit funnel raises a failed stdout write after `RunE` returned
 **`lint` and `hook pre-push` do not annotate their message.** `lint`'s findings
 are its annotations, and lint.yml frames `lint`'s message on every failing
 exit. The installed hooks run these two commands and hand their stderr to the
-developer's terminal, where the envelope carries the message once. Rejected:
+developer's terminal, where the envelope carries the message once
+(`TestHookCommandsPrintTheirMessageOnce`, mutation rows
+`lint-message-printed-twice` and `pre-push-message-printed-twice`). Rejected:
 one annotation written in the exit funnel, for every command — lint.yml's
 frame would annotate `lint`'s message a second time, and each hook would print
 its command's message twice.

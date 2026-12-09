@@ -125,7 +125,7 @@ func TestReleaseRefusesAWriteFromANonDefaultRef(t *testing.T) {
 			// The integer, never a substring: exit 4 is what every caller
 			// branches on, and `lint --stdin=false` once proved a message can
 			// read right while the code is wrong.
-			if env := decodeErrorEnvelope(t, stderr); env.Code != 4 {
+			if env := decodeAnnotatedEnvelope(t, stderr); env.Code != 4 {
 				t.Errorf("refusal exited with envelope code %d, want 4 (the refusal family — no new integer)", env.Code)
 			}
 			for _, want := range []string{c.ref, "refs/heads/" + c.defaultBranch, "--dry-run"} {

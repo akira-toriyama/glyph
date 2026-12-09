@@ -678,7 +678,7 @@ func TestSinceTagFallbackOnlyOnUnknownCommit(t *testing.T) {
 			if strings.Contains(stderr, "reading its own message") {
 				t.Fatalf("a %d must never reach the fallback — the walk observed nothing about the commit:\n%s", status, stderr)
 			}
-			if env := decodeErrorEnvelope(t, stderr); env.Code != 4 {
+			if env := decodeAnnotatedEnvelope(t, stderr); env.Code != 4 {
 				t.Fatalf("envelope code = %d, want 4", env.Code)
 			}
 		})
