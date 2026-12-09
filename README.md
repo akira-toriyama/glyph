@@ -62,8 +62,8 @@ a baseline**.
 | `glyph init` | writes a starting `glyph.toml` (`--gemoji` or `--conventional`) at the checkout's top level, from any subdirectory — the file lint, bump, notes, preview, release, doctor and hook pre-push read; an existing file refuses without `--force` |
 | `glyph lint` | commit-convention gate over `--range`, one `--message`, `--stdin`, or a PR title via `--pr` (unjudged when the PR holds exactly one commit besides merge commits, whose own subject the squash lands — DESIGN §6): does one of the repository's patterns claim the message, and does it yield a sigil? |
 | `glyph bump` | the next version — or **"no release"** — from `--range`, `--pr`, or the release-time walk `--since-tag`; a commit no pattern claims refuses the whole range. Under `--since-tag` a commit GitHub has not indexed yet (API lag) that no pattern claims counts none and is reported, on stderr and in `--json`'s `unknown`; it does not refuse the range. The published floor is `release`'s check only; `bump` does not read it |
-| `glyph notes` | the release-notes body: `[[note.sections]]` order, one line per commit through the `note.line` template — over `--since-tag`, closed by the range's compare link |
-| `glyph release` | upserts one rolling **draft** release (tag, target, body closed by the range's compare link — `--footer-file` appends a per-repo Markdown footer); publishing — and therefore the tag — stays a human act |
+| `glyph notes` | the release-notes body: `[[note.sections]]` order, one line per commit through the `note.line` template — over `--since-tag`, closed by the range's compare link when the walk has a tag base (DESIGN §4) |
+| `glyph release` | upserts one rolling **draft** release (tag, target, and a body closed by the range's compare link when the walk has a tag base; `--footer-file` appends a per-repo Markdown footer); publishing — and therefore the tag — stays a human act |
 | `glyph preview` | the whole merge-preview comment for a PR: what merging it does to the version, with the evidence; `--notes` folds the release-notes preview in |
 | `glyph doctor` | read-only checks that the repository still matches what glyph assumes; each failing check prints the command or edit that fixes it |
 | `glyph hook install` | local `commit-msg` and `pre-push` hooks that run the same lint the CI gate runs |
@@ -436,9 +436,13 @@ it on `needs.release.outputs.next != ''` and on the dry-run input, then
 `gh release upload "$next" <files> --clobber`. gh resolves an unpublished
 draft by its intended tag (DESIGN §6 measured it), the same call the
 reusable's own upload step makes. It is a follow-up job rather than a
-`needs:`-fed input because the reusable upserts before it builds — DESIGN §6 argues why. A monorepo
-attaches the same way, per line: iterate the `packages` output
-(`jq -r '.[] | select(.tag != null) | .tag'`) and upload to each `tag`;
+`needs:`-fed input because the reusable upserts before it builds — DESIGN §6 argues why. A packages
+repository attaches per line: its follow-up job gates on
+`needs.release.outputs.packages != ''` in place of `next`, because
+`release.yml` leaves `level`, `next`, `current` and `action` empty there, as
+the `packages` output's `description:` says. The job iterates the `packages`
+output
+(`jq -r '.[] | select(.tag != null) | .tag'`) and uploads to each `tag`;
 `app` / `binary` name one artifact for one draft and are refused on a
 packages repository before the verdict runs (`glyph doctor` names the pair
 before the push).
