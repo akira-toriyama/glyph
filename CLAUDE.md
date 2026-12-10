@@ -113,6 +113,12 @@ a broken local gate never looks like a verdict.
   coordinate carries the `glyph.toml` of its day, so the change reds both walk tiers until
   each harness edits its frozen copy (glyph-test#130, glyph-monorepo-test#43) — and dispatch
   e2e from main, because the drafts tiers write.
+- Never delete the archived harnesses **`glyph-test-2`** and **`glyph-monorepo-test-2`**, and
+  never give their names to new repositories: DESIGN.md, tests and the mutation ledger cite
+  the archived harnesses' pulls and runs as evidence
+  (`git grep -l -e glyph-test-2 -e glyph-monorepo-test-2` lists the files). On 2026-12-08 a
+  session agreed to delete both and recreate them under the same names before it had counted
+  those citations.
 
 ## Generated and pinned data — regenerate, never hand-edit
 
