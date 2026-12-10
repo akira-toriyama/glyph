@@ -61,8 +61,10 @@
 #                 and they are counted BESIDE the verdict count, never inside
 #                 it: a re-rendered body is not a changed verdict. Bodies are
 #                 compared only when BOTH binaries reach a release verdict
-#                 (exit 0): every other combination is the verdict itself
-#                 moving, which is the bump row's finding, not this one's.
+#                 (exit 0): every other pair of answers is the verdict itself
+#                 moving, which is the bump row's finding, not this one's. A
+#                 candidate that cannot answer where the baseline did is
+#                 neither: it is a LOST answer, reported as the gates' are.
 #
 #   doctor        the DIAGNOSIS (`glyph doctor`, run by hand in a checkout). No
 #   --json        reusable or action glyph ships runs it, so a move reddens no
@@ -824,8 +826,13 @@ while IFS= read -r name; do
   # The rendering comparison, gated the way the header says: only two release
   # verdicts (0 on both sides) have bodies to compare — every other answered
   # combination is the VERDICT moving, which the bump row reports, and counting
-  # it here too would bill one change twice under two names. A broken probe is
-  # a skip, never a finding.
+  # it here too would bill one change twice under two names.
+  # Three cases all the same, as at a gate. `release` has a road to 4 that
+  # `bump --since-tag` lacks (draftplan's published floor), so the bump
+  # row does not report a candidate that cannot answer here. With two cases the
+  # repo whose release job the candidate turns red was listed under NOT
+  # MEASURED (t-b9eg). A lost answer is not a re-render: it counts in
+  # LOST_ANSWER and never in BODY_CHANGED.
   if answered body "$ob_body" && answered body "$nb_body"; then
     BODY_OK=$((BODY_OK + 1))
     if [ "$ob_body" -eq 0 ] && [ "$nb_body" -eq 0 ] && ! cmp -s "$WORK/body.old" "$WORK/body.new"; then
@@ -834,6 +841,10 @@ while IFS= read -r name; do
       printf '%s\t%s\t%s line(s) differ\t%s\n' \
         "$name" "$rng" "$delta" "$local_note" >> "$WORK/body_rows"
     fi
+  elif answered body "$ob_body"; then
+    LOST_ANSWER=$((LOST_ANSWER + 1))
+    printf '%s\tbody\texit %s where the baseline exited %s: %s\n' \
+      "$name" "$nb_body" "$ob_body" "$(why "$WORK/body.new.err")" >> "$WORK/lost"
   else
     printf '%s\tbody gate unanswered over %s (baseline exit %s, candidate exit %s): %s\n' \
       "$name" "$rng" "$ob_body" "$nb_body" "$(whys "$WORK/body.old.err" "$WORK/body.new.err")" >> "$WORK/skips"
