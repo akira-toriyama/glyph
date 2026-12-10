@@ -135,7 +135,6 @@ func permsExpected(glyph string) string {
 type reusableCall struct {
 	Reusable string // the file name as the caller spelled it
 	Ref      string
-	Line     int        // the uses key's line
 	Job      *yaml.Node // the mapping holding that key: the job whose with: jobWith reads
 }
 
@@ -162,7 +161,7 @@ func reusablesCalled(docs []*yaml.Node) []reusableCall {
 		if !strings.Contains(strings.ToLower(spec), "/.github/workflows/") {
 			continue
 		}
-		call := reusableCall{Reusable: spec[strings.LastIndex(spec, "/")+1:], Ref: ref.Ref, Line: ref.Line, Job: ref.Job}
+		call := reusableCall{Reusable: spec[strings.LastIndex(spec, "/")+1:], Ref: ref.Ref, Job: ref.Job}
 		calls = append(calls, call)
 		held[ref.Job] = append(held[ref.Job], call)
 	}
