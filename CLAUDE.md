@@ -109,12 +109,15 @@ a broken local gate never looks like a verdict.
 - Fire **packages** ammunition in **`glyph-monorepo-livefire`** (created 2026-09-10, the same
   standing as glyph-livefire). Its README lists its lines, what each workflow does and the
   pulls and merge commit that are frozen; do not rewrite them.
-- Fire nothing in **`glyph-test`** or **`glyph-monorepo-test`**: they are worked examples of
-  adopting glyph, and a probe pull, an e2e run or a throwaway release there stays in the
-  record a reader studies. The two live-fire harnesses carried these names until 2026-12-10:
-  when a task body, a commit message or a pull request written before that day cites a pull
-  or run of `glyph-test`, look for that pull or run in `glyph-livefire`, and for a pull or
-  run of `glyph-monorepo-test` in `glyph-monorepo-livefire`.
+- Fire nothing in **`glyph-usage-example`** or **`glyph-monorepo-usage-example`**: they are
+  worked examples of adopting glyph, and a probe pull, an e2e run or a throwaway release
+  there stays in the record a reader studies.
+- Read `glyph-test` and `glyph-monorepo-test` as the old names of `glyph-livefire` and
+  `glyph-monorepo-livefire`. A pull, run or tag cited under an old name is the live-fire
+  harness's, and GitHub redirects each old name to its harness. Never give either old name
+  to a repository: the repository takes the name over and the redirect ends. The redirects
+  ended this way while the worked examples held these names, from 2026-12-10 to 2026-12-11
+  (t-ncsv).
 - Patch both harnesses first when a change narrows the `glyph.toml` schema — a frozen
   coordinate carries the `glyph.toml` of its day, so the change reds both walk tiers until
   each harness edits its frozen copy (glyph-livefire#130, glyph-monorepo-livefire#43) — and
