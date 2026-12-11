@@ -69,7 +69,7 @@ func stepBlocks(body string) []string {
 
 // TestVerdictOnlyStepsSkipTheMacOSHalf is the invariant that keeps the
 // verdict-only mode working as release.yml grows. The mode exists so
-// glyph-test can call THIS reusable instead of a hand copy of it (t-kcm4);
+// glyph-livefire can call THIS reusable instead of a hand copy of it (t-kcm4);
 // the hand copy it replaces had drifted three glyph releases behind the
 // workflows around it, so the range was firing a different gun from the fleet.
 //

@@ -427,8 +427,8 @@ func readFlowCollection(s string) (end int, fault string) {
 // and every commented usage example in the workflow and action files, to the two
 // rules the reader knows. README's install snippets and the install action's header
 // wrote `with: { …, token: ${{ github.token }} }`: pushed as written, GitHub refuses
-// the whole workflow file ("You have an error in your yaml syntax", glyph-test-2
-// run 41809060151, no job started).
+// the whole workflow file ("You have an error in your yaml syntax", measured
+// 2026-11-04 on a since-deleted harness, no job started).
 //
 // What is judged: flow collections, everywhere — closing, matching, no flow
 // indicator inside a plain scalar, `:` adjacent after a quoted scalar or a closed
@@ -452,8 +452,8 @@ func readFlowCollection(s string) (end int, fault string) {
 // The table is the oracle, and its verdicts are the real parsers', not this
 // reader's: measured 2026-11-04 and 2026-11-08 with PyYAML 6.0.3 (its pure parser
 // and its libyaml binding) and Psych 3.1.0 on libyaml 0.2.1, the three agreeing on
-// every row, and on GitHub for the unquoted install row and the quoted one (run
-// 41809639082 ran it). A shape the three parsers split on has no row: `with:\t{ a: 1 }`
+// every row, and on GitHub for the unquoted install row and the quoted one
+// (2026-11-04). A shape the three parsers split on has no row: `with:\t{ a: 1 }`
 // and `{[a]:1}`, and a `:` right after a plain key with a flow indicator next —
 // `{a:[b]}`, `{a:{b: 1}}`, `{a:}` — which libyaml refuses and PyYAML's pure parser
 // takes, so the indicator the reader grants there is pinned by no row. A reader
@@ -669,7 +669,7 @@ func TestDocumentedYAMLParses(t *testing.T) {
 			fenced[rel]++
 			for _, fault := range yamlFaults(block, true) {
 				t.Errorf("%s %s\nYAML refuses this, and GitHub refuses a workflow file that is not YAML with no job "+
-					"started (glyph-test-2 run 41809060151), so the snippet fails whoever pastes it", rel, fault)
+					"started (measured 2026-11-04), so the snippet fails whoever pastes it", rel, fault)
 			}
 		}
 	}
@@ -693,7 +693,7 @@ func TestDocumentedYAMLParses(t *testing.T) {
 	for _, host := range hosts {
 		for _, fault := range yamlFaults(commentYAML(repoFile(t, host)), false) {
 			t.Errorf("%s %s\nYAML refuses this, and GitHub refuses a workflow file that is not YAML with no job "+
-				"started (glyph-test-2 run 41809060151), so the usage example fails whoever pastes it", host, fault)
+				"started (measured 2026-11-04), so the usage example fails whoever pastes it", host, fault)
 		}
 	}
 }

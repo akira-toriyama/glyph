@@ -306,10 +306,11 @@ func lintOne(message, author string, cfg *config.Config) error {
 
 // lintPRRun lints a pull request's title unless the pull holds exactly one
 // commit besides merge commits: under COMMIT_OR_PR_TITLE a squash then lands
-// that commit's subject (glyph-test-2 #27: one commit plus an update-branch
-// merge landed the commit's subject while REST .commits said 2, so the count is
-// the listing's one-parent commits, never the pull's own count), a commit
-// --range already judged, so the title gets a notice and no verdict. The
+// that commit's subject (measured 2026-11-24 on a since-deleted harness: one
+// commit plus an update-branch merge landed the commit's subject while REST
+// .commits said 2, so the count is the listing's one-parent commits, never
+// the pull's own count), a commit --range already judged, so the title gets
+// a notice and no verdict. The
 // exemption rests on that measurement alone, so zero — an empty listing, or
 // merge commits only — is judged like two or more, and so is any count in a
 // listing of github.PullCommitsCap entries, where GitHub truncates it. When it

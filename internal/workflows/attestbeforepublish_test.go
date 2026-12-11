@@ -229,9 +229,9 @@ func releaseSteps(t *testing.T, raw string) []releaseStep {
 // over a PUBLISHED release leaves its assets alone and mints a second one:
 // `use_existing_draft` looks only among the drafts (GoReleaser v2.20.3
 // findDraftRelease), so GoReleaser POSTs a draft onto the released tag —
-// GitHub accepts it (measured 2026-11-08 on glyph-test-2) — the attest step
-// signs bytes nobody ships, and the publish step's gh answers the published
-// release, leaving the second a draft. A lookup that fails, or answers
+// GitHub accepts it (measured 2026-11-08 on a since-deleted harness) — the
+// attest step signs bytes nobody ships, and the publish step's gh answers the
+// published release, leaving the second a draft. A lookup that fails, or answers
 // without the repository or with nothing, fails the step before anything is
 // built: `gh release view` would have reported "release not found" over a
 // REST failure on a published tag (cli/cli FetchRelease v2.103.3 answers
@@ -360,7 +360,8 @@ func TestPublishedTagIsNotRebuiltOver(t *testing.T) {
 // one the next cannot run after: a step failed and made green keeps its
 // job's `success()` for the steps behind it, so a lookup that failed builds
 // over a published tag, a GoReleaser that failed after creating the draft
-// (a draft with 0 assets, measured at v2.20.0 on glyph-test-2) is attested
+// (a draft with 0 assets, measured at v2.20.0 on a since-deleted harness by
+// 2026-11-09) is attested
 // and published as it stands — every fleet install then 404s and every
 // later run takes the published path, red for ever — a failed signing or
 // un-draft hands the cask job a draft or an unattested release, and a

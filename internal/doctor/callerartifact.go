@@ -35,14 +35,13 @@ type inputValue int
 
 const (
 	// valueEmpty is "" at run time — the input is not named: YAML null, which
-	// GitHub hands a string input as "" (measured 2026-11-15 on
-	// glyph-monorepo-test-2, the refusal step skipped in each run: `binary:`
-	// with nothing after it, run 43678383110; `~`, 43689418881; `null`,
-	// 43689421291; `Null` and `NULL`, 43690575673), or an empty quoted scalar
-	// (run 42450511719, `binary: ""`). Quoted, a null spelling is a non-empty
-	// string (run 43690585767: `'~'` and `"null"` reached the job as `~` and
-	// `null`). The parser resolves exactly those five plain spellings to
-	// !!null, and an alias of one is that node.
+	// GitHub hands a string input as "" (measured 2026-11-15 on a since-deleted
+	// packages harness, the refusal step skipped in each run: `binary:` with
+	// nothing after it, `~`, `null`, `Null` and `NULL`), or an empty quoted
+	// scalar (`binary: ""`, measured 2026-11-08). Quoted, a null spelling is a
+	// non-empty string (`'~'` and `"null"` reached the job as `~` and `null`).
+	// The parser resolves exactly those five plain spellings to !!null, and an
+	// alias of one is that node.
 	valueEmpty inputValue = iota
 	// valueNamed is a non-empty literal: the reusable refuses it.
 	valueNamed

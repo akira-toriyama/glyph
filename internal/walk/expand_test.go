@@ -27,7 +27,7 @@ import (
 //
 // The trigger is not exotic: a repository whose main is shorter than the pull
 // that landed on it, which is every repository on its first release, and
-// glyph-test on day one. It needs a rebase-merge, because that is the shape
+// glyph-livefire on day one. It needs a rebase-merge, because that is the shape
 // whose listed SHAs exist on no branch — so `Have` says no to all of them,
 // nothing is placed under its own SHA, and the walk falls through to alignment.
 //

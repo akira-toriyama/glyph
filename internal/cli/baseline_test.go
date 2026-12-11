@@ -17,11 +17,11 @@ import (
 // the commit BEFORE a line's first change, so a line whose first change is
 // the root commit has nowhere to put one — "cut travel/v0.0.0 at the commit
 // before that line's first change" named a commit that does not exist
-// (t-vc5w, measured 2026-11-04 on glyph-monorepo-test-2 `release --dry-run`,
-// both lines added by root 8da42f0). Such a line gets the single line's
-// sentence: the walk proceeds over the whole history, no tag to cut. With a
-// later-declared third line the remedy returns, for that line alone, and
-// the root lines are still not offered one. Mutation row
+// (t-vc5w, measured 2026-11-04 by `release --dry-run` on a since-deleted
+// packages harness whose root commit added both lines). Such a line gets
+// the single line's sentence: the walk proceeds over the whole history, no
+// tag to cut. With a later-declared third line the remedy returns, for that
+// line alone, and the root lines are still not offered one. Mutation row
 // packages-baseline-named-at-a-root-first-change.
 func TestSinceTagPackagesRootFirstChangeNamesNoBaseline(t *testing.T) {
 	dir := testutil.NewTwoLineRepo(t)

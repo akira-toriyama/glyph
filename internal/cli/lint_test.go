@@ -534,9 +534,9 @@ func twoCommitListing() string {
 // a title lands as the squash subject, which the release walk's fallback reads
 // as a silent none. With exactly one commit besides merge commits the title
 // never lands — one commit, or one commit plus a merge from the base
-// (glyph-test-2 #27 landed the commit's subject while REST .commits said 2) —
-// so it gets a notice and no verdict; every other count, none included, is
-// judged.
+// (measured 2026-11-24 on a since-deleted harness, where such a pull landed
+// the commit's subject while REST .commits said 2) — so it gets a notice and
+// no verdict; every other count, none included, is judged.
 func TestLintPRTitle(t *testing.T) {
 	t.Chdir(testutil.NewRepo(t))
 	t.Run("clean title", func(t *testing.T) {
@@ -580,8 +580,9 @@ func TestLintPRTitle(t *testing.T) {
 	})
 
 	// The count rows: only exactly one commit besides merge commits is measured
-	// to land its own subject (glyph-test-2 #27, #28), so only that count skips
-	// the title; none is unmeasured and judged like two.
+	// to land its own subject (two pulls, measured 2026-11-24 on a since-deleted
+	// harness), so only that count skips the title; none is unmeasured and
+	// judged like two.
 	commit := apiCommit("a1", "akira-toriyama", ":bug:~ fix a")
 	merge := apiMergeCommit("m1", "Merge branch 'main' into topic")
 	for _, row := range []struct {

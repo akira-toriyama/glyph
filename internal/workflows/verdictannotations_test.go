@@ -16,7 +16,7 @@ import (
 // annotated by the binary"). The log must carry exactly those `::error::`
 // lines, as glyph wrote them, and the step must exit glyph's code. A step
 // that drops the replay leaves the run's page with "Process completed with
-// exit code N" alone (glyph-test run 48313197428); one that frames
+// exit code N" alone (glyph-livefire run 48313197428); one that frames
 // .error.message beside it annotates the message twice.
 func TestVerdictReusablesAnnotateEachErrorOnce(t *testing.T) {
 	requireTool(t, "jq")

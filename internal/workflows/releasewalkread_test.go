@@ -13,7 +13,7 @@ import (
 // release.yml that declared contents: write and nothing else, a private caller
 // that granted it on its own ran with Contents: write and Metadata: read, and
 // glyph exited 4 on the first commit (zmk-hid-host run 34456351039 at v3.2.0,
-// 2026-09-10; glyph-private-test run 46585881490 at v7.0.0, 2026-12-01).
+// 2026-09-10; a private scratch repository at v7.0.0, 2026-12-01).
 //
 // No run in this repository or in a harness goes red without the line: a
 // public repository answers the two requests to any token, and every harness

@@ -14,7 +14,7 @@ import (
 // GITHUB_EVENT_PATH is the file the `github.event.*` expressions are rendered
 // out of, which is where the repository's default branch can be read for free.
 //
-// Measured 2026-08-11 in glyph-test (PR #48, dispatched from main and from a
+// Measured 2026-08-11 in glyph-livefire (PR #48, dispatched from main and from a
 // topic branch): the file is present, readable, ~7.4 kB, and carries
 // `.repository.default_branch` on a workflow_dispatch payload. That the
 // expression resolves — what #156 measured — is evidence about the runner's

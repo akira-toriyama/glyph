@@ -83,7 +83,7 @@ pattern = '^(?P<subject>:[a-z0-9_]+:(\((?P<scope>[a-z0-9-]+)\))?(?P<semver_sigil
 # group takes the WHOLE line, quotes and all, so a release body says a
 # revert happened: capturing only the text inside the quotes renders the
 # reverted commit's own subject, which reads as that change being made
-# rather than undone (measured — glyph-test v0.4.1 shipped
+# rather than undone (measured — glyph-livefire v0.4.1 shipped
 # `- :sparkles:(soak)^ add the page ... (#53) (#54)` in its Fixes section,
 # describing the feature it had just removed). Nothing cancels: the
 # reverted commit still counts toward its release, and the notes list both

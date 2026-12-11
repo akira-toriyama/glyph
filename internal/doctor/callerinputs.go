@@ -11,8 +11,9 @@ import (
 // The second member of the failure class checkCallerPermissions exists for: a
 // caller omitting an input its reusable marks `required: true` also dies as
 // startup_failure before any job, and GitHub surfaces NO error anywhere for it
-// (DESIGN §7, measured on glyph-test3). This check reads the caller's `with:`
-// block against what the reusable requires at the caller's pin (callerpin.go).
+// (DESIGN §7, measured 2026-08-26 on a since-deleted harness). This check
+// reads the caller's `with:` block against what the reusable requires at the
+// caller's pin (callerpin.go).
 
 // reusableRequiredInputs is every input a glyph reusable marks required — the
 // minimum a caller's `with:` must name — with the newest release whose
@@ -78,8 +79,8 @@ func checkCallerInputs(root string, rootVerified bool, workflows []workflowFile,
 		},
 		failObserved: "%d missing required input(s) across the %d workflow file(s) that call a glyph reusable",
 		failMessage: "GitHub kills a reusable call that omits a required input as startup_failure before any job — and " +
-			"it surfaces no error anywhere: not in the run, not in the check suite, not in the API (measured, " +
-			"glyph-test3 2026-08-26). This static read is the only check that can see it coming",
+			"it surfaces no error anywhere: not in the run, not in the check suite, not in the API (measured " +
+			"2026-08-26). This static read is the only check that can see it coming",
 		failFix:      "add the missing input to the caller's with: block — " + readmeCallers,
 		death:        "whether every caller gets past GitHub's silent startup input gate",
 		noCaller:     "no workflow in this checkout calls a glyph reusable (binary-only consumers have no caller to starve)",

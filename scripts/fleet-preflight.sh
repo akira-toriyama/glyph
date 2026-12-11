@@ -4,7 +4,7 @@
 # glyph is pinned by every repo in the fleet, so a change here reaches nobody
 # until a tag is cut and the pins move. That gap is the whole opportunity: the
 # blast count is knowable BEFORE the tag. The rollout runbook's "verify" step
-# audits pins and fires one live PR at glyph-test, neither of which answers
+# audits pins and fires one live PR at glyph-livefire, neither of which answers
 # "how many repos does this change the verdict for"; without this script the
 # answer arrives at step 5, in production, one repo at a time.
 #

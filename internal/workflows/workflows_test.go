@@ -43,7 +43,7 @@ var hardcodedVersionDefault = regexp.MustCompile(`(?m)default:\s*["']?v[0-9]`)
 // `actions/checkout` of job.workflow_repository at job.workflow_sha into
 // `.glyph-action`, the only way a workspace-relative `uses: ./.glyph-action/…`
 // can find the install action; `$/` resolves to glyph's own tree at that commit
-// without it (measured on glyph-test #135).
+// without it (measured on glyph-livefire #135).
 var selfCheckout = regexp.MustCompile(`(?m)^\s*(repository|ref):\s*\$\{\{\s*job\.workflow_(repository|sha)\s*\}\}`)
 
 // workspaceRelativeUses matches an executable `uses: ./…` step — the form that

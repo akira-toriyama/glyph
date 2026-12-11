@@ -1,8 +1,8 @@
 diff --git a/internal/preview/preview.go b/internal/preview/preview.go
-index d26aeb7..38e43d0 100644
+index 42d9a16..ca26c95 100644
 --- a/internal/preview/preview.go
 +++ b/internal/preview/preview.go
-@@ -170,15 +170,6 @@ func headline(in Input) string {
+@@ -198,15 +198,6 @@ func headlineOf(in Input, line bool) string {
  		return fmt.Sprintf("⏸️ This PR does not move the version — the next release stays **%s**.", in.Pending.Next)
  	case pr > qr && qr == 0:
  		return fmt.Sprintf("%s Merging this PR raises **%s** — the next release becomes **%s → %s**.", icon(pl), pl, in.Current, in.PR.Next)
@@ -10,7 +10,7 @@ index d26aeb7..38e43d0 100644
 -		// The level rises but the version does not: on 0.x a major steps the
 -		// minor (DESIGN §3), so a `!` pull over a pending `^` lands exactly
 -		// where the pending side already does. The escalates arm below drew
--		// that as "v0.4.0 → v0.4.0" (t-d0d9, measured on glyph-monorepo-test
+-		// that as "v0.4.0 → v0.4.0" (t-d0d9, measured on glyph-monorepo-livefire
 -		// #31). "raises major" stays — classification is version-blind and
 -		// the breakingness must remain visible — and the sentence says the
 -		// version holds, and why.

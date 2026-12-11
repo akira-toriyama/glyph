@@ -18,18 +18,18 @@ func artifactAt(root string, cfg *config.Config) Check {
 
 // TestCallerArtifactOutcomes walks the verdicts over real files: the measured
 // incident — a release caller passing `binary` on a repository that declares
-// [[packages]] (glyph-monorepo-test-2 run 41805408808, 2026-11-04: three
+// [[packages]] (measured 2026-11-04 on a since-deleted packages harness: three
 // drafts rewritten before the refusal) — in both input spellings and both
 // with: forms, the healthy shapes, and the not-a-caller cases.
 //
 // The check judges the VALUE, because the reusable does (its refusal runs
 // for a non-empty input): judged by the key alone, a caller the reusable
-// runs green failed here at exit 3 — `binary: ""` on glyph-monorepo-test-2
-// run 42450511719 and a bare `binary:` on run 43678383110 both skipped the
-// refusal step and succeeded. A value the checkout does not hold is unknown,
-// never a verdict either way. The opposite error is the worse one: a value on
-// the line under a commented key read as empty passed a caller the reusable
-// refused (run 43689423925).
+// runs green failed here at exit 3 — `binary: ""` (2026-11-08) and a bare
+// `binary:` (2026-11-15) both skipped the refusal step and succeeded on a
+// since-deleted packages harness. A value the checkout does not hold is
+// unknown, never a verdict either way. The opposite error is the worse one: a
+// value on the line under a commented key read as empty passed a caller the
+// reusable refused (measured 2026-11-15).
 func TestCallerArtifactOutcomes(t *testing.T) {
 	packages := loaded(t, packagesConfig("camp", "travel"))
 	single := loaded(t, minimalConfig)
@@ -47,13 +47,13 @@ func TestCallerArtifactOutcomes(t *testing.T) {
 			cfg: packages, want: StatusFail, wantDetail: "with binary, and this repository declares 2 [[packages]]",
 		},
 		{
-			name: "binary spelled Binary, which GitHub hands release.yml as binary (glyph-monorepo-test-3 run 48254418990)",
+			name: "binary spelled Binary, which GitHub hands release.yml as binary (measured 2026-12-09)",
 			files: map[string]string{".github/workflows/release.yml": callerWith("release.yml",
 				"    with:\n      Binary: probe\n")},
 			cfg: packages, want: StatusFail, wantDetail: "with Binary, and this repository declares 2 [[packages]]",
 		},
 		{
-			name: "an input in two spellings is graded entry by entry (GitHub refused the file, glyph-test run 48281164971)",
+			name: "an input in two spellings is graded entry by entry (GitHub refused the file, glyph-livefire run 48281164971)",
 			files: map[string]string{".github/workflows/release.yml": callerWith("release.yml",
 				"    with:\n      app: ''\n      APP: MyApp\n")},
 			cfg: packages, want: StatusFail, wantDetail: "with APP",
@@ -111,25 +111,25 @@ func TestCallerArtifactOutcomes(t *testing.T) {
 			cfg: packages, want: StatusFail, wantDetail: "with binary",
 		},
 		{
-			name: "a value under a key line that carries a comment is still named (run 43689423925)",
+			name: "a value under a key line that carries a comment is still named (measured 2026-11-15)",
 			files: map[string]string{".github/workflows/release.yml": callerWith("release.yml",
 				"    with:\n      binary: # the tool build.sh produces\n        probe\n")},
 			cfg: packages, want: StatusFail, wantDetail: "with binary",
 		},
 		{
-			name: "a quoted null spelling is a string, and named (run 43690585767)",
+			name: "a quoted null spelling is a string, and named (measured 2026-11-15)",
 			files: map[string]string{".github/workflows/release.yml": callerWith("release.yml",
 				"    with:\n      binary: \"null\"\n")},
 			cfg: packages, want: StatusFail, wantDetail: "with binary",
 		},
 		{
-			name: "~ and null spell no value (runs 43689418881, 43689421291)",
+			name: "~ and null spell no value (measured 2026-11-15)",
 			files: map[string]string{".github/workflows/release.yml": callerWith("release.yml",
 				"    with:\n      binary: ~\n      app: null  # nothing to build\n")},
 			cfg: packages, want: StatusPass,
 		},
 		{
-			name: "Null and NULL spell no value (run 43690575673)",
+			name: "Null and NULL spell no value (measured 2026-11-15)",
 			files: map[string]string{".github/workflows/release.yml": callerWith("release.yml",
 				"    with:\n      app: Null\n      binary: NULL\n")},
 			cfg: packages, want: StatusPass,
@@ -141,13 +141,13 @@ func TestCallerArtifactOutcomes(t *testing.T) {
 			cfg: packages, want: StatusPass,
 		},
 		{
-			name: "an empty quoted value names no artifact (run 42450511719)",
+			name: "an empty quoted value names no artifact (measured 2026-11-08)",
 			files: map[string]string{".github/workflows/release.yml": callerWith("release.yml",
 				"    with:\n      binary: \"\"\n      app: ''  # nothing here\n")},
 			cfg: packages, want: StatusPass,
 		},
 		{
-			name: "an input with no value names no artifact (run 43678383110)",
+			name: "an input with no value names no artifact (measured 2026-11-15)",
 			files: map[string]string{".github/workflows/release.yml": callerWith("release.yml",
 				"    with:\n      dry-run: false\n      binary:\n")},
 			cfg: packages, want: StatusPass,

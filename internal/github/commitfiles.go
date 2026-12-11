@@ -34,7 +34,7 @@ type apiCommitFiles struct {
 // ENTRIES GitHub listed, never the names returned: a rename is one entry under
 // two names, so a whole listing of 1500 renames is whole (t-ft7p; DESIGN §4.1
 // has what counting names cost). It answers for a sha no branch holds — a
-// squash-merged pull's inner commits (measured 2026-09-10 on glyph-test #83) —
+// squash-merged pull's inner commits (measured 2026-09-10 on glyph-livefire #83) —
 // which is what the release walk needs it for; a commit the checkout holds is
 // asked of local git instead (gitsource.Checkout.DiffTreeFiles), free.
 //

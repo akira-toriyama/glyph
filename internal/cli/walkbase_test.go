@@ -57,7 +57,7 @@ func TestSinceTagMaintenanceBranchStepsItsOwnLine(t *testing.T) {
 
 // TestSinceTagFrozenCoordinateSeesItsOwnTags: a checkout at an older commit
 // sees a tag cut later on a descendant. Read as the base, every commit HEAD
-// holds is inside that tag, so the walk folds none — glyph-monorepo-test's
+// holds is inside that tag, so the walk folds none — glyph-monorepo-livefire's
 // frozen-coordinate tier collapsed to exactly that at v3.3.0 (#15 there),
 // and at adfc5e1 this exits 1.
 func TestSinceTagFrozenCoordinateSeesItsOwnTags(t *testing.T) {

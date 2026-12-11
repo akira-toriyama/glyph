@@ -17,8 +17,8 @@ import (
 // listing less every commit another pull already landed on the released
 // branch, read back from the listing's fork to HEAD. A stacked pull carries
 // its base pull's commits after the base merges, and read whole the PR side
-// promises what the release walk then refuses to give (t-vc8c: glyph-test-2#7
-// over #6).
+// promises what the release walk then refuses to give (t-vc8c: a pull stacked
+// on another, measured 2026-11-08 on a since-deleted harness).
 
 // TestPullSideDropsWhatAnotherPullLanded: #9 is stacked on #1 and lists #1's
 // commits; preview's PR side, bump --pr and notes --pr count #9's own commit
@@ -140,7 +140,7 @@ func TestPullSideForkedAtTheTipAsksNothingMore(t *testing.T) {
 // own merge point sits in the fork..HEAD window and resolves back to the pull
 // being read, which is never "another pull" to itself; a pull stacked on it
 // and merged after it lists the same shas, and they stay this pull's. The
-// frozen packages live fire previews merged pulls (glyph-monorepo-test's e2e
+// frozen packages live fire previews merged pulls (glyph-monorepo-livefire's e2e
 // walk tier, #10 and #11 at 380db9d), and read as landed through another pull
 // they previewed "moves nothing" (verified 2026-11-08 at 4d20780).
 //

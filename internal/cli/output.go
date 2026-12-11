@@ -127,9 +127,9 @@ func annotated(runE func(*cobra.Command, []string) error) func(*cobra.Command, [
 // all a run's page and `gh run view` show, and pr-verdict.yml and release.yml
 // replay the stream and frame nothing. With the message in the envelope alone,
 // a release run the published floor refused showed "Process completed with
-// exit code 4" and nothing of glyph's (glyph-test run 48313197428, t-yg81),
-// and a wedged one named its commit and no way out (glyph-test-3 run
-// 48264253340, t-fxw8).
+// exit code 4" and nothing of glyph's (glyph-livefire run 48313197428,
+// t-yg81), and a wedged one named its commit and no way out (measured
+// 2026-12-09 on a since-deleted harness, t-fxw8).
 //
 // A refusal's message opens on its first row's commit and closes on the way
 // out — the walk's escape, the fold's remedy, release's sentence on the

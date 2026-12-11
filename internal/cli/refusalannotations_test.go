@@ -19,9 +19,10 @@ import (
 // envelope. The message opens on the first row's commit, so each refused
 // commit is annotated once, and the message is where the way out is: with
 // rows alone a wedged release run's annotations named the commit and no
-// escape (glyph-test-3 run 48264253340). pr-verdict.yml and release.yml frame
-// nothing, so a line missing here reaches no run page. stdout is asserted
-// empty: a refusal's stdout, --json included, is what it was.
+// escape (measured 2026-12-09 on a since-deleted harness). pr-verdict.yml and
+// release.yml frame nothing, so a line missing here reaches no run page.
+// stdout is asserted empty: a refusal's stdout, --json included, is what it
+// was.
 func TestVerdictRefusalsAnnotateEachRefusedCommit(t *testing.T) {
 	dir, base := testutil.NewTaggedRepo(t)
 	testutil.Commit(t, dir, "akira-toriyama", "first without any pattern shape")
@@ -112,8 +113,9 @@ func TestVerdictRefusalWithNoRowsAnnotatesItsMessage(t *testing.T) {
 // the envelope, as a refusal (3) does. release.yml and pr-verdict.yml replay
 // the stream and frame nothing, so with the message in the envelope alone a
 // release run the published floor refused showed "Process completed with exit
-// code 4" and no line of glyph's (glyph-test run 48313197428). The fixture is
-// the glyph.toml every one of the four loads: missing is 2, unreadable 4.
+// code 4" and no line of glyph's (glyph-livefire run 48313197428). The
+// fixture is the glyph.toml every one of the four loads: missing is 2,
+// unreadable 4.
 func TestVerdictErrorsOutsideTheGateAnnotateTheirMessage(t *testing.T) {
 	stages := []struct {
 		name  string

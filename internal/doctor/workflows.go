@@ -279,13 +279,13 @@ const unreadFilesFix = "re-run from inside the git checkout, with read access to
 // `run: |` heredoc is the text of one scalar under `run`.
 //
 // The parser decides what the key and the value are, so every spelling GitHub
-// Actions was measured running (glyph-test-2 PRs #32 to #35) is read as the
-// one it is: the key plain, quoted or explicit (`? uses`), the value plain,
-// quoted, a block scalar, an entry of a flow mapping on one line or several,
-// behind an anchor or a tag, or an alias — resolved to its anchor, the
-// reference reported at the uses key that runs it. A value that is a
-// collection has every scalar in it judged: GitHub takes a string there, and
-// reading them all claims nothing about what it does with anything else.
+// Actions was measured running (2026-11-24, on a since-deleted harness) is
+// read as the one it is: the key plain, quoted or explicit (`? uses`), the
+// value plain, quoted, a block scalar, an entry of a flow mapping on one line
+// or several, behind an anchor or a tag, or an alias — resolved to its
+// anchor, the reference reported at the uses key that runs it. A value that
+// is a collection has every scalar in it judged: GitHub takes a string there,
+// and reading them all claims nothing about what it does with anything else.
 func scanUses(file string, docs []*yaml.Node) []pinRef {
 	var refs []pinRef
 	walk := refWalk{closed: map[*yaml.Node][]*yaml.Node{}, met: map[*yaml.Node]int{}}
@@ -304,7 +304,8 @@ func scanUses(file string, docs []*yaml.Node) []pinRef {
 
 // usesText is a scalar's text as a uses value is judged and printed: each run
 // of whitespace one space, none at the ends. A literal block keeps a line break
-// GitHub drops (PR #32), and a Details line stays one line.
+// GitHub drops (measured 2026-11-24 on a since-deleted harness), and a Details
+// line stays one line.
 func usesText(n *yaml.Node) string {
 	return strings.Join(strings.Fields(n.Value), " ")
 }

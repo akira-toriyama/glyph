@@ -53,7 +53,7 @@ func TestReleasePackagesOutputStripsBodyAndURL(t *testing.T) {
 // the grammar — and BEFORE the verdict step, so no draft is touched: asked of
 // the verdict envelope, as it first was, the drafts had already been
 // rewritten with the misconfigured caller's footer when the run went red
-// (glyph-monorepo-test-2 run 41805408808, `binary: probe`, 2026-11-04). It
+// (`binary: probe`, 2026-11-04, on a since-deleted packages harness). It
 // is gated on an artifact input alone, so a verdict-only caller never runs
 // it; the step runs here against a glyph stub answering each shape the real
 // binary does (measured 2026-11-08 with the tree's binary: three lines on a
@@ -147,7 +147,7 @@ func TestReleaseRefusesArtifactInputsOnAPackagesRepository(t *testing.T) {
 // read from an envelope that, on a packages repository, has no scalar tag —
 // and `jq -r .tag` prints the literal `null` for an absent key, which then
 // rides into `next=` as four characters a caller's `!= ”` gate reads as a
-// tag. Measured on glyph-monorepo-test's first live run (2026-09-10): the
+// tag. Measured on glyph-monorepo-livefire's first live run (2026-09-10): the
 // read-back refused `next=null`. Positive control: the envelope is read
 // with jq -r at all (a rewrite to another reader needs this re-derived).
 func TestReleaseScalarTagIsReadWithEmptyNotNull(t *testing.T) {

@@ -703,7 +703,7 @@ func checkByID(t *testing.T, rep doctorReport, id string) doctorCheck {
 }
 
 // TestDoctorSquashPolicyDriftFails is the drift that motivated the command:
-// glyph-test sat on PR_TITLE / PR_BODY for weeks with every workflow green.
+// glyph-livefire sat on PR_TITLE / PR_BODY for weeks with every workflow green.
 // Both halves must fail (exit 3), name the consequence, and hand over the exact
 // command that fixes them.
 func TestDoctorSquashPolicyDriftFails(t *testing.T) {

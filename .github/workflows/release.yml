@@ -9,7 +9,7 @@ name: glyph-release
 # Three shapes, decided by the artifact inputs. NEITHER `app` nor `binary`:
 # a repo whose release IS the notes gets the verdict and the draft upsert and
 # nothing else — ubuntu runner, no Xcode, no build, no assets; the live-fire
-# range (glyph-test) fires this shape at THIS file rather than at a hand
+# range (glyph-livefire) fires this shape at THIS file rather than at a hand
 # copy, since a range that fires a different gun proves nothing about this
 # one. `app:` builds an `<App>.app` bundle through the repo's package.sh and
 # attaches <App>.zip; `binary:` builds a bare binary through build.sh and
@@ -195,7 +195,7 @@ jobs:
     steps:
       # `required: true` cannot express "at most one of app/binary", so the
       # arity is enforced here, before anything else runs. NEITHER is the
-      # verdict-only mode — a repo whose release IS the notes (glyph-test is
+      # verdict-only mode — a repo whose release IS the notes (glyph-livefire is
       # the one in the fleet) — and it is a real mode rather than an oversight,
       # so it is spelled out in the log. BOTH is still an error: there is one
       # artifact per release and no order in which two would attach. The
@@ -245,7 +245,7 @@ jobs:
             exit 0
           fi
           # Fail closed on a boundary this guard cannot see. Measured on
-          # 2026-08-11 (glyph-test's ref-probe, dispatched from main and from a
+          # 2026-08-11 (glyph-livefire's ref-probe, dispatched from main and from a
           # topic branch): a workflow_dispatch payload carries default_branch
           # exactly as a push payload does, so an empty value means the event
           # shape changed under the guard rather than an ordinary run. The bare
@@ -309,8 +309,8 @@ jobs:
       # before the verdict, so no draft is touched. Asked of the verdict
       # envelope after the upsert, as this refusal first was, the drafts had
       # already been rewritten with the misconfigured caller's footer by the
-      # time the run went red (glyph-monorepo-test-2 run 41805408808,
-      # `binary: probe`, 2026-11-04). The declaration lives in the caller's
+      # time the run went red (`binary: probe`, measured 2026-11-04 on a
+      # since-deleted packages harness). The declaration lives in the caller's
       # glyph.toml and glyph is its only reader (a grep for `[[packages]]`
       # here would fork the grammar — the defect class the outputs exist to
       # avoid), so glyph is asked over an empty range — local git, no request
@@ -428,7 +428,7 @@ jobs:
           # `// empty`, not a bare read: on a packages repository the envelope
           # carries no scalar tag, and `jq -r .tag` prints the literal `null`
           # — which then rides into `next=` as four characters a caller's
-          # `!= ''` gate reads as a tag. Measured on glyph-monorepo-test's
+          # `!= ''` gate reads as a tag. Measured on glyph-monorepo-livefire's
           # first live run (2026-09-10): the read-back refused `next=null`.
           tag="$(jq -r '.tag // empty' "$RUNNER_TEMP/verdict.json")"
           action="$(jq -r '.action // empty' "$RUNNER_TEMP/verdict.json")"

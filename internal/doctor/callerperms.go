@@ -217,10 +217,10 @@ func handedCalls(m *yaml.Node, held map[*yaml.Node][]reusableCall, asked map[*ya
 // What every caller check says of a call it reads through a merge key `<<` —
 // in the calling job's mapping, in its with: or in a permissions: mapping:
 // could-not-run. GitHub Actions refused the merge key at job and at step
-// level, in block and in flow form (glyph-test-2 PR #35), the one spelling
-// measured on which it and the parser part; the parser merges nothing into the
-// node tree, and doctor does not either (DESIGN §7, "A call read through a
-// merge key is could-not-run").
+// level, in block and in flow form (measured 2026-11-24 on a since-deleted
+// harness), the one spelling measured on which it and the parser part; the
+// parser merges nothing into the node tree, and doctor does not either
+// (DESIGN §7, "A call read through a merge key is could-not-run").
 const (
 	mergeKeyWhy = "GitHub Actions refused the merge key `<<` in a job's and in a step's mapping, the places it was " +
 		"measured, and doctor merges none, so the keys such a mapping holds when the run starts are not the ones doctor read"
