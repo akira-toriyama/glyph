@@ -95,7 +95,7 @@ e-qzpz's sigil redesign), not a tag. The generation ships as tag **v3.0.0** —
 the existing `v2.0.0` / `v2.1.0` tags are v1-grammar releases, and the fleet
 pinned `v2.0.0` until v3.0.0's rollout moved the pins. "Upgrade to glyph v2"
 must never be read as "pin a v2.x tag": a real `pin glyph v2.0.0` commit exists
-in glyph-test, and it pinned the OLD grammar.
+in glyph-livefire, and it pinned the OLD grammar.
 
 **A commit message means whatever the first matching pattern says it means.**
 (epic e-qzpz, ratified 2026-08-16) v2 removed glyph's own grammars. The
@@ -401,7 +401,7 @@ decision.
 whose target sits in the same unreleased fold is refused until autosquash runs
 (the one-line `fixup!` in `TestLintRange` is such a commit), in glyph itself and
 in every file generated from here on, a fixture a harness generates at the ref
-it tests included (glyph-test's `e2e-v2` arm (c) commits a `fixup!` into an
+it tests included (glyph-livefire's `e2e-v2` arm (c) commits a `fixup!` into an
 `init --gemoji` fixture built at its `glyph-ref`, `main` by default, and
 asserted it skipped, so it moves when this reaches `main`, not at a release) —
 no file already written moves (below) — and the hook's pass and the reason's
@@ -837,9 +837,9 @@ the release walk, which refuses them on every release until a release tag is
 cut at or past them. Naming the commit-lint job alone was wrong for a push to
 the default branch. That job's push arm annotates and exits 0 there (§6,
 "`lint.yml` swallows exit 3 on its annotate-only push arm alone"), and the
-release walk is what refuses the commit: measured 2026-12-09 on
-`glyph-test-3`, where one push of a commit no pattern claims left lint run
-48264253516 green and release run 48264253340 at exit 3
+release walk is what refuses the commit: measured 2026-12-09 on a
+since-deleted harness, where one push of a commit no pattern claims left the
+lint run green and the release run at exit 3
 (`TestPrePushDefaultBranchUnresolvedWarnsOnly`, mutation row
 `prepush-unrecorded-default-branch-promises-a-commit-lint-rejection`).
 
@@ -1284,7 +1284,7 @@ title, and a title can understate its commits: of 325 multi-commit pulls the
 fleet landed without a merge commit since 2026-08-16 (squash or rebase,
 counted 2026-12-02), 8 landed a subject whose sigil is below their highest
 commit's, 4 of them `=`. Three of those four were a squash's title; dotfiles
-#371, for one, landed a `=` title over a `^` commit. The fourth, glyph-test
+#371, for one, landed a `=` title over a `^` commit. The fourth, glyph-livefire
 #68, was a rebase merge, which lands every commit. Read as `=`, the revert of
 such a pull would take a feature away and release nothing. `~` is the level
 v2's fixed sigil gave every revert, so no revert counts lower than it did.
@@ -1338,7 +1338,7 @@ break are the two a reader most needs to tell apart.
 **The preview's headline states the 0.x collapse rather than drawing it.** A
 `!` pull over a pending `^` reads *raises **major** — the next release
 stays **v0.4.0***, never *escalates **v0.4.0 → v0.4.0*** (t-d0d9, measured
-2026-09-26 on glyph-monorepo-test #31; mutation row
+2026-09-26 on glyph-monorepo-livefire #31; mutation row
 `preview-headline-escalates-to-the-same-version.patch`). The level still rises
 in the sentence because classification is version-blind — the break stays
 visible — and only the arrow, which the arithmetic would have drawn from a
@@ -1420,7 +1420,7 @@ verdict's `subject` field is git's first line, not the group. Rejected
 alternative: a second `$raw` group cited from the template, which would have
 emptied every revert and bot line (a placeholder neither built-in nor a group
 of the winning pattern renders empty). Measured before it went out:
-glyph-test #80 and the sill canary #211 both rewrote their draft to the
+glyph-livefire #80 and the sill canary #211 both rewrote their draft to the
 whole-subject form, and `POST /markdown` renders the shortcode as the emoji.
 
 **`note.line` and the optional span.** The template substitutes `$name`
@@ -1682,8 +1682,8 @@ placeholder, which no loader can refuse.
 **All three `note.line` values a preset or a `glyph.toml` ever carried load.**
 Reach, measured the same day: three `note.line` values are all that a preset
 or a `glyph.toml` ever carried — the presets at all 43 tags, the `glyph.toml`
-of 47 fleet clones, and every revision of one on every ref of glyph-test and
-glyph-monorepo-test — and each loads.
+of 47 fleet clones, and every revision of one on every ref of glyph-livefire and
+glyph-monorepo-livefire — and each loads.
 
 **The mention fence exempts the built-in `$author` alone.** (2026-08-17) The
 fence has exactly one ratified exemption: the built-in `$author`, so the
@@ -1708,7 +1708,7 @@ login and **no shape tells them apart** — measured 2026-09-13 on golang/tools,
 release is published. Not the author address either, GitHub's own noreply
 form included: `<id>+<login>@users.noreply.github.com` is typed by whoever
 configured git, and GitHub attributes the commit by the id, never by the
-login beside it — measured 2026-11-04 on glyph-test-2 with
+login beside it — measured 2026-11-04 on a since-deleted harness with
 `GET /commits/{sha}` as the oracle, a commit from
 `92862731+refute-a3-nonexistent-zz@…` is attributed to the account id
 92862731 names while glyph paged `@refute-a3-nonexistent-zz`, one from
@@ -1761,7 +1761,7 @@ exemption stays the only one: a co-author address is self-asserted text that
 establishes no login glyph can verify, and a declared trailer is prose, so
 both keep the fence and neither can ever page a stranger — whether glyph
 mentions somebody is not a key a repository sets. Measured 2026-09-16 across
-glyph, glyph-test and glyph-monorepo-test: every `Co-authored-by` address in
+glyph, glyph-livefire and glyph-monorepo-livefire: every `Co-authored-by` address in
 the fleet either sits off GitHub's noreply host (`noreply@anthropic.com`) or
 carries a `[bot]` login the handle gate rejects, so no credit could resolve
 to a live mention even if the exemption were extended.
@@ -1777,7 +1777,7 @@ one hand. The trailer is GitHub's own writing — a squash of a dependabot pull
 is authored by `dependabot[bot]` and carries
 `Co-authored-by: dependabot[bot] <…>` — and the presets' line rendered every
 such commit `dependabot\[bot] with dependabot\[bot]`: glyph 12405d2 (#392)
-and glyph-test's #125, #128, #142 and #152 in the bodies v7.0.0 was about to
+and glyph-livefire's #125, #128, #142 and #152 in the bodies v7.0.0 was about to
 publish, all 61 dependabot commits of the last 60 days in 23 fleet clones,
 and 303 of the 4,548 commits carrying a co-author across 47 local clones
 (measured 2026-11-30). v6.1.0 doubled the credit the same way for a message
@@ -1934,10 +1934,10 @@ block and takes the co-author credit with it.
 
 **Where git and GitHub differ on co-authors, glyph follows git and credits
 fewer.** GitHub's own co-author rule is unpublished and wider than git's: on
-glyph-test-2 it credited every shape git 2.56.0's reader credits and four more
-— below a scissors line, under a Conflicts tail that tips the 25% line, a
-prose-plus-trailer block with no sign-off, and beside a bare URL line (11
-shapes probed 2026-11-08). glyph follows git, so where the two differ glyph
+a since-deleted harness it credited every shape git 2.56.0's reader credits and
+four more — below a scissors line, under a Conflicts tail that tips the 25%
+line, a prose-plus-trailer block with no sign-off, and beside a bare URL line
+(11 shapes probed 2026-11-08). glyph follows git, so where the two differ glyph
 credits fewer, never a person GitHub does not.
 
 **A placeholder no commit binds does not load.** (mutation rows
@@ -2040,11 +2040,11 @@ branch's release, which the branch has yet to follow — and baselining on it wa
 silent both ways it happens.
 
 One cut later on a descendant — a checkout at an older commit — contains
-everything HEAD holds, so the walk folds none. glyph-monorepo-test's
+everything HEAD holds, so the walk folds none. glyph-monorepo-livefire's
 frozen-coordinate tier collapsed to `none` on every line at v3.3.0 (measured
 there 2026-09-11, line tags planted on a descendant of the coordinate), and that
 harness pruned `git tag --no-merged "$FROZEN"` by hand from #15 there until
-glyph-monorepo-test#48 (2026-11-04) — this rule, written in shell because the
+glyph-monorepo-livefire#48 (2026-11-04) — this rule, written in shell because the
 binary lacked it, and dropped once the arms could exercise the rule itself:
 measured at the coordinate with every later tag left in the clone, arm (a)'s
 literal is unchanged. A release run at an older commit (a re-run, which GitHub
@@ -2104,14 +2104,14 @@ own verdict: the max-fold is monotone, and that release's range held this one.
 **The floor's refusal lists every published release at or above the computed
 version, and each escape that has a means.** What the refusal says is the
 operator's only guide off the floor, and its old text misled (t-hrfr case R4,
-2026-11-27, on glyph-test-2: stray published releases v6.90.0 and v6.91.0 above
-a v0.1.x line). It said a deleted release's tag is permanently burned and
+2026-11-27, on a since-deleted harness: stray published releases v6.90.0 and
+v6.91.0 above a v0.1.x line). It said a deleted release's tag is permanently burned and
 offered "bump past it", which has no means: no flag sets the version, and no
 sigil steps a 0.1.x line past v6.91.0. One of three cold readers acted correctly
 — one refused to delete because of the burn and planned a bump to v6.92.0, one
 handed the decision back, one deleted v6.91.0 alone and left v6.90.0 as the next
 refusal. The burn is conditional: with immutable releases off, deleting a stray
-with its tag clears the floor (measured the same day on glyph-test-2:
+with its tag clears the floor (measured the same day on that harness:
 `release --dry-run` after the deletion drafted v0.1.1 at exit 0); with them on,
 a deleted release's tag name can never be reused (GitHub's rule; the hub's
 `docs/immutable-releases-hardening.md`), and the floor, reading only the
@@ -2125,7 +2125,7 @@ below), one published by mistake is deleted with its tag.
 **The floor's refusal names the immutable-releases read instead of making it.**
 The refusal names the read that tells the two deletions apart (`gh api
 repos/{owner}/{repo}/immutable-releases`, measured `"enabled":false` on glyph
-and glyph-test-2 and `true` on facet) instead of making it: the read needs admin
+and on a since-deleted harness and `true` on facet, 2026-11-27) instead of making it: the read needs admin
 access the release job's token lacks (GitHub's docs, not measured), so in CI it
 would add a failure mode and an "unknown" arm for wording alone, and whether a
 listed release is the line's own or a mistake is a question glyph cannot answer
@@ -2177,7 +2177,7 @@ the release to that tag's commit. This rule opens that collision where the old
 one stepped over the tag (measured 2026-09-29: an unmerged bare v1.2.1 hotfix
 tag, main drafting v1.2.1 where it drafted v1.2.2). Measured 2026-09-29 on
 clones of 22 tagged fleet repositories: none holds a tag outside its default
-branch, and glyph-monorepo-test's 24 line tags are all on main, so closing it
+branch, and glyph-monorepo-livefire's 24 line tags are all on main, so closing it
 would guard a class the fleet does not have.
 
 **A shallow checkout reads every tag, and `release` refuses its walk.**
@@ -2187,7 +2187,7 @@ the depth, so a `--depth 1` clone with its tags fetched held none, and v2.0.0 �
 v2.1.0 read as v0.0.0 → v0.1.0 (measured 2026-09-29). A shallow checkout
 therefore reads every tag, the set this resolver read before, and the walk
 records it as unread (below), which `release` refuses. `actions/checkout`
-fetches no tags at a non-zero depth (glyph-test's `livefire.yml` records it),
+fetches no tags at a non-zero depth (glyph-livefire's `livefire.yml` records it),
 and every fleet release and preview step checks out with `fetch-depth: 0`.
 
 **An unborn HEAD holds no tags and answers empty.** (mutation row
@@ -2454,7 +2454,7 @@ The order of those two questions matters, and so does the fact that the second
 is asked of **what the first did not place** rather than only when it placed
 nothing. Reading a listing as all-verbatim *or* all-rewritten was wrong in both
 directions, and both were measured against the live API rather than argued
-(`glyph-test`, t-7h15). A listing can be **mixed**: GitHub computes it against a
+(`glyph-livefire`, t-7h15). A listing can be **mixed**: GitHub computes it against a
 *stored* base SHA instead of re-deriving one, so a stacked pull keeps listing
 its base pull's commits after those land verbatim through the merge button —
 and short-circuiting there left every *rebased* entry of that pull with no
@@ -2509,18 +2509,20 @@ commit in between.
 **A stacked pull lists what its base landed.** (t-ypxb) The two questions answer
 for a landing the listing can show, and a stacked pull's base left none it can.
 GitHub goes on listing a base pull's commits in the pull stacked on it once the
-base is squash- or rebase-merged and the stacked pull retargeted:
-`glyph-test-2`#7, stacked on #6, listed its own commit alone until #6
-squash-merged, and #6's two as well once retargeted to `main` (measured
-2026-11-04), and a merged pull keeps listing them (`.github`#115 and #74, the
-same day); #16, stacked on #15, listed its own commit alone until #15
-rebase-merged (its one commit replayed as `1816e4b`), and #15's original
-`820474b` beside its own once retargeted, through its own rebase-merge (measured
-2026-11-08, rebase merges enabled on the harness for the run and disabled after
-it). GitHub's docs warn of the same listing for a head branch reused after its
-squash merge. Those shas exist on no branch, so the walk read them as the
-stacked pull's own whenever a tag sat between the two merges: a major out of a
-commit the last release shipped, exit 0, empty stderr. Measured the same day
+base is squash- or rebase-merged and the stacked pull retargeted. On a
+since-deleted harness, a pull stacked on another listed its own commit alone
+until the base squash-merged, and listed the base's two commits as well once
+retargeted to `main` (measured 2026-11-04). A merged pull keeps listing them
+(`.github`#115 and #74, the same day). A second stacked pull listed its own
+commit alone until its base rebase-merged, which replayed the base's one commit
+under a new sha. Once retargeted, the stacked pull listed the base's original
+commit beside its own, and kept listing that commit through its own
+rebase-merge (measured 2026-11-08, rebase merges enabled on the harness for the
+run and disabled after it). GitHub's docs warn of the same listing for a head branch
+reused after its squash merge. The base's original commits exist on no branch,
+so the walk read them as the stacked pull's own whenever a tag sat between the
+two merges: a major out of a commit the last release shipped, exit 0, empty
+stderr. Measured the same day
 against the live API on `.github`'s real pairs, with a tag cut locally between
 them and a local `glyph.toml` giving the two pulls' commits a `^` and a `~`:
 2f9428a answers `v99.1.0` over #114 then #115 and over #73 then #74, where the
@@ -2624,19 +2626,20 @@ so a new commit that repeats a released message is new work
 messages behind the base** cannot hold on a squash: the subject of a pull of two
 or more commits besides merge commits is its title, and the inner subjects sit
 only in a body GitHub writes under one `squash_merge_commit_message`
-(`glyph-test-2`#6 landed as
+(a pull on a since-deleted harness landed as
 `:bug:~ stacked probe base pull titled apart from its inner commits (#6)`, its
-commits as bullets below it), which is §1's reason to read the API at all;
+commits as bullets below it, 2026-11-04), which is §1's reason to read the API at all;
 matching the listing's message drops the repeated message above with it. **Message
 plus author date**, which a rebase preserves, answers only the rebase arm the
 sha already answers, as a second matching rule beside the alignment. **`GET commits/{listed sha}/pulls`**,
 one request that names the landing pull: with an open pull carrying the sha
 GitHub answers that pull *instead of* the merged one that landed it, against its
-docs' "merged and open" (with #6 merged and #7 open, 54e316e answers #7 alone,
-over REST and GraphQL's `associatedPullRequests`, still 22 minutes after the
-merge), and the first-merged pull only once nothing open carries it (`.github`'s
-four pairs, the same day). A third pull stacked above would flip the verdict
-with no change in the range.
+docs' "merged and open" (on that harness, with the base pull merged and the pull
+stacked on it open, a sha that both pulls list answers the stacked pull alone, over
+REST and GraphQL's `associatedPullRequests`, still 22 minutes after the merge),
+and the first-merged pull only once nothing open carries it (`.github`'s four
+pairs, the same day). A third pull stacked above would flip the verdict with no
+change in the range.
 
 **The read-back's price falls on a pull that forked behind the base.** The price
 is a pull that forked behind the base: one lookup per commit between its fork
@@ -2678,13 +2681,14 @@ its fork to `HEAD`: what another pull landed on the released branch — under th
 base tag, or merged since it — is dropped with a notice before anything judges
 it, so the PR side's verdict is the pull's own work in both shapes, and
 preview's pending side keeps what merged since the tag as pending. Read whole,
-the PR side promised what the release walk then refused to give: on
-`glyph-test-2`, #7 stacked on the squash-merged #6 previewed `v0.1.2` at 234591e
-over a tag at #6's merge point, where the walk after its merge answered none
-(t-vc8c, measured 2026-11-08); #16 stacked on the rebase-merged #15 listed #15's
-original commit beside its own, and over a tag at #15's replay the PR side
-counts #16's fix alone and names the replay as where #15 landed it (the same
-day; `TestPullSideDropsWhatAnotherPullLanded`, mutation row
+the PR side promised what the release walk then refused to give: on a
+since-deleted harness, a pull stacked on a squash-merged one previewed `v0.1.2`
+over a tag at the base's merge point, where the walk after the stacked pull's
+merge answered none (t-vc8c, measured 2026-11-08); a pull stacked on a
+rebase-merged one listed the base's original commit beside its own, and over a
+tag at the base's replay
+the PR side counts the stacked pull's fix alone and names the replay as where
+the base landed it (the same day; `TestPullSideDropsWhatAnotherPullLanded`, mutation row
 `pr-side-counts-what-another-pull-landed`).
 
 **The PR side's ledger records which pull landed each sha.** The ledger records
@@ -2699,7 +2703,7 @@ squash or rebase, which a walk expands only when its listing is capped — a
 human's merge commit over it does expand — keeps its bump under `notes --pr`).
 Without that, `--pr` of any merged pull dropped its own commits as landed
 through another pull — `bump` and `notes` answered none, and the frozen packages
-live fire, which previews the merged #10 and #11 of `glyph-monorepo-test` at
+live fire, which previews the merged #10 and #11 of `glyph-monorepo-livefire` at
 380db9d, read #10 as "moves nothing" (verified 2026-11-08 at 4d20780;
 `TestPullSideReadsAMergedPullAsItsOwn`, mutation row
 `pr-side-reads-a-merged-pull-as-another-pull`).
@@ -2806,7 +2810,7 @@ publishes.
 
 **A publish under a workflow's `GITHUB_TOKEN` fires nothing; a person's fires
 the tag's pipeline.** What that publish *starts* is GitHub's rule, not glyph's,
-and it was measured rather than assumed (glyph-test's `tag-probe.yml`,
+and it was measured rather than assumed (glyph-livefire's `tag-probe.yml`,
 2026-07-22 to 2026-09-25, listening on `push: tags`, `create` and `release`): a
 publish made by a person — the UI, or `gh` under a personal token — fires all
 three, so a tag-driven pipeline such as glyph's own GoReleaser runs (v0.2.0,
@@ -2903,9 +2907,9 @@ notes preview" with the notes, and the closed one with both after it — asked o
 GitHub's own renderer the same day (`POST /markdown`, `gfm` mode, one body of
 each shape: `…</ul><hr><p>… truncated…</p></details>` against
 `…</ul></details><hr><p>… truncated…</p>`), and of the real surface: both bodies
-posted as comments on a closed glyph-test pull and read back as `body_html`, the
+posted as comments on a closed glyph-livefire pull and read back as `body_html`, the
 notice inside the open block on the unfixed cut and after `</details>` on the
-fixed one (glyph-test#118, posted and deleted). Mutation row
+fixed one (glyph-livefire#118, posted and deleted). Mutation row
 `preview-truncation-leaves-the-notes-fold-open`.
 
 **The comment cut and the closers it adds are settled together against the
@@ -3008,7 +3012,7 @@ checkout and the Xcode setup, which the binary cannot do because it has not been
 installed yet, and the two must never drift on polarity.
 
 **`fleet-preflight` is structurally blind to the ref refusal.** Its probes carry
-no ref and pass `--dry-run`, so glyph-test's live-fire range is the ref
+no ref and pass `--dry-run`, so glyph-livefire's live-fire range is the ref
 refusal's only oracle.
 
 **A delete whose answer is LOST counts as done when its retry finds the release
@@ -3257,7 +3261,7 @@ not the tag exists.
 **Each `/`-separated segment of the compare link's base is path-escaped.** git
 accepts `#`, `%` and `)` in a tag name, where pasted verbatim `#` starts a
 fragment and `%41` decodes to another ref, and GitHub decodes an escaped segment
-once, back to the tag (measured 2026-10-05 on glyph-test, the REST endpoint and
+once, back to the tag (measured 2026-10-05 on glyph-livefire, the REST endpoint and
 the page alike, with a throwaway tag `rel(1)%41#x` on `v2.0.1`'s commit:
 `compare/rel%281%29%2541%23x...<sha>` 200 with `v2.0.1`'s four commits; `%41`
 left bare, 404 as `rel(1)A#x`; pasted verbatim, 404 as `main...rel(1)A`;
@@ -3267,12 +3271,12 @@ left bare, 404 as `rel(1)A#x`; pasted verbatim, 404 as `main...rel(1)A`;
 **The compare link's end is a full sha, or there is no link.** `<end>` is a sha
 — the draft's target, or HEAD for `notes` — because a draft's tag does not exist
 until a human publishes, and `compare/<base>...<tag>` 404s for the draft's whole
-life (measured 2026-09-29 on glyph-monorepo-test by the t-v7f7 ruling:
+life (measured 2026-09-29 on glyph-monorepo-livefire by the t-v7f7 ruling:
 `curry/v1.1.0...<target sha>` 200, `curry/v1.1.0...curry/v1.2.0` 404; on glyph
 2026-10-05, `v4.3.0...v4.4.0` 404; mutation row
 `compare-link-ends-at-the-draft-tag`). And a **full** sha, or no link:
 `--target` reaches the API verbatim as `target_commitish`, which takes a branch
-too (a draft posted to glyph-test with `main` read back `main`, the same day),
+too (a draft posted to glyph-livefire with `main` read back `main`, the same day),
 and GitHub resolves whatever stands on the right when the page is opened
 (`v2.0.1...main` 200 at the branch's head, likewise), so a published body
 linking `...main` would list every later push — commits the release never
@@ -3471,7 +3475,7 @@ re-run, `2` is a broken invocation (t-bcdz;
 `TestNotesStepShipsEveryVerdictOnTheRange` runs the step over each exit,
 mutation row `notes-wedge-exit-kills-the-escape-tag-release`). Rejected: a
 `below:` walk that warns instead of refusing — a second refusal rule keyed on a
-bound kind `release` and `bump` take too (glyph-test's `e2e-v2.yml` runs
+bound kind `release` and `bump` take too (glyph-livefire's `e2e-v2.yml` runs
 `release --dry-run --since-tag=below:…`), and one that drops the refused commit
 from the release body with nothing on the page saying so; tag-time leniency
 inside glyph falls to the same objection.
@@ -3497,11 +3501,11 @@ The walk's sentence stops at "cut a release tag" because `bump`, `notes`,
 `preview` and the tag-time notes share it and write no draft. A repository
 that releases by publishing the rolling draft reads that sentence with a draft
 pending, and the sentence says neither what the draft's own publish does nor
-what a hand-cut tag does to the draft. Measured 2026-12-09 on `glyph-test-3`:
-commit `04d9af3` (`Update README.md`) was made through the contents API, the
-shape of an edit in GitHub's web editor. It wedged release run 48264253340
-while a draft `v0.1.1` was pending. That draft, published with its target
-moved to `04d9af3`, put the tag there, and dry run 48264486482 then answered
+what a hand-cut tag does to the draft. Measured 2026-12-09 on a since-deleted
+harness: a commit (`Update README.md`) was made through the contents API, the
+shape of an edit in GitHub's web editor. It wedged the release run while a
+draft `v0.1.1` was pending. That draft, published with its target moved to
+that commit, put the tag there, and a dry run then answered
 `0 commit(s) participate in v0.1.1..HEAD`.
 `TestReleaseWedgeLeavesTheRollingDraftAndSaysSo` holds the facts against a
 recorded releases surface (mutation rows
@@ -3543,8 +3547,8 @@ walk; and the reusable (t-dc9e): `release.yml` hands the per-line verdicts
 through as its `packages` output, the scalars `""`, and refuses `app` / `binary`
 on a packages repository ("The reusables", below, has where and why). Every
 `e-7hat` task was done by 2026-09-15: the line is complete, the fleet pins a tag
-that carries it (v3.3.0, the first), and its live fire is `glyph-monorepo-test`
-(below — the permanent packages harness, named beside `glyph-test` in
+that carries it (v3.3.0, the first), and its live fire is `glyph-monorepo-livefire`
+(below — the permanent packages harness, named beside `glyph-livefire` in
 CLAUDE.md).
 
 **A binary older than the packages schema refuses the file.** That is §2's
@@ -4159,7 +4163,7 @@ over one commit of the two —
 `TestSinceTagPackagesPlacesABoundaryAndAnUnlistedCommitAlike`). No incident
 stood behind "no line" itself; the incident was the whole-tree read, and that
 stays closed. The rule was put to an independent refutation before it was taken
-(t-esm5, 2026-10-05) and held: replaying glyph-monorepo-test's history with each
+(t-esm5, 2026-10-05) and held: replaying glyph-monorepo-livefire's history with each
 version-claiming commit in turn as the boundary, scope and sigil placed 4 of 11
 as the full clone does and "no line" none, and moved no line the full clone
 would not. Its price is named, and pinned by the first test's last two cases: a
@@ -4189,7 +4193,7 @@ that does not exist and a tag to cut past the boundary
 **The API answers the files of a squash-arm commit no branch holds.** For the
 squash arm, whose listed shas exist on no branch, the API does:
 `GET /repos/{o}/{r}/commits/{sha}` returns the commit's own files for a sha no
-branch holds — **measured** 2026-09-10 on glyph-test #83 (inner `2aff743`,
+branch holds — **measured** 2026-09-10 on glyph-livefire #83 (inner `2aff743`,
 unknown to local git, answered with one file where the pull's net diff had two).
 
 **The price of attribution is one round trip per squash-arm inner commit placed
@@ -4199,7 +4203,7 @@ t-sr1c, every one an `exclude_authors` author wrote, a bot's bump inside a
 human's pull being placed by its diff like any other's; a skip is placed nowhere
 and never asked for — on top of §4's one per merge point and one per pull: a
 squash-merged pull of *k* such commits costs 2 + *k* requests where it cost 2
-(measured 2026-09-10 on glyph-monorepo-test, pulls #1 and #2 of one and two
+(measured 2026-09-10 on glyph-monorepo-livefire, pulls #1 and #2 of one and two
 commits: seven requests, four of them the merge points and the listings; and
 2026-09-26 in the fixture, a pull of one human and one dependabot commit: four
 requests where the first cut paid three). A pull whose merge point an excluded
@@ -4460,8 +4464,8 @@ The remedy is named **only for a line that has a commit to cut it at**: the walk
 asks git for the line's first change over its own files (its path with every
 nested package excluded, rule 1's ownership; `walk.baselineOn`,
 `gitsource.Checkout.FirstChange`), and a line whose first change is a root
-commit — glyph-monorepo-test-2's two lines, both added by root `8da42f0` — gets
-the single line's sentence, since "the commit before that line's first change"
+commit — the two lines of a since-deleted packages harness, both added by its
+root commit — gets the single line's sentence, since "the commit before that line's first change"
 named a commit that does not exist (t-vc5w, measured 2026-11-04;
 `TestSinceTagPackagesRootFirstChangeNamesNoBaseline`; mutation row
 `packages-baseline-named-at-a-root-first-change`). Saying "at the root commit
@@ -4563,7 +4567,7 @@ preview runs are green, and canon's latest failed release (run 36527828384) was
 a 403 on a `PATCH`, not the rate limit — but it grows, 37 commits in the last 30
 days. A line whose draft is never published adds every commit to every walk,
 which is t-354v's untagged-arm cost, delayed; the remedy is publishing.
-glyph-monorepo-test's union is 23 of its 42 commits.
+glyph-monorepo-livefire's union is 23 of its 42 commits.
 
 **No new flag: a tag names a line.** No new flag: `--since-tag=TAG` and
 `below:TAG` keep their meanings and gain one reading — **a tag names a line.** A
@@ -4834,8 +4838,8 @@ is a tag.
 **A line's compare link is its range, not its attribution.** The compare link is
 the line's range, not its attribution: GitHub's compare filters by no path, so
 `curry/v1.1.0...<target>` lists every commit and file between the two points
-(measured 2026-09-29 on glyph-monorepo-test by the t-v7f7 ruling: 23 commits, 42
-files across the lines), which is exactly what `<base>..HEAD` is before
+(measured 2026-09-29 on glyph-monorepo-livefire by the t-v7f7 ruling: 23
+commits, 42 files across the lines), which is exactly what `<base>..HEAD` is before
 attribution partitions it, and the shape google-cloud-go publishes for every
 package release (`compare/bigtable/v1.57.0...bigtable/v1.58.0`, 6 of 6 sampled
 the same day). A prefixed ref resolves, a nested line's too:
@@ -4874,7 +4878,7 @@ GitHub's **Latest** badge is one per repository and is assigned when a human
 drafts, which cannot be latest, so it never sets `make_latest` and the badge
 lands on whichever line was published last — the shape google-cloud-go's
 releases page has lived with for years. Not a knob. **Measured** 2026-09-10 on
-glyph-monorepo-test: `releases/latest` was 404 with two drafts standing,
+glyph-monorepo-livefire: `releases/latest` was 404 with two drafts standing,
 `haiku/v0.1.0` after haiku was published, `curry/v0.0.1` after curry was — the
 last publish, whichever line.
 
@@ -4991,7 +4995,7 @@ tagged arms' level clauses (`… (a **minor** bump is already pending)`); its nu
 floor is never spelled as a tag. Routed through the tagged arms because its
 pending side was walked, such a line drew "the next release
 becomes **travel/v0.0.0 → travel/v0.1.0**", a tag nobody cut (t-1n1s, measured
-2026-11-04 on glyph-monorepo-test-2 `preview --pr 2`, camp tagged and travel
+2026-11-04 by `preview --pr` on a since-deleted packages harness, camp tagged and travel
 not; `preview.untaggedHeadline`, `TestHeadlineUntaggedLineNamesItsFirstRelease`,
 mutation row `preview-untagged-line-spells-its-null-floor-as-a-tag`).
 
@@ -5084,7 +5088,7 @@ and `breaking`, `level`'s readable alias, follows it into `""` (mutation rows
 `preview-packages-scalar-claims-the-pull-moves-nothing`,
 `pr-verdict-breaking-reads-not-computed-as-false`). Both halves were first cut
 wrong in the same direction (t-xbk0, measured 2026-09-26 with the reusable's own
-step and a real binary on glyph-monorepo-test #30, where haiku folds major): the
+step and a real binary on glyph-monorepo-livefire #30, where haiku folds major): the
 envelope's `pr` and `pending` read `none` — a claim that the pull moves nothing,
 beside a `packages[]` whose haiku line moves major; #219's class, a scalar
 answering where it should say not computed — and the reusable derived `breaking`
@@ -5138,7 +5142,7 @@ were never read, and unknown when git cannot list HEAD's trees).
 attribution matches git's path strings: on APFS a case-different `Haiku` and a
 symlink `currylink` (a `120000` blob to git) both opened as directories and
 passed, while `lint --range` under the same config refused a commit under
-`haiku/` at `3` (t-fdd8, measured 2026-09-11 on glyph-monorepo-test; re-measured
+`haiku/` at `3` (t-fdd8, measured 2026-09-11 on glyph-monorepo-livefire; re-measured
 2026-10-05 — the stat-based check passed both in
 `TestPackagePathsAskGitNotTheFilesystem`, and
 `TestDoctorPackagePathsAgreeWithAttribution` holds the two answers together;
@@ -5202,7 +5206,7 @@ dropped, and `glyph doctor` names the pair before the push
 (`workflow-caller-artifact`, §7). The refusal was first asked of the verdict
 envelope, after the upsert and before the build, and the drafts had by then been
 rewritten with the misconfigured caller's footer when the run went red
-(glyph-monorepo-test-2 run 41805408808, `binary: probe`, 2026-11-04).
+(`binary: probe`, 2026-11-04, on a since-deleted packages harness).
 
 **`lint.yml` is unchanged; `pr-verdict.yml` changes only `breaking`.**
 `lint.yml` is unchanged, and `pr-verdict.yml`'s one change is `breaking`
@@ -5211,7 +5215,7 @@ following `level` into `""` (Preview, above).
 **The packages rollout is the runbook's; the binary change is additive.** The
 rollout is the runbook's: the binary change is additive, so `fleet-preflight`
 must report zero verdict moves and zero body re-renders on every repository
-without `[[packages]]`, and the live fire is `glyph-monorepo-test` (created
+without `[[packages]]`, and the live fire is `glyph-monorepo-livefire` (created
 2026-09-10 with two Go modules, `haiku/` and `curry/`; its README lists the
 declared lines, `travel/onsen` nested in `travel`), whose defining probe is a
 pull that touches both modules with a `^` in one and a `~` in the other and must
@@ -5573,7 +5577,7 @@ a run's page list the run's annotations. The envelope is only in the job's
 log, and release.yml frames nothing. With one `::error::` per row and the
 message in the envelope alone, a wedged release run's annotations read `commit
 04d9af3: matches none of the 10 configured patterns` and named no escape
-(`glyph-test-3` run 48264253340, measured 2026-12-09). A refusal with no rows,
+(measured 2026-12-09 on a since-deleted harness). A refusal with no rows,
 such as a line stepping off its major (`bump.NextOn`), had no annotation of
 glyph's. The message stands in for the first row, whose commit it names, so
 each refused commit is annotated once
@@ -5594,7 +5598,7 @@ usage error (2) and no trustworthy answer (4) in the same way as a refusal (3)
 `verdict-errors-outside-the-gate-go-unannotated`). With refusals alone
 annotated, a release run the published floor refused showed `Process completed
 with exit code 4` as its one error, and the floor's message was in the job's
-log alone (glyph-test run 48313197428 on release.yml@v8.0.0, measured
+log alone (glyph-livefire run 48313197428 on release.yml@v8.0.0, measured
 2026-12-09). Usage is annotated with the rest, because a missing `glyph.toml`
 is a 2: a release caller added before `glyph init` meets it on its first run
 (mutation row `verdict-usage-errors-go-unannotated`). Rejected: a frame of
@@ -5659,8 +5663,8 @@ permanent on its own account: both installed hooks hand glyph's stderr straight
 to the committing developer (`internal/hook`), and when `lint --stdin` refuses
 a message the envelope is the only diagnostic that reaches them (measured). And
 a consumer whose one probe is fired at more than one revision — side by side in
-the preflight, one dispatch per ref in the live-fire harnesses of glyph-test and
-glyph-monorepo-test, which keep older releases as controls — can speak only the
+the preflight, one dispatch per ref in the live-fire harnesses of glyph-livefire
+and glyph-monorepo-livefire, which keep older releases as controls — can speak only the
 channel every such revision shares. No revision has ever carried the flag
 (`git log --all -S error-file -- '*.go'` finds no commit): each refuses it as
 unknown at exit `2`, and the sieve recovers exactly one envelope from each
@@ -5873,7 +5877,7 @@ fallback quotes no glyph output, so nothing author-supplied reaches it.
 `!cancelled()` rather than `always()`: a run cancelled by a newer push must not
 write over that push's comment. Before, the upsert was skipped with the failed
 step, and the comment a previous green push posted kept that push's verdict
-beside a red head (glyph-test run 37306205001, 2026-10-05: compose `failure`,
+beside a red head (glyph-livefire run 37306205001, 2026-10-05: compose `failure`,
 upsert `skipped`).
 
 **The verdict upsert writes the first marker comment a bot wrote, across every
@@ -5888,12 +5892,12 @@ double of gh keyed on the endpoint and flags the step hands it; mutation rows
 by the marker on a comment a bot wrote, the first across every page, and hands
 that one id to one write. Anyone who can comment can type the marker, and the
 job's token edits what they wrote: the v6.1.0 reusable replaced a person's
-marker comment with its verdict (glyph-test-2 #12, run 41816989920).
-`gh api --paginate --jq` runs its filter once per page, so markers on two pages
-answer two lines, and gh refuses the PATCH URL they make; `--paginate` asks for
-100 a page, so that is a pull past 100 comments (glyph-test-2 #11 at 104, one
-push: the v6.1.0 step died on run 41817273095, this one edited its sticky on run
-41817272657 and left three person-typed markers alone). gh refuses `--slurp`
+marker comment with its verdict (measured 2026-11-04 on a since-deleted
+harness). `gh api --paginate --jq` runs its filter once per page, so markers on
+two pages answer two lines, and gh refuses the PATCH URL they make;
+`--paginate` asks for 100 a page, so that is a pull past 100 comments (on that
+harness, a pull with 104 comments, one push: the v6.1.0 step died, and this one
+edited its sticky and left three person-typed markers alone). gh refuses `--slurp`
 beside `--jq`, hence the pipe into `jq`, and refuses it without `--paginate`;
 the step's `pipefail` is what keeps a refused connection from reading as "no
 comment yet": gh prints `[]` and exits 1, and jq answers empty and exits 0. The
@@ -5903,7 +5907,8 @@ listing is the pull's issue comments, `issues/{n}/comments` —
 **The verdict job's own `if:` is the only guard on the event.** (the condition
 pinned by `TestPRVerdictJobRunsOnlyOnASameRepoPull`; mutation row
 `pr-verdict-job-runs-outside-a-same-repo-pull`) A push-triggered caller reports
-the job skipped with no step run (glyph-test-2 run 41809789871), so nothing
+the job skipped with no step run (measured 2026-11-04 on a since-deleted
+harness), so nothing
 inside the job can refuse one.
 
 **`lint.yml`'s two steps judge one pull together.** (pinned by
@@ -5915,11 +5920,12 @@ inside the job can refuse one.
 `squash-title-step-swallows-the-verdict`) The title step runs behind a red range
 step (`if: ${{ !cancelled() && github.event_name == 'pull_request' }}`), so a
 pull failing both carries both findings in one red run, §3's rule for a range,
-and the job is red when either step is: on glyph-test-2 both red, range red
-beside a green title and range green beside a red title all conclude `failure`,
-both green `success` (#8 through #11, 2026-11-04). A push has no title to judge,
-and the step reports skipped (run 41816914586). Skipped behind a red range, the
-title's finding waited for the commits to go green (run 41809643056).
+and the job is red when either step is: on a since-deleted harness, the job
+concludes `failure` with both steps red, with the range red beside a green title
+and with the range green beside a red title, and `success` with both green (four
+pulls, 2026-11-04). A push has no title to
+judge, and the step reports skipped (the same day). Skipped behind a red range,
+the title's finding waited for the commits to go green (the same day).
 
 **The pull title goes unjudged only where it is measured not to land.** (pinned
 by `TestLintPRTitle`; mutation rows `lint-pr-title-counts-merge-commits` and
@@ -5933,15 +5939,16 @@ every other count the title is judged: two or more land the title, and for none
 exemption, which rests on a measurement, does not reach it; nor can a listing of
 250 commits, where GitHub truncates it, establish exactly one, so there the
 title is judged at any count and its refusal claims no count. The pull's own
-count is not that number: on glyph-test-2 #27 (2026-11-24) one authored commit
-plus the `Merge branch 'main'` that update-branch added landed the commit's
-subject, while `gh pr view --json commits` and REST `.commits` both said 2; #28,
-the same pull rebased by update-branch to one commit, landed its subject too. A
-merge commit whose second parent is not the base is unmeasured and left out by
-the same rule. The step re-fires when the count moves: a second commit pushed
-(#29) and a force-push back to one (#30) each re-ran the workflow. Judging every
-title instead was rejected: it reds a single-commit pull over a title that never
-lands, §7's reason against failing over what the fleet cannot act on.
+count is not that number: on a since-deleted harness (2026-11-24) one authored
+commit plus the `Merge branch 'main'` that update-branch added landed the
+commit's subject, while `gh pr view --json commits` and REST `.commits` both
+said 2; a second pull, set up like the first but rebased by update-branch to one
+commit, landed its subject too. A merge commit whose second parent is not the
+base is unmeasured and left out by the same rule. The step re-fires when the
+count moves: in two more pulls on that harness, a second commit pushed and a
+force-push back to one each re-ran the workflow. Judging every title instead was
+rejected: it reds a single-commit pull over a title that never lands, §7's
+reason against failing over what the fleet cannot act on.
 
 **`lint.yml` swallows exit 3 on its annotate-only push arm alone.** Two
 behaviours of the shipped workflows are contract, not implementation detail.
@@ -5974,7 +5981,7 @@ which is exactly what `next` hands the caller and what a pre-verdict artefact
 cannot carry. And the premise the request rested on — that an unpublished draft
 cannot be found by tag, so a caller needs the release id — is false in gh: the
 REST `releases/tags/<tag>` lookup 404s on a draft, and gh falls back to the
-listing. Measured on glyph-test's `v2.0.0` draft, 2026-09-10: upload,
+listing. Measured on glyph-livefire's `v2.0.0` draft, 2026-09-10: upload,
 `--clobber` replace and `gh release delete-asset` each resolved the draft by
 tag. A `release-id` output is the withheld URL by another name and is refused
 for the same reason (`TestReleaseOutputsNeverExposeTheDraftURL`).
@@ -5988,16 +5995,16 @@ own grant is not enough, because a reusable can only downgrade the caller's
 token. Under a `release.yml` that declared `contents: write` and nothing else,
 as v7.0.0's does, a private caller that granted `pull-requests: read` on its
 own ran with a token of `Contents: write` and `Metadata: read` (zmk-hid-host
-run 34456351039 at v3.2.0, 2026-09-10; run 46585881490 at v7.0.0 in
-glyph-private-test, a private scratch repository, 2026-12-01). With
+run 34456351039 at v3.2.0, 2026-09-10; a private scratch repository at
+v7.0.0, 2026-12-01). With
 `pull-requests: read` declared, the same caller's token carries
 `PullRequests: read` and the walk reads a squash-merged pull's commits
-(glyph-private-test run 46585877394;
+(the private scratch repository, 2026-12-01;
 `TestReleaseDeclaresThePullReadItsWalkMakes`, mutation row
 `release-reusable-declares-no-pull-read`). The price: a caller granting
 `contents: write` alone, which is README's caller through v7.0.0, dies as
 `startup_failure` at a pin whose reusable declares `pull-requests: read`
-(glyph-private-test run 46585725126). A caller may grant more than its
+(the private scratch repository, 2026-12-01). A caller may grant more than its
 reusable declares, so it can add the grant under its current pin, before the
 pin moves. `workflow-caller-permissions` (§7) names a caller that grants less
 than `release.yml` declares once the caller pins a release above v7.0.0. At or
@@ -6015,11 +6022,11 @@ defect the declaration removes. The second is a composite release action,
 whose steps run in the calling job. It would be a second release integration,
 while the ref guard, the build and the outputs live in the reusable alone. The
 third is declaring no `permissions:` at all, so that the caller's grants pass
-through, which they do (glyph-private-test run 46586233765). The declaration
+through, which they do (the private scratch repository, 2026-12-01). The declaration
 caps what the reusable's steps hold, whatever the caller grants; those steps
 include third-party actions and the caller's build script. Without a
 declaration, a caller that does not grant `pull-requests: read` starts and
-exits 4 at run time (run 46586238022). That happens on a private repository
+exits 4 at run time (the private scratch repository, 2026-12-01). That happens on a private repository
 alone, where no harness runs and where `workflow-caller-permissions` has no
 declaration to judge the caller by.
 
@@ -6048,7 +6055,7 @@ self-repository reference, `uses: $/.github/actions/install` — NOT the full
 `owner/repo/path@tag` form, and NOT a workspace-relative `./…`. Inside a
 reusable workflow `$/` resolves to the repository the WORKFLOW FILE lives in,
 glyph, at the commit the caller pinned, with no checkout (GitHub changelog
-2026-07-30; runner 2.336.0+; measured on glyph-test #135, 2026-10-27: the
+2026-07-30; runner 2.336.0+; measured on glyph-livefire #135, 2026-10-27: the
 verdict job downloaded `akira-toriyama/glyph@<the pinned sha>` and ran the
 action from it). A `./…` resolves against the CALLER's workspace instead, never
 the reusable's own repo, which is why the reusables once checked glyph's tree
@@ -6149,7 +6156,7 @@ repository's patterns can classify on `main`, that a caller pins a concrete tag.
 When one of those drifts nothing turns red — the workflows are green and the
 verdict is simply computed over a repository that no longer matches the model.
 The 2026-07-21 fleet measurement found 31 of 34 non-archived repos allowing
-merge commits and rebase merges, and `glyph-test` sitting on
+merge commits and rebase merges, and `glyph-livefire` sitting on
 `squash_merge_commit_title = PR_TITLE` /
 `squash_merge_commit_message = PR_BODY`; nothing detected either until a human
 ran `gh api` by hand. `doctor` is the machine-checkable half of that, and the
@@ -6352,7 +6359,7 @@ GitHub Actions was measured running is read as the one it is: the key plain,
 quoted or explicit (`? uses`); the value plain, quoted, a block scalar or an
 entry of a flow mapping on one line or several; behind an anchor or a tag; an
 alias, resolved to its anchor and reported at the `uses` key that runs it
-(glyph-test-2 PRs #32 to #35, 2026-11-24, each at step and at job level;
+(four pulls on a since-deleted harness, 2026-11-24, each at step and at job level;
 `TestScanUsesReadsEverySpellingTheParserDoes`). The scan's trap is that a
 `uses:`-shaped line need not be an executing step: every reusable ships a
 COMMENTED caller stub containing `uses:` and a version that is never the live
@@ -6398,7 +6405,8 @@ v7.0.0 and is `4` now.
 **Doctor's parser is not GitHub's, and the one difference measured is the merge
 key.** The two are different programs. On the spellings above they read the same
 files alike; they part on one: Actions refused a merge key `<<` at job and at
-step level, in block and in flow form (PR #35), where the YAML parser tags a
+step level, in block and in flow form (measured 2026-11-24 on a since-deleted
+harness), where the YAML parser tags a
 plain `<<` and merges nothing into the node tree. Doctor merges nothing either.
 The pin scan needs no rule for it — a `uses` a merge key would hand a job is
 read where it is written, at its anchor — and the caller checks answer
@@ -6408,7 +6416,8 @@ read differently is the limit of this design, and no test here holds it.
 
 **A `uses` value is read with each run of whitespace as one space, and
 whitespace inside its ref is a failure of its own.** A literal block scalar
-(`uses: |`) keeps a trailing line break that Actions drops (PR #32), so the ends
+(`uses: |`) keeps a trailing line break that Actions drops (measured 2026-11-24
+on a since-deleted harness), so the ends
 of the value carry no whitespace when it is judged, and a line break inside it
 is a space, which keeps a Details line one line (mutation row
 `doctor-pin-scan-keeps-the-line-break-of-a-literal-block-uses`). A ref that
@@ -6510,8 +6519,8 @@ pin check's own documented trade, made for the same reason).
 **A caller omitting an input its reusable marks required ⇒ fail
 (`workflow-caller-inputs`).** The other member of the same startup-death class,
 and the quieter one: GitHub surfaces NO error anywhere for it — not in the run,
-not in the check suite, not in the API (measured, glyph-test3 2026-08-26: three
-pushes, three silent `startup_failure`s). The required-set is a table mirroring
+not in the check suite, not in the API (measured 2026-08-26 on a since-deleted
+harness: three pushes, three silent `startup_failure`s). The required-set is a table mirroring
 the shipped reusables' `workflow_call.inputs`, held lockstep by test exactly as
 the permissions table is — empty since `install-notes` became optional after
 v6.1.0, so the check's judging is kept live by a fixture table in its tests.
@@ -6538,11 +6547,11 @@ names the pair before the push.
 **The artifact check names an input by its value, not its key.** The value, not
 the key, because the reusable asks `inputs.app != '' || inputs.binary != ''`: an
 input with no value or an empty quoted one is `""` at run time and is not named
-(a key-presence check failed a caller the reusable ran green;
-glyph-monorepo-test-2 runs 42450511719, `binary: ""`, and 43678383110, a bare
-`binary:`), and so is YAML null spelled out — `~`, `null`, `Null`, `NULL`
-unquoted (runs 43689418881, 43689421291 and 43690575673; quoted, each is a
-string and is named, run 43690585767; mutation rows
+(a key-presence check failed a caller the reusable ran green on a since-deleted
+packages harness: `binary: ""` on 2026-11-08 and a bare `binary:` on
+2026-11-15), and so is YAML null spelled out — `~`, `null`, `Null`, `NULL`
+unquoted (measured 2026-11-15; quoted, each is a string and is named; mutation
+rows
 `doctor-caller-artifact-fails-an-empty-input` and
 `doctor-caller-artifact-fails-a-spelled-null`).
 
@@ -6565,9 +6574,9 @@ name `binary`, and a flow-mapped `write-all` caller failed as granting nothing.
 matching is.** GitHub hands a reusable the value under a `with:` key that spells
 an input's name in any case. `Binary: probe` reached `release.yml@v8.0.0` as
 `binary`, and the reusable refused the run on a repository that declares
-`[[packages]]` (glyph-monorepo-test-3 run 48254418990); `Install-Notes: x`
-satisfied a required `install-notes` (glyph-test run 48281181866; both measured
-2026-12-09). Matching the key as written, the artifact check passed the first
+`[[packages]]` (on a since-deleted packages harness); `Install-Notes: x`
+satisfied a required `install-notes` (glyph-livefire run 48281181866; both
+measured 2026-12-09). Matching the key as written, the artifact check passed the first
 caller at exit `0` (measured at `53bc306`). Matched as written, the key also
 made the inputs check fail the second caller for a reusable that requires
 `install-notes`, though GitHub starts that caller. No reusable requires an
@@ -6575,7 +6584,7 @@ input today, so no released doctor printed that failure. The reader the two
 checks share therefore keys each entry of `with:` by its name in lower case,
 and a Details line names the key as the caller spelled it. One input under two
 spellings is that input written twice: GitHub refused such a file (`'Binary' is
-already defined`, glyph-test run 48281164971), and doctor grades every entry,
+already defined`, glyph-livefire run 48281164971), and doctor grades every entry,
 as it does for any key written twice (`TestCallerArtifactOutcomes`,
 `TestCallerInputsOutcomes`, `TestJobWithReadsEveryFormYAMLDoes`; mutation row
 `doctor-caller-with-matches-an-input-by-the-case-of-its-key`).
@@ -6583,7 +6592,7 @@ as it does for any key written twice (`TestCallerArtifactOutcomes`,
 **Every other key or permission value a workflow check reads is matched as
 written, because GitHub refuses it in another case.** GitHub named each of
 `With`, `Uses`, `Permissions`, a scope written `Contents` and the scalar
-`Read-All` an unexpected value and refused the workflow file (glyph-test runs
+`Read-All` an unexpected value and refused the workflow file (glyph-livefire runs
 48281168153, 48281171287, 48281174010, 48281176006 and 48281179691,
 2026-12-09). `contents: Read` failed the run before any job (run 48281177983).
 GitHub runs nothing from such a file, so a `Uses` that doctor reads as no
@@ -6629,8 +6638,9 @@ mutation rows
 **A `with:` value is graded as the scalar YAML reads; one the checkout does not
 hold is `unknown`.** The value is the parser's: a comment is no part of it
 wherever it sits — under `binary: # which tool` the next line is the value, and
-read behind the comment it passed a caller the reusable refused (run
-43689423925, `TestJobWithHandsTheValueYAMLReads`) — a block scalar's value is
+read behind the comment it passed a caller the reusable refused (measured
+2026-11-15 on a since-deleted packages harness;
+`TestJobWithHandsTheValueYAMLReads`) — a block scalar's value is
 its text, and an alias is its anchor's node. Empty is YAML null (the absent
 value and the four spellings measured, which are the plain scalars the parser
 resolves to `!!null`) or an empty string. `unknown`, the grade both other caller
@@ -6665,8 +6675,8 @@ and confirmed with an independent YAML parser by the ruling's review),
 requiring `app` at v0.8.0 and `install-notes` after v6.1.0 — a repository whose
 release is the notes has nothing to install, and the placeholder footer it had
 to pass to satisfy the input was the first thing a README-only adopter tripped
-on (glyph-test-2, 2026-11-04; an empty input reaches `release` as an empty
-`--footer-file`, for which it appends nothing,
+on (measured 2026-11-04 on a since-deleted harness; an empty input reaches
+`release` as an empty `--footer-file`, for which it appends nothing,
 `TestReleaseEmptyFooterAppendsNothing`). `release.yml` gained
 `pull-requests: read` after v7.0.0 (§6, "`release.yml` declares
 `pull-requests: read`, and every caller grants it").

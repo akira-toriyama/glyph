@@ -214,8 +214,8 @@ func (w Walker) lineFromLatest(ctx context.Context, cfg *config.Config, p config
 // for a line that can take one (baselineOn), after the walk has said it
 // proceeds without it: a line whose first change is the root commit gets
 // the single line's sentence, since "the commit before" does not exist
-// (t-vc5w, measured 2026-11-04 on glyph-monorepo-test-2, both lines added by
-// the root commit), and a line whose first change lies at or past a shallow
+// (t-vc5w, measured 2026-11-04 on a since-deleted packages harness whose root
+// commit added both lines), and a line whose first change lies at or past a shallow
 // clone's boundary is told so, since the commit before a change the clone
 // cannot read is not in it either. Past the cap the caller's escape is built
 // from the same two lists (Escape): every line the refusal fires for has a

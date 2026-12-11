@@ -157,13 +157,14 @@ func TestScanUsesReadsNoReferenceOutsideAUsesValue(t *testing.T) {
 // reading: every row is one workflow whose uses keys, on the lines named, each
 // run a glyph reference off @main, and each must be read as that — a moving
 // ref, at its uses key's line. The first block is the ten spellings GitHub
-// Actions was measured running (glyph-test-2 PR #32, 2026-11-24), the n and c
-// rows the ones measured in PRs #33 and #34 (an anchor, a tag, an alias, an
-// explicit key, a value on the line after its key), the anchored job and step
-// PR #35's. Every row after the first block was could-not-run or zero
-// references under the line reader this replaced (t-tv6g): the w, L, x, t and K
-// rows are the quotes, escapes and line breaks its scanner misjudged, L1 and
-// L2 the two that still answered zero references at v7.0.0.
+// Actions was measured running in one pull (2026-11-24, on a since-deleted
+// harness), the n and c rows the ones measured in the next two pulls (an
+// anchor, a tag, an alias, an explicit key, a value on the line after its
+// key), the anchored job and step the fourth pull's. Every row after the
+// first block was could-not-run or zero references under the line reader
+// this replaced (t-tv6g): the w, L, x, t and K rows are the quotes, escapes
+// and line breaks its scanner misjudged, L1 and L2 the two that still
+// answered zero references at v7.0.0.
 func TestScanUsesReadsEverySpellingTheParserDoes(t *testing.T) {
 	const step = "akira-toriyama/glyph/.github/actions/install@main"
 	const job = "akira-toriyama/glyph/.github/workflows/lint.yml@main"

@@ -18,7 +18,7 @@ import (
 
 // This file pins the packages walk (DESIGN §4.1): a repository declaring two
 // lines, haiku/ and curry/, each with its own tag, and the property the
-// live-fire harness glyph-monorepo-test exists to prove — a pull that
+// live-fire harness glyph-monorepo-livefire exists to prove — a pull that
 // touches both modules with a ^ in one and a ~ in the other moves the two
 // lines differently, and a squash merge never loses which of the pull's
 // commits touched which module.
@@ -564,7 +564,7 @@ func TestLintRangePackagesJudgesTheDiff(t *testing.T) {
 	}
 
 	// The = is placed by its files: on curry's line, moving nothing — the
-	// shape glyph-monorepo-test's e2e fires as live ammunition.
+	// shape glyph-monorepo-livefire's e2e fires as live ammunition.
 	code, stdout, stderr := runGlyph(t, "bump", "--range", retag+"~1.."+retag, "--json")
 	if code != 1 {
 		t.Fatalf("bump over the (haiku)= on a curry file exited %d, want 1 (every line none)\nstdout: %s\nstderr: %s", code, stdout, stderr)

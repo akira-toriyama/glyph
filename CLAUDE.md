@@ -102,23 +102,30 @@ a broken local gate never looks like a verdict.
     the exit code (fleet-preflight.sh's `probe_lint` comment says why), and the bump probe runs `--since-tag`, the walk
     `release.yml` actually performs, not `--range` (the script's header, at its `bump` probe,
     says where they disagree).
-- Fire live ammunition in **`glyph-test`** — it is this repo's permanent live-fire harness
-  (user-ratified 2026-08-27), so real PRs, releases and force-pushed branches there are fair
-  game. Do not wipe its history or tags: `e2e-v2.yml` and `livefire.yml` reference old tags
-  as frozen coordinates, and the rollout runbook names it as the canary.
-- Fire **packages** ammunition in **`glyph-monorepo-test`** (created 2026-09-10, the same
-  standing as glyph-test). Its README lists its lines, what each workflow does and the pulls
-  and merge commit that are frozen; do not rewrite them.
+- Fire live ammunition in **`glyph-livefire`** — it is this repo's permanent live-fire
+  harness (user-ratified 2026-08-27), so real PRs, releases and force-pushed branches there
+  are fair game. Do not wipe its history or tags: `e2e-v2.yml` and `livefire.yml` reference
+  old tags as frozen coordinates, and the rollout runbook names it as the canary.
+- Fire **packages** ammunition in **`glyph-monorepo-livefire`** (created 2026-09-10, the same
+  standing as glyph-livefire). Its README lists its lines, what each workflow does and the
+  pulls and merge commit that are frozen; do not rewrite them.
+- Fire nothing in **`glyph-test`** or **`glyph-monorepo-test`**: they are worked examples of
+  adopting glyph, and a probe pull, an e2e run or a throwaway release there stays in the
+  record a reader studies. The two live-fire harnesses carried these names until 2026-12-10:
+  when a task body, a commit message or a pull request written before that day cites a pull
+  or run of `glyph-test`, look for that pull or run in `glyph-livefire`, and for a pull or
+  run of `glyph-monorepo-test` in `glyph-monorepo-livefire`.
 - Patch both harnesses first when a change narrows the `glyph.toml` schema — a frozen
   coordinate carries the `glyph.toml` of its day, so the change reds both walk tiers until
-  each harness edits its frozen copy (glyph-test#130, glyph-monorepo-test#43) — and dispatch
-  e2e from main, because the drafts tiers write.
-- Never delete the archived harnesses **`glyph-test-2`** and **`glyph-monorepo-test-2`**, and
-  never give their names to new repositories: DESIGN.md, tests and the mutation ledger cite
-  the archived harnesses' pulls and runs as evidence
-  (`git grep -l -e glyph-test-2 -e glyph-monorepo-test-2` lists the files). On 2026-12-08 a
-  session agreed to delete both and recreate them under the same names before it had counted
-  those citations.
+  each harness edits its frozen copy (glyph-livefire#130, glyph-monorepo-livefire#43) — and
+  dispatch e2e from main, because the drafts tiers write.
+- In DESIGN.md, code, tests and the mutation ledger, cite no repository made to test glyph
+  except the worked examples and the live-fire harnesses. Write a measurement taken on any
+  other as a dated fact — `measured 2026-11-04 on a since-deleted harness` — without its name
+  or its pull, run and commit numbers. Run a check that needs an empty repository in a
+  throwaway repository, and delete it when the epic that made it closes. Why: the four
+  harnesses deleted on 2026-12-10 were cited by name on 108 lines here, and each of
+  those lines had to be rewritten (t-16dz).
 
 ## Generated and pinned data — regenerate, never hand-edit
 

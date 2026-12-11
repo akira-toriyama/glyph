@@ -295,8 +295,9 @@ func prePushRun(ctx context.Context, args []string) error {
 	// may be to it, so the line gives no reason, the next warning gives the
 	// cause, and the consequence is named for both kinds of branch: on the
 	// default branch the lint caller's push arm only annotates, and what
-	// refuses the commit is the release walk (measured on glyph-test-3, lint
-	// run 48264253516 green beside release run 48264253340 at exit 3; t-fxw8).
+	// refuses the commit is the release walk (measured 2026-12-09 on a
+	// since-deleted harness: the lint run green beside the release run at
+	// exit 3; t-fxw8).
 	reason, later := " off the default branch", "the commit-lint job will reject them"
 	if defaultBranch == "" {
 		reason, later = "", "the commit-lint job will reject them on a pull request, and on the default branch the release walk refuses them on every release until a release tag is cut at or past them"

@@ -12,7 +12,7 @@ package github
 // while staying green.
 //
 // Gated on GLYPH_LIVE_REPO (an owner/name sandbox the token may write to —
-// the fleet's is akira-toriyama/glyph-test) and skipped everywhere else, so
+// the fleet's is akira-toriyama/glyph-livefire) and skipped everywhere else, so
 // `go test ./...` stays hermetic. No build tag: an env-gated t.Skip keeps the
 // file compiling in every ordinary run, so it cannot rot the way tagged files
 // do. It runs on a schedule from the sandbox repo, not from glyph's PR CI —

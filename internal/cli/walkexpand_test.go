@@ -925,7 +925,7 @@ func TestSinceTagRebaseMergeUsesOnMainSHAs(t *testing.T) {
 // The two tests below are the shapes that break "a listing is either ALL
 // verbatim or ALL rewritten" — the reading under which the alignment would run
 // only when nothing had been placed under its own sha (t-7h15). Both were
-// measured against the real API on akira-toriyama/glyph-test before they were
+// measured against the real API on akira-toriyama/glyph-livefire before they were
 // written here, because the premise is GitHub's behaviour and not glyph's: a
 // closed loop of fixtures would have agreed with whatever the code assumed.
 
@@ -934,7 +934,7 @@ func TestSinceTagRebaseMergeUsesOnMainSHAs(t *testing.T) {
 // A stacked pull request carries its base pull's commits, and GitHub computes the
 // listing against a STORED base sha rather than re-deriving it — so when the base
 // pull lands through the merge button, its commit is on main under its own sha
-// AND still in the stacked pull's listing (measured: glyph-test#28 kept listing
+// AND still in the stacked pull's listing (measured: glyph-livefire#28 kept listing
 // ed1bd9e after #27 merged it verbatim). Rebase-merge the stacked pull and the
 // listing is half placeable by ancestry, half only by alignment.
 //
@@ -991,7 +991,7 @@ func TestSinceTagStackedRebaseMergePlacesTheRewrittenHalf(t *testing.T) {
 //
 // "Merge branch 'main' into <topic>" is an ordinary thing to have on a branch,
 // GitHub lists that merge commit with the pull's own commits, and it PERMITS
-// rebase-merge over it — measured on glyph-test#26: three listed commits, two
+// rebase-merge over it — measured on glyph-livefire#26: three listed commits, two
 // landed, merge_commit_sha naming the last of the two. Counting the merge commit
 // into the alignment window therefore made the length wrong, and the alignment
 // was abandoned WHOLE, taking the two entries it could have placed with it. The

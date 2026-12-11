@@ -45,7 +45,7 @@ func apiCommitBy(sha, login, name, message string) string {
 // apiMergeCommit renders a listing entry with TWO parents — the "Merge branch
 // 'main' into <topic>" commit a branch acquires the moment its author pulls the
 // base in. GitHub lists it beside the pull's own commits (measured against the
-// real API: akira-toriyama/glyph-test#26 listed three, of which this was one),
+// real API: akira-toriyama/glyph-livefire#26 listed three, of which this was one),
 // and a rebase does not replay it, so it is the one listed shape that can have
 // no landing site at all.
 func apiMergeCommit(sha, message string) string {

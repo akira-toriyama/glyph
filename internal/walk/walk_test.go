@@ -201,7 +201,7 @@ func TestSinceReadsThroughItsPortsUnderPackages(t *testing.T) {
 // reach the walk through, so the row holds the whole path: the record carries
 // no address (gitsource's logFormat) and NoteCommits reads none. The
 // addresses are the shape GitHub's own noreply writes, with an id that is not
-// the login's: measured on glyph-test-2 (2026-11-04),
+// the login's: measured 2026-11-04 on a since-deleted harness,
 // `92862731+refute-a3-nonexistent-zz@users.noreply.github.com` is attributed
 // by GitHub to the account the id names and `9999999999+akira-toriyama@…` to
 // nobody, so the login in the address is text anyone can type (mutation row

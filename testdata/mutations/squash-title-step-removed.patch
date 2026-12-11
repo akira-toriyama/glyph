@@ -1,11 +1,11 @@
 diff --git a/.github/workflows/lint.yml b/.github/workflows/lint.yml
-index b02b4c3..b8112e0 100644
+index 05a7ee2..75f2370 100644
 --- a/.github/workflows/lint.yml
 +++ b/.github/workflows/lint.yml
 @@ -279,34 +279,3 @@ jobs:
        # either step's exit. A push has no title to judge. Skipped with the range,
        # the title's finding stayed unseen until the commits went green
-       # (glyph-test-2 run 41809643056).
+       # (measured 2026-11-04 on a since-deleted harness).
 -      - name: Lint the squash title
 -        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
 -        env:

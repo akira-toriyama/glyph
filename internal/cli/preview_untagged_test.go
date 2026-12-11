@@ -16,8 +16,9 @@ import (
 // says its absence of, and what a shallow checkout is allowed to claim.
 
 // rootLinesRepo is NewTwoLineRepo folded into ONE root commit: haiku/ and
-// curry/ are both added by the root (glyph-monorepo-test-2's shape), so no
-// commit precedes either line's first change and no baseline can be named.
+// curry/ are both added by the root (the shape of a since-deleted packages
+// harness, measured 2026-11-04), so no commit precedes either line's first
+// change and no baseline can be named.
 func rootLinesRepo(t *testing.T) (dir, root string) {
 	t.Helper()
 	dir = testutil.NewTwoLineRepo(t)

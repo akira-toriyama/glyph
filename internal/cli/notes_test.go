@@ -545,8 +545,9 @@ func TestNotesRequiresRange(t *testing.T) {
 // line pages anyone: the fleet-shaped noreply address (GitEnv's) renders its
 // author by name, plain, exactly as a personal address does — the login the
 // address spells is typed by whoever configured git, and GitHub attributes
-// the commit by the id beside it (glyph-test-2, 2026-11-04: an address
-// spelling a nonexistent login was attributed to the account the id named).
+// the commit by the id beside it (measured 2026-11-04 on a since-deleted
+// harness: an address spelling a nonexistent login was attributed to the
+// account the id named).
 // "Saleh" is handle-shaped and is github.com/larrasket, so rendered by shape
 // it paged a stranger; the at-sign goes with the mention a name cannot make
 // (mutation rows noreply-address-trusted-as-identity,

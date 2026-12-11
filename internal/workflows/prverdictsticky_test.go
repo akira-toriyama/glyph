@@ -62,14 +62,15 @@ func commentPages(t *testing.T, pages ...[]ghComment) string {
 // naming the call it was handed. The pull's issue comments are listing, the pages
 // `gh api --paginate --slurp` prints; a read of them exits lookupExit; a write
 // copies the body it is handed to sent. Each answer is gh 2.96.0's, measured on
-// glyph-test-2 (2026-11-04 and 2026-11-08): --slurp prints one array of the pages
-// and is refused without --paginate or beside --jq; --paginate --jq runs the filter
-// on each page alone; --paginate alone prints the pages' arrays as one; a read
-// without --paginate answers the first page alone, with or without --jq (30 of
-// #11's 104 comments); a read that fails exits 1 and prints its pages raw whatever
-// the flags — `[]` under --slurp and nothing otherwise on a refused connection, the
-// error body on a 404; pulls/{n}/comments holds none on these pulls (0 beside #11's
-// 104 issue comments); and an argument holding a newline never reaches the wire.
+// a since-deleted harness (2026-11-04 and 2026-11-08): --slurp prints one array of
+// the pages and is refused without --paginate or beside --jq; --paginate --jq runs
+// the filter on each page alone; --paginate alone prints the pages' arrays as one;
+// a read without --paginate answers the first page alone, with or without --jq (30
+// of a pull's 104 comments); a read that fails exits 1 and prints its pages raw
+// whatever the flags — `[]` under --slurp and nothing otherwise on a refused
+// connection, the error body on a 404; pulls/{n}/comments holds none on these
+// pulls (0 beside that pull's 104 issue comments); and an argument holding a
+// newline never reaches the wire.
 func writeUpsertGH(t *testing.T, stubs, log, sent, slug, pull, listing string, lookupExit int) {
 	t.Helper()
 	comments := filepath.Join(filepath.Dir(stubs), "issue-comments.json")
@@ -145,7 +146,7 @@ jq -c "$pick" "$pages"
 // is refreshed on every push (DESIGN §6): a push whose verdict did not compute
 // replaces the previous verdict with the workflow's own short body, because a
 // skipped upsert left the verdict an earlier green push posted beside a red
-// head — measured on glyph-test run 37306205001 (2026-10-05: compose failure,
+// head — measured on glyph-livefire run 37306205001 (2026-10-05: compose failure,
 // upsert skipped). The computed verdicts are the positive control: they prove
 // the stub's lookup and writes are the step's, so a fallback elsewhere is the
 // step's choice and not the harness's.
@@ -154,7 +155,7 @@ func TestPRVerdictCommentNeverOutlivesARedPush(t *testing.T) {
 	script := extractRun(t, repoFile(t, filepath.FromSlash(prVerdictWorkflow)), upsertStep)
 
 	const (
-		slug      = "akira-toriyama/glyph-test"
+		slug      = "akira-toriyama/glyph-livefire"
 		headSHA   = "800189d4c0ffee00000000000000000000000001"
 		runID     = "37306205001"
 		composed  = preview.Marker + "\nthe verdict glyph composed at this head\n"
@@ -289,7 +290,7 @@ func TestPRVerdictCommentNeverOutlivesARedPush(t *testing.T) {
 // see: that the runner reaches the upsert at all when the compose step failed,
 // and hands it the compose step's outcome and the pull's head. A step with no
 // `if:` runs only while every step before it succeeded — the skip that kept a
-// stale verdict on glyph-test run 37306205001 — and `!cancelled()` rather than
+// stale verdict on glyph-livefire run 37306205001 — and `!cancelled()` rather than
 // `always()` keeps a cancelled run (a newer push superseding this one under the
 // caller's concurrency group) from writing over the newer push's comment.
 func TestPRVerdictUpsertRunsAfterAFailedCompose(t *testing.T) {
@@ -326,10 +327,10 @@ func TestPRVerdictUpsertRunsAfterAFailedCompose(t *testing.T) {
 // listings and reads which comment it writes. The lookup hands one id to one
 // write: the first comment a bot opened with the marker, across every page. A
 // person's comment opening with the marker is left alone — this job's token edits
-// it and the person's text is gone (glyph-test-2 run 41816989920, on #12). Markers
-// on two pages answered a --paginate --jq filter twice, and the two-line id made a
-// PATCH URL gh refuses (`net/url: invalid control character in URL`, rc 1, run
-// 41817273095, on #11 at 104 comments: --paginate asks for 100 a page). A lookup
+// it and the person's text is gone (measured 2026-11-04 on a since-deleted
+// harness). Markers on two pages answered a --paginate --jq filter twice, and the
+// two-line id made a PATCH URL gh refuses (`net/url: invalid control character
+// in URL`, rc 1, on a pull at 104 comments: --paginate asks for 100 a page). A lookup
 // that fails stops the step: read as "no comment yet", it posts a second sticky
 // comment. gh's two ways of failing print on stdout too, measured 2026-11-04: `[]`
 // on a refused connection, which jq answers empty and exit 0 so only pipefail holds
@@ -341,7 +342,7 @@ func TestPRVerdictStickyLookupAnswersOneBotComment(t *testing.T) {
 	script := extractRun(t, repoFile(t, filepath.FromSlash(prVerdictWorkflow)), upsertStep)
 
 	const (
-		slug   = "akira-toriyama/glyph-test-2"
+		slug   = "octo-org/octo-repo"
 		pull   = "5"
 		sticky = preview.Marker + "\nthe sticky verdict"
 	)
@@ -475,8 +476,9 @@ func TestPRVerdictStickyLookupAnswersOneBotComment(t *testing.T) {
 
 // TestPRVerdictJobRunsOnlyOnASameRepoPull pins the job's condition, the one thing
 // keeping this job off a fork's read-only token and off an event with no pull: a
-// push-triggered caller's job reports skipped with no step run (glyph-test-2 run
-// 41809789871). That skip is why the compose step carries no guard of its own: a
+// push-triggered caller's job reports skipped with no step run (measured
+// 2026-11-04 on a since-deleted harness). That skip is why the compose step
+// carries no guard of its own: a
 // check inside the job for an empty PR number cannot run on the only events that
 // lack one, and it reads as a loud refusal nobody would ever get.
 func TestPRVerdictJobRunsOnlyOnASameRepoPull(t *testing.T) {

@@ -202,7 +202,7 @@ func headlineOf(in Input, line bool) string {
 		// The level rises but the version does not: on 0.x a major steps the
 		// minor (DESIGN §3), so a `!` pull over a pending `^` lands exactly
 		// where the pending side already does. The escalates arm below drew
-		// that as "v0.4.0 → v0.4.0" (t-d0d9, measured on glyph-monorepo-test
+		// that as "v0.4.0 → v0.4.0" (t-d0d9, measured on glyph-monorepo-livefire
 		// #31). "raises major" stays — classification is version-blind and
 		// the breakingness must remain visible — and the sentence says the
 		// version holds, and why.
@@ -222,7 +222,8 @@ func headlineOf(in Input, line bool) string {
 // ranks none) or walked (a packages line a tagged sibling took the walk to
 // the whole history for). Drawn through the tagged arms, a walked line with
 // no tag read "travel/v0.0.0 → travel/v0.1.0" — a tag that does not exist
-// (t-1n1s, measured 2026-11-04 on glyph-monorepo-test-2). The level clauses
+// (t-1n1s, measured 2026-11-04 on a since-deleted packages harness). The level
+// clauses
 // are the tagged arms' own, so the two shapes differ only in how the version
 // is named. On a shallow checkout (Input.Shallow) no version is named at all
 // (shallowHeadline).

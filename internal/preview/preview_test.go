@@ -135,7 +135,7 @@ func TestHeadlineNeverNamesADraft(t *testing.T) {
 // version to itself.
 // On 0.x a major over a pending minor lands where the minor already does,
 // and the escalates arm rendered that as "v0.4.0 → v0.4.0" (t-d0d9,
-// measured 2026-09-26 on glyph-monorepo-test #31). The other rows are the
+// measured 2026-09-26 on glyph-monorepo-livefire #31). The other rows are the
 // positive control: there every higher level steps to a different version
 // and the escalates arm must still fire, as must the 0.x pairs over a patch.
 func TestHeadlineNeverEscalatesToTheSameVersion(t *testing.T) {

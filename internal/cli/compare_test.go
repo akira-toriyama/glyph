@@ -273,7 +273,7 @@ func TestCompareLinkNeedsATagBase(t *testing.T) {
 // TestCompareLinkNeedsAFullShaEnd: the right side is a full sha or the line
 // is not rendered. --target reaches the API verbatim as target_commitish,
 // which takes a branch too, and GitHub resolves a ref on the right when the
-// page is opened (measured 2026-10-05 on glyph-test: `compare/v2.0.1...main`
+// page is opened (measured 2026-10-05 on glyph-livefire: `compare/v2.0.1...main`
 // 200 at the branch's head) — so a published body linking `...main` lists
 // every later push, commits the release never shipped. An abbreviation is
 // held to the same rule: GitHub resolved one down to four digits the same
@@ -411,7 +411,7 @@ func TestCompareLinkNeedsNotes(t *testing.T) {
 // fragment and `%41` decodes to another ref. Each `/`-separated segment is
 // path-escaped, so a line's prefix keeps its slash and these are encoded;
 // GitHub decodes an encoded segment once, back to the tag (measured
-// 2026-10-05 on glyph-test, REST endpoint and page alike, with this test's
+// 2026-10-05 on glyph-livefire, REST endpoint and page alike, with this test's
 // tag on v2.0.1's commit: `compare/rel%281%29%2541%23x...<sha>` 200 with
 // v2.0.1's four commits; `%41` left bare 404 as `rel(1)A#x`; pasted verbatim
 // 404 as `main...rel(1)A`).
@@ -436,7 +436,7 @@ func TestCompareLinkEscapesTheBase(t *testing.T) {
 // merge base (a sha that reaches back past lines that did not need it) and
 // never a sibling's tag: a curry/ tag baselining haiku through the link is
 // the cross-line leak the walk itself refuses. Prefixed refs resolve on
-// GitHub (measured: t-v7f7 (6) on glyph-monorepo-test, curry/v1.1.0...<sha>
+// GitHub (measured: t-v7f7 (6) on glyph-monorepo-livefire, curry/v1.1.0...<sha>
 // 200).
 func TestReleasePackagesCompareLinkPerLine(t *testing.T) {
 	dir, _ := packagesRepo(t)

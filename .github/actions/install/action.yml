@@ -140,7 +140,7 @@ runs:
         # every release through v5.0.0 (GoReleaser's {{.Version}}), and it
         # stays installable: a reusable pinned at a SHA or branch takes its
         # binary from the glyph-version input, which names an already released
-        # tag (glyph-test's release.yml records a drill doing exactly that).
+        # tag (glyph-livefire's release.yml records a drill doing exactly that).
         # That .goreleaser.yaml now stamps {{.Tag}} is internal/workflows' to hold.
         stage="$RUNNER_TEMP/glyph-install"
         mkdir -p "$stage"

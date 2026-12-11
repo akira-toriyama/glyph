@@ -18,7 +18,7 @@ import (
 // every version as its FIRST release, pending side skipped or walked. Drawn
 // through the tagged arms, a walked line with no tag read "travel/v0.0.0 →
 // travel/v0.1.0" — a null floor spelled as a tag nobody cut (t-1n1s,
-// measured 2026-11-04 on glyph-monorepo-test-2 `preview --pr 2`, camp
+// measured 2026-11-04 by `preview --pr` on a since-deleted packages harness, camp
 // tagged and travel not). Each tagged arm has its untagged twin here, and a
 // null floor is never spelled out. The nothing-moves sentence is the one
 // place the bare line and a packages line differ: the bare line's absence

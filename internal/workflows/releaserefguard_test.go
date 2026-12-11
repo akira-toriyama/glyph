@@ -77,7 +77,7 @@ func TestReleaseRefGuardWritesFromTheDefaultBranchOnly(t *testing.T) {
 // with both variables empty.
 //
 // `github.event.repository.default_branch` is the same expression lint.yml's
-// push arm compares against, and it was measured on 2026-08-11 (glyph-test's
+// push arm compares against, and it was measured on 2026-08-11 (glyph-livefire's
 // ref-probe, dispatched from main and from a topic branch) to survive a
 // workflow_dispatch payload, not just the push payload lint.yml sees. That
 // measurement is why the guard reads the event instead of paying an API

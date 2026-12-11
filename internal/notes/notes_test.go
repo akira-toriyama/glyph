@@ -478,7 +478,7 @@ title = "Fixes"
 // TestRenderLineNeverMentionsACoauthor is the t-39fy rule inherited at its
 // second site. A co-author address establishes no identity glyph can verify,
 // so a display name shaped like a handle must render as text and page nobody
-// — and glyph-test's own history proves the shape is reachable: every
+// — and glyph-livefire's own history proves the shape is reachable: every
 // Co-authored-by address in the fleet is either off GitHub's noreply host or
 // a [bot] login, so NO credit can ever be a live mention.
 func TestRenderLineNeverMentionsACoauthor(t *testing.T) {

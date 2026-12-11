@@ -14,7 +14,7 @@ import (
 //
 // releaseBodyMaxChars was measured 2026-08-11 against api.github.com, the
 // internal/markdown way — ask the real system and keep the method beside the
-// number: POST /repos/akira-toriyama/glyph-test/releases with a 125000-char
+// number: POST /repos/akira-toriyama/glyph-livefire/releases with a 125000-char
 // body → 201 created; 125001 → 422 "body is too long (maximum is 125000
 // characters)"; 124999 ASCII plus one 2-byte rune — 125000 CHARS, 125001
 // BYTES — → 201. So the unit is characters, and a len() guard would refuse

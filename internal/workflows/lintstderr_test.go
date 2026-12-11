@@ -45,7 +45,7 @@ func TestLintReplaysGlyphStderrBeforeTheGreenExit(t *testing.T) {
 		if ri > gi {
 			t.Errorf("%s step: glyph's stderr is replayed (%q) only AFTER the green exit (%q) — a warn-pattern "+
 				"commit and the \"nothing linted\" warning would lint green with no annotation, the fleet-wide "+
-				"silence glyph-test#91 and dotfiles#393 measured", step.name, replay, step.ok)
+				"silence glyph-livefire#91 and dotfiles#393 measured", step.name, replay, step.ok)
 		}
 	}
 }

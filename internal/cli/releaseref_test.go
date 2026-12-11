@@ -14,7 +14,7 @@ import (
 
 // useActionsRun hands the process the run identity an Actions runner hands it:
 // GITHUB_REF, and an event payload on disk naming the repository's default
-// branch. Measured shape — glyph-test's ref-probe (2026-08-11) read
+// branch. Measured shape — glyph-livefire's ref-probe (2026-08-11) read
 // `.repository.default_branch` out of the real payload at $GITHUB_EVENT_PATH on
 // a workflow_dispatch, from main and from a topic branch alike.
 func useActionsRun(t *testing.T, ref, defaultBranch string) {

@@ -28,9 +28,9 @@ const lintTitleStep = "Lint the squash title"
 // The step's condition is what TestLintTitleStepExitsGlyphsVerdict cannot see,
 // running the script alone. `!cancelled()` runs it behind a red range step, so
 // a pull failing both carries both findings in one red run (DESIGN §3); a step
-// with a bare event condition is skipped there, the way glyph-test-2 run
-// 41809643056 hid the title's finding. No `continue-on-error:` keeps either
-// step's exit the job's conclusion, measured on glyph-test-2 #8 through #11
+// with a bare event condition is skipped there, the way a run on a
+// since-deleted harness hid the title's finding. No `continue-on-error:` keeps
+// either step's exit the job's conclusion, measured on four pulls there
 // (2026-11-04): both red, range red beside a green title, and range green beside
 // a red title all conclude failure; both green concludes success.
 func TestLintGateAlsoJudgesTheSquashTitle(t *testing.T) {
@@ -148,14 +148,14 @@ var pullRequestTypes = regexp.MustCompile(`(?m)^\s*pull_request:\s*(?:#.*\n\s*)*
 // TestLintCallersRefireOnARetitle holds every copy of the lint caller to one
 // trigger list. GitHub runs a workflow on opened, synchronize and reopened unless
 // `types:` says otherwise, so a bare `pull_request:` never re-fires on a retitle:
-// on glyph-test-2 #4 a red title edited to a clean one stayed red (run
-// 41810130438), and a green pull edited to a sigil-less title stayed green and
-// mergeable with that subject (run 41810951764), while a control workflow on
-// `edited` fired on all three retitles. Declared, the check follows the title on
-// one head: #10 went red, green, red across two retitles (runs 41816405170,
-// 41816778876, 41816884433). DESIGN §4's API-lag fallback reads the title as a
-// linted subject only as far as this holds. README's caller is what a caller is
-// written from; commit-lint.yml is the fleet's, kept by fleet-sync.
+// measured 2026-11-04 on a since-deleted harness, a red title edited to a clean
+// one stayed red, and a green pull edited to a sigil-less title stayed green and
+// mergeable with that subject, while a control workflow on `edited` fired on all
+// three retitles. Declared, the check follows the title on one head: one pull
+// went red, green, red across two retitles. DESIGN §4's API-lag fallback reads
+// the title as a linted subject only as far as this holds. README's caller is
+// what a caller is written from; commit-lint.yml is the fleet's, kept by
+// fleet-sync.
 //
 // version-preview.yml keeps its shorter list on purpose: the preview never reads
 // the title. Only `lint --pr` does (internal/cli/cmd_lint.go), and the sticky

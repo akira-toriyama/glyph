@@ -11,8 +11,9 @@ import (
 // The second member of the failure class checkCallerPermissions exists for: a
 // caller omitting an input its reusable marks `required: true` also dies as
 // startup_failure before any job, and GitHub surfaces NO error anywhere for it
-// (DESIGN §7, measured on glyph-test3). This check reads the caller's `with:`
-// block against what the reusable requires at the caller's pin (callerpin.go).
+// (DESIGN §7, measured 2026-08-26 on a since-deleted harness). This check
+// reads the caller's `with:` block against what the reusable requires at the
+// caller's pin (callerpin.go).
 
 // reusableRequiredInputs is every input a glyph reusable marks required — the
 // minimum a caller's `with:` must name — with the newest release whose

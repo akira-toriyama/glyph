@@ -877,7 +877,7 @@ func TestPreviewPackagesUntaggedTouchedLineAgreesWithItsVerdict(t *testing.T) {
 	}
 	// The walked line has no tag, so its headline names its first release
 	// and never the null floor as a tag: "curry/v0.0.0 → curry/v0.1.0" named
-	// a tag nobody cut (t-1n1s, measured 2026-11-04 on glyph-monorepo-test-2).
+	// a tag nobody cut (t-1n1s, measured 2026-11-04 on a since-deleted packages harness).
 	if !strings.Contains(res.Body, "**curry** — 🔧 Merging this PR adds **patch**-level changes — the first release here would be **curry/v0.1.0** (a **minor** bump is already pending).") || strings.Contains(res.Body, "curry/v0.0.0") {
 		t.Errorf("the untagged line must name its first release, not a null floor spelled as a tag:\n%s", res.Body)
 	}

@@ -125,7 +125,7 @@ semver_sigil = '~'
 // line, quotes included, because the notes render $subject: capturing only the
 // text inside the quotes puts the REVERTED commit's own subject in the body, so
 // a release that removed something announces it as though it had been added.
-// Measured in the field — glyph-test v0.4.1 shipped
+// Measured in the field — glyph-livefire v0.4.1 shipped
 //
 //	## Fixes
 //	- :sparkles:(soak)^ add the page the next round will revert (#53) (#54)

@@ -101,9 +101,9 @@ func shippedRequiredInputs(t *testing.T, body string) map[string]bool {
 
 // TestCallerInputsOutcomes walks the verdicts over real files, under the
 // fixture table (requiringInstallNotes): the measured silent startup_failure
-// (a release caller omitting install-notes, glyph-test3 2026-08-26), the
-// healthy shapes in both YAML orders and both with: forms, and the
-// not-a-caller cases.
+// (a release caller omitting install-notes, 2026-08-26, on a since-deleted
+// harness), the healthy shapes in both YAML orders and both with: forms, and
+// the not-a-caller cases.
 func TestCallerInputsOutcomes(t *testing.T) {
 	requiringInstallNotes(t)
 	blockWith := "    with:\n      install-notes: |\n        ## Install\n        nothing: to install\n"
@@ -160,7 +160,7 @@ func TestCallerInputsOutcomes(t *testing.T) {
 			want: StatusPass,
 		},
 		{
-			name: "a key in another case is the input GitHub reads it as (glyph-test run 48281181866)",
+			name: "a key in another case is the input GitHub reads it as (glyph-livefire run 48281181866)",
 			files: map[string]string{".github/workflows/release.yml": callerWith("release.yml",
 				"    with:\n      Install-Notes: x\n")},
 			want: StatusPass,
@@ -244,7 +244,7 @@ func withOf(t *testing.T, body string) (map[string][]withEntry, int) {
 // The first row is the measured one: read as text, the value under
 // `binary: # which tool` sat behind the comment and graded as no value at all
 // — an artifact input GitHub refuses, passed by workflow-caller-artifact
-// (glyph-monorepo-test-2 run 43689423925).
+// (measured 2026-11-15 on a since-deleted packages harness).
 func TestJobWithHandsTheValueYAMLReads(t *testing.T) {
 	tests := []struct {
 		name, with, want string
@@ -283,11 +283,12 @@ func TestJobWithHandsTheValueYAMLReads(t *testing.T) {
 // TestAMergeKeyIsCouldNotRunInEveryCallerCheck holds the one spelling the
 // caller checks do not read: a merge key `<<` in the calling job's mapping, in
 // its with: or in a permissions: mapping. GitHub Actions refused it at job and
-// at step level (glyph-test-2 PR #35) and the parser merges nothing, so the
-// keys doctor read are not the run's: could-not-run, naming the file, the call
-// and the line, never a verdict either way. The last block is the alias beside
-// it, which the parser resolves: `with: *w` over `&w { binary: probe }` names
-// binary, and read as text it passed a caller release.yml refuses.
+// at step level (measured 2026-11-24 on a since-deleted harness) and the
+// parser merges nothing, so the keys doctor read are not the run's:
+// could-not-run, naming the file, the call and the line, never a verdict
+// either way. The last block is the alias beside it, which the parser
+// resolves: `with: *w` over `&w { binary: probe }` names binary, and read as
+// text it passed a caller release.yml refuses.
 func TestAMergeKeyIsCouldNotRunInEveryCallerCheck(t *testing.T) {
 	requiringInstallNotes(t)
 	cfg := loaded(t, packagesConfig("camp"))

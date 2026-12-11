@@ -1566,8 +1566,8 @@ func TestReleaseMalformedCurrentIsUsageBeforeTheListing(t *testing.T) {
 }
 
 // TestReleaseWedgeLeavesTheRollingDraftAndSaysSo holds release's own closing
-// of the walk's refusal (wedgedDraft) against what it claims, in the shape
-// glyph-test-3 was wedged in (release run 48264253340): a green run left the
+// of the walk's refusal (wedgedDraft) against what it claims, in the shape a
+// since-deleted harness was wedged in on 2026-12-09: a green run left the
 // draft v0.1.1 at a squash merge, then a commit no pattern claims was pushed
 // straight to the released branch. The walk's sentence says "cut a release
 // tag" for every command; only release has a draft, and unsaid, both acts the

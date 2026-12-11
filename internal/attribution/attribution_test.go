@@ -189,7 +189,7 @@ func refusalOf(t *testing.T, files []string, scope string, sigil config.Sigil, p
 }
 
 // TestNoCarrierNamesOnlyTheEscapesTheCommitCanTake is the sentence's format
-// spec, whole strings on purpose: glyph-monorepo-test's e2e and any consumer
+// spec, whole strings on purpose: glyph-monorepo-livefire's e2e and any consumer
 // that greps a finding read these words. The opening says what the tree was
 // shown — files no package owns, no file, a merge commit's unread diff, a diff
 // the caller could not read whole — and the escapes are the ones this

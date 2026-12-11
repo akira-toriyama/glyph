@@ -925,7 +925,8 @@ func (w *walk) landedElsewhere(sha string, number int) string {
 // and that pull's listing. Never of GET commits/{listed sha}/pulls, the one
 // request that names the pull directly: for a sha no default branch holds it
 // answers an open pull that carries the sha INSTEAD of the merged one that
-// landed it (measured 2026-11-04, glyph-test-2#6 merged, #7 open).
+// landed it (measured 2026-11-04 on a since-deleted harness: the pull that
+// landed it merged, a pull stacked on it open).
 func (w *walk) readBack(ctx context.Context, number int, listing []gitsource.RawCommit) error {
 	if w.readBackTop == "" {
 		return nil

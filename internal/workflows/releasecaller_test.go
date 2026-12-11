@@ -3,9 +3,10 @@ package workflows
 // The caller side of the reusables: README's "Getting started" step 3 is the
 // one home of each caller's shape (t-prxj), and a caller written from it must
 // start — grant what the reusable declares and pass what it requires — and
-// a release caller may pass nothing (t-zgrp). Both failed on a README-only adopter (glyph-test-2, 2026-11-04):
-// the callers had no README copy, and `install-notes` was required even for
-// a repository with nothing to install.
+// a release caller may pass nothing (t-zgrp). Both failed on a README-only
+// adopter (a since-deleted harness, 2026-11-04): the callers had no README
+// copy, and `install-notes` was required even for a repository with nothing
+// to install.
 
 import (
 	"os"
@@ -23,7 +24,7 @@ const releaseVerdictEnvelope = `{"tag":"v0.1.0","action":"create","level":"minor
 // TestReleaseInstallNotesIsOptional: a repository whose release is the notes
 // has nothing to install, and a required input it had to fill with a
 // placeholder was the first thing a README-only adopter tripped on
-// (glyph-test-2, 2026-11-04, under the v6.1.0 reusable). The input is
+// (a since-deleted harness, 2026-11-04, under the v6.1.0 reusable). The input is
 // declared optional with an empty default, and the verdict step hands glyph
 // whatever it holds as a file, byte for byte — an empty one included: that an
 // empty footer leaves the draft as the notes alone is glyph's own rule
@@ -187,12 +188,12 @@ func yamlGrants(text string) map[string]string {
 // input it marks required is named under `with:`. A caller granting less
 // dies as startup_failure before any job (akira-toriyama/.github#186), one
 // omitting a required input the same and with no error surfaced anywhere
-// (glyph-test3, 2026-08-26) — the two failures `glyph doctor` reports and a
-// README-only adopter met on glyph-test-2 (2026-11-04) because the two
-// callers had no README copy to be written from. The pr-verdict caller is
-// also held to its name: the definition occupies pr-verdict.yml in this
-// repository, and a caller synced to that path overwrote it once
-// (2026-07-17).
+// (measured 2026-08-26 on a since-deleted harness) — the two failures
+// `glyph doctor` reports and a README-only adopter met on another
+// since-deleted harness (2026-11-04) because the two callers had no README
+// copy to be written from. The pr-verdict caller is also held to its name:
+// the definition occupies pr-verdict.yml in this repository, and a caller
+// synced to that path overwrote it once (2026-07-17).
 func TestReadmeCallersGrantWhatTheReusablesDeclare(t *testing.T) {
 	// Positive control for the grant reader: a job-level elevation is seen,
 	// and a trailing comment does not become part of the level.
