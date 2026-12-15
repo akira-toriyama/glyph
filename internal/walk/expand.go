@@ -206,18 +206,24 @@ func newWalk(w Walker, cfg *config.Config, owner, repo, revRange string, raws []
 // staleness, so it is capped (readBackCap): past the cap the listing is read
 // whole and the warning says what that risks. Nothing is judged here; a
 // dropped commit is said with a notice, as the walk says its own drops.
-func (w Walker) OpenPull(ctx context.Context, cfg *config.Config, owner, repo string, number int) ([]gitsource.RawCommit, error) {
+//
+// capped says the listing sits at GitHub's cap (github.PullCommitsCap), of the
+// listing as GitHub returned it, before any commit is dropped. PullRawCommits
+// has said the warning; a reader that must not answer from a truncated
+// listing — the pull title's sigil (DESIGN §6) — asks this.
+func (w Walker) OpenPull(ctx context.Context, cfg *config.Config, owner, repo string, number int) (own []gitsource.RawCommit, capped bool, err error) {
 	listing, err := w.PullRawCommits(ctx, owner, repo, number)
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
+	capped = len(listing) >= github.PullCommitsCap
 	wk := newWalk(w, cfg, owner, repo, "", nil, false, lineRanges{})
 	wk.readBackTop = "HEAD"
 	wk.readBackCap = walkCap
 	if err := wk.readBack(ctx, number, listing); err != nil {
-		return nil, err
+		return nil, false, err
 	}
-	own := make([]gitsource.RawCommit, 0, len(listing))
+	own = make([]gitsource.RawCommit, 0, len(listing))
 	for _, r := range listing {
 		if on := wk.landedElsewhere(r.SHA, number); on != "" {
 			w.Report.Noticef("commit %.7s in pull request #%d already landed on the released branch as %.7s through another pull request — it is not this pull's own work and is not counted", r.SHA, number, on)
@@ -225,7 +231,7 @@ func (w Walker) OpenPull(ctx context.Context, cfg *config.Config, owner, repo st
 		}
 		own = append(own, r)
 	}
-	return own, nil
+	return own, capped, nil
 }
 
 // visit folds one commit of the range in by what resolves it: a merge point

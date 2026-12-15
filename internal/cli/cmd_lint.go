@@ -64,7 +64,12 @@ func newLintCmd() *cobra.Command {
 			"that commit's own subject, which --range judges, so --pr gives the title no\n" +
 			"verdict and says so in a notice; with none the title is judged too, and so it\n" +
 			"is at any count once the listing returns 250 commits, where GitHub truncates\n" +
-			"it and the count is no longer known.\n" +
+			"it and the count is no longer known. A title may carry ? where its sigil\n" +
+			"goes: --pr then judges it with the highest sigil among the pull's commits in\n" +
+			"the ?'s place (the sigil `preview --pr --json` computes for a caller to write)\n" +
+			"and says which in a notice, and it is a violation when that sigil cannot be\n" +
+			"computed — a commit is refused, none yields a sigil, or the listing is\n" +
+			"truncated.\n" +
 			"--message and --stdin lint one message at authoring\n" +
 			"time — the commit-msg hook path — where a message an unlandable pattern\n" +
 			"claims passes with its reason as a warning (the shipped presets claim git's\n" +
@@ -139,7 +144,7 @@ func newLintCmd() *cobra.Command {
 		},
 	}
 	cmd.Flags().StringVar(&o.rng, "range", "", "lint every commit in a git revision range (BASE..HEAD)")
-	cmd.Flags().IntVar(&o.pull, "pr", 0, "lint a pull request's title, read over the API, unless the pull holds exactly one commit besides merge commits (a squash merge then lands that commit's subject)")
+	cmd.Flags().IntVar(&o.pull, "pr", 0, "lint a pull request's title, read over the API, unless the pull holds exactly one commit besides merge commits (a squash merge then lands that commit's subject); a ? where the sigil goes is judged as the highest sigil among the pull's commits")
 	cmd.Flags().StringVar(&o.repo, "repo", "", "owner/name to query for --pr (default: $GITHUB_REPOSITORY, else the origin remote)")
 	cmd.Flags().StringVar(&o.message, "message", "", "lint one message given inline")
 	cmd.Flags().BoolVar(&stdin, "stdin", false, "lint one message read from stdin (commit-msg hook)")
@@ -320,6 +325,12 @@ func lintOne(message, author string, cfg *config.Config) error {
 // The PR's author stands in for the commit author (a squash attributes the
 // landed commit to the pull's author), so an exclude_authors title —
 // dependabot's — passes exactly as its commits do.
+//
+// A judged title that carries the title mark is judged by the sigil computed
+// for it (lintMarkedTitle); every other title is judged as written, a sigil
+// that differs from its commits' included — glyph rewrites that one and
+// refuses nothing over it (DESIGN §6, "A pull title's sigil is computed from
+// the pull's commits").
 func lintPRRun(ctx context.Context, number int, repoFlag string) error {
 	if err := checkPRFlag(number); err != nil {
 		return err
@@ -362,9 +373,24 @@ func lintPRRun(ctx context.Context, number int, repoFlag string) error {
 		}
 		return nil
 	}
+	// A title that carries the title mark is judged by the sigil computed for
+	// it, here and not in a step of its own: the job that rewrites the title
+	// writes with a token that starts no run, so a verdict taken on the mark
+	// as written would stay red on a title already rewritten (DESIGN §6, "A
+	// pull title's sigil is computed from the pull's commits").
+	reason := v.Reason
+	if site, ok := titleSite(cfg, pull); ok && site.Marked {
+		reason, err = lintMarkedTitle(ctx, cfg, fmt.Sprintf("%s/%s#%d", owner, repo, number), number, repoFlag, pull, site, capped)
+		if err != nil {
+			return err
+		}
+		if reason == "" {
+			return nil
+		}
+	}
 	// One annotation for the finding, written by the binary that computed it —
 	// the same producer contract lintRangeRun holds (t-sws7).
-	errorf("%s/%s#%d title: %s", owner, repo, number, v.Reason)
+	errorf("%s/%s#%d title: %s", owner, repo, number, reason)
 	// Zero is judged because the exemption is measured for one alone, not because
 	// any squash of zero was seen to land the title — so it claims no landing. A
 	// capped listing is judged because it cannot establish the one, so it claims
@@ -378,7 +404,7 @@ func lintPRRun(ctx context.Context, number int, repoFlag string) error {
 	}
 	return core.Lintf("1 commit-convention violation in the title of %s/%s#%d — %s",
 		owner, repo, number, why).
-		WithDetails([]bump.Refusal{{Subject: pull.Title, Detail: v.Reason}})
+		WithDetails([]bump.Refusal{{Subject: pull.Title, Detail: reason}})
 }
 
 // lintRaws lints raw commits, returning every finding, every warned-but-clean

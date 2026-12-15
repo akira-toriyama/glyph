@@ -16,8 +16,8 @@ import (
 )
 
 // previewResult is the machine verdict:
-// {current, untagged, level, next, pr, pending, body} — plus packages when
-// the repository declares [[packages]], and unknown (bump's,
+// {current, untagged, level, next, pr, pending, body, title} — plus packages
+// when the repository declares [[packages]], and unknown (bump's,
 // walk.Facts.Unknown) when the pending walk met commits GitHub had not
 // indexed. level/next are the FOLDED
 // answer — what the version becomes if this PR merges — so a caller never
@@ -40,6 +40,11 @@ type previewResult struct {
 	Packages []packagePreview `json:"packages,omitempty"`
 
 	Unknown []walk.UnknownCommit `json:"unknown,omitempty"`
+
+	// Title is the pull's title and what it should read (titleVerdict): the
+	// one part of the verdict that is about the pull request itself and not
+	// the version, the same on both shapes.
+	Title titleVerdict `json:"title"`
 }
 
 // packagePreview is one line's verdict — bump's vocabulary (bare versions,
@@ -128,8 +133,16 @@ func newPreviewCmd() *cobra.Command {
 			"pending side).\n\n" +
 			"The body never names a rolling draft. stdout is the Markdown body (post it\n" +
 			"with `gh pr comment --body-file -`); --json emits\n" +
-			"{current,untagged,level,next,pr,pending,body,unknown} — unknown is bump's,\n" +
-			"from the walk behind pending (see bump --help).\n" +
+			"{current,untagged,level,next,pr,pending,body,title,unknown} — unknown is\n" +
+			"bump's, from the walk behind pending (see bump --help).\n" +
+			"title is {text,sigil,rewrite}: the pull's title as read, the highest sigil\n" +
+			"among the pull's commits (= ~ ^ ! %, in that order; empty when none yields\n" +
+			"one or GitHub truncated the listing), and — only when the title should\n" +
+			"change — the title to write: text with that sigil where its own sigil, or a\n" +
+			"? standing in for one, is written. preview writes nothing; pr-verdict.yml\n" +
+			"writes rewrite, and the body then carries one sentence saying so. An\n" +
+			"exclude_authors author's title and one opening with Revert \" or Reapply \"\n" +
+			"are never rewritten.\n" +
 			"Unlike bump and notes, a none verdict is a normal answer here and exits 0.\n" +
 			"A pull commit no pattern claims is refused at exit 3, while the branch can\n" +
 			"still be fixed.\n\n" +
@@ -154,7 +167,7 @@ func newPreviewCmd() *cobra.Command {
 	cmd.Flags().IntVar(&o.pr, "pr", 0, "the pull request to preview, read over the API (required)")
 	cmd.Flags().StringVar(&o.repo, "repo", "", "owner/name to query (default: $GITHUB_REPOSITORY, else the origin remote)")
 	cmd.Flags().BoolVar(&o.notes, "notes", false, "fold the release-notes preview for this PR into the body")
-	cmd.Flags().BoolVar(&o.json, "json", false, "emit the machine verdict {current,untagged,level,next,pr,pending,body,unknown}; with [[packages]] declared current/level/pr/pending are empty, untagged false, next absent, and packages[] carries one verdict per line")
+	cmd.Flags().BoolVar(&o.json, "json", false, "emit the machine verdict {current,untagged,level,next,pr,pending,body,title,unknown}; with [[packages]] declared current/level/pr/pending are empty, untagged false, next absent, and packages[] carries one verdict per line")
 	_ = cmd.MarkFlagRequired("pr")
 	return cmd
 }
@@ -185,7 +198,7 @@ func previewRun(ctx context.Context, o previewOptions) error {
 	if err != nil {
 		return err
 	}
-	raws, name, err := pullInput(ctx, cfg, o.pr, o.repo)
+	raws, name, capped, err := pullInput(ctx, cfg, o.pr, o.repo)
 	if err != nil {
 		return err
 	}
@@ -204,7 +217,7 @@ func previewRun(ctx context.Context, o previewOptions) error {
 	// `warn`). A message no pattern claims never reaches the fold — attributePull
 	// refused it on either shape — so its error return is the fold's contract,
 	// not a path the listing takes.
-	rows, _, err := bump.Fold(walk.BumpCommits(commits), cfg)
+	rows, whole, err := bump.Fold(walk.BumpCommits(commits), cfg)
 	if err != nil {
 		return err
 	}
@@ -216,6 +229,14 @@ func previewRun(ctx context.Context, o previewOptions) error {
 	if err != nil {
 		return err
 	}
+	// The title is read last, behind every refusal: a pull whose commits are
+	// refused gets no title to write, and costs no request for one. It is
+	// computed over the whole listing's one fold on both shapes (previewTitle).
+	pull, err := newGitHub().PullRequest(ctx, owner, repo, o.pr)
+	if err != nil {
+		return err
+	}
+	title, retitle := previewTitle(cfg, pull, rows, whole, capped)
 
 	lines := make([]preview.Package, 0, len(touched))
 	verdicts := make([]packagePreview, 0, len(touched))
@@ -238,13 +259,13 @@ func previewRun(ctx context.Context, o previewOptions) error {
 		lines, verdicts, lineNotes = append(lines, p), append(verdicts, pv), append(lineNotes, n)
 	}
 
-	in := preview.Input{PendingShort: pendingShort, PRShort: prShort, Shallow: shallow}
-	res := previewResult{Packages: verdicts, Unknown: unknown}
+	in := preview.Input{PendingShort: pendingShort, PRShort: prShort, Shallow: shallow, Title: retitle}
+	res := previewResult{Packages: verdicts, Unknown: unknown, Title: title}
 	render := preview.Render
 	if len(cfg.Packages) == 0 {
 		one, v := lines[0], verdicts[0]
 		in.Current, in.Untagged, in.PR, in.Pending, in.Notes = one.Current, one.Untagged, one.PR, one.Pending, lineNotes[0]
-		res = previewResult{Current: v.Current, Untagged: v.Untagged, Level: v.Level, Next: v.Next, PR: v.PR, Pending: v.Pending, Unknown: unknown}
+		res = previewResult{Current: v.Current, Untagged: v.Untagged, Level: v.Level, Next: v.Next, PR: v.PR, Pending: v.Pending, Unknown: unknown, Title: title}
 	} else {
 		in.Participating, in.OffLine, in.Packages = len(rows), offLine(rows, touched), lines
 		var headed []string

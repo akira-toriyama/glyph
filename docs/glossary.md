@@ -34,7 +34,7 @@ missing entry, because it is the one place a reader trusts not to be stale.
 
 1. [The release walk](#1-the-release-walk) — walk, walk base, step base, auto, below:, range, fold, participate, merge point, merge commit, canonical commit, footprint, landed, stand aside, covered pull, lost pull, expansion, provenance, fallback path, API lag, shallow checkout, truncated listing, incomplete walk, Facts, dropped, shortfall, wedge, wedge escape, package, root package, line, bare line, locked line, free line, attribution, carrier, shared-only, withheld refusal, governing commit
 2. [Verdicts and the rolling draft](#2-verdicts-and-the-rolling-draft) — verdict, level, source, reason, target, action, rolling draft, glyph-managed draft, hand region, compare link, residual draft, stale draft, residue, published floor, pending, incomplete banner
-3. [Convention and lint](#3-convention-and-lint) — pattern, unlandable, dictionary, sigil, promote, 0.x clamp, bump lattice, section, excluded author, cleanup, cleanup mode, edited, cut line
+3. [Convention and lint](#3-convention-and-lint) — pattern, title mark, unlandable, dictionary, sigil, promote, 0.x clamp, bump lattice, section, excluded author, cleanup, cleanup mode, edited, cut line
 4. [The render boundary](#4-the-render-boundary) — inline context, phantom span, neutralize, fence, flatten, line builder, pipe escape, over-escaping is the safe direction
 5. [Repository preconditions (`doctor`)](#5-repository-preconditions-doctor) — check, check id, pass/fail/advice/unknown, release-tag pin
 6. [Exit codes and streams](#6-exit-codes-and-streams) — gate code, soft no-release, annotation, error envelope, stream contract
@@ -634,6 +634,20 @@ subject lands, `--range` judges it, and `lint --pr` (and so `lint.yml`'s title
 step) gives the title a notice and no verdict — at every other count, none
 included, it judges the title. The count is never the pull's own commit count, which includes merge
 commits (DESIGN §6, the title step). `internal/cli/cmd_lint.go: lintPRRun`
+
+**title mark** — the `?` a pull request's title carries where its sigil goes,
+to say the sigil is to be computed: the highest among the pull's commits, which
+`preview --pr --json` hands over in `title.rewrite` and `pr-verdict.yml` writes
+into the title. Distinguish from a *sigil*: it is fixed in the binary beside
+the alphabet and is no part of it — no pattern reads it, a commit message that
+carries it is claimed by no pattern, and only a title is read for it. A `?` is
+the mark only where a pattern would capture a sigil, never in the subject; the
+byte a title's sigil is written at, mark or sigil, is its *sigil site*. `lint
+--pr` judges a marked title by the computed sigil and refuses it when none can
+be computed; a written sigil that differs from the commits' is rewritten, and
+is no violation (DESIGN §6, "A pull title's sigil is computed from the pull's
+commits"). `internal/config/titlemark.go: TitleMark`, `Config.SigilSite`,
+`internal/cli/title.go: previewTitle`, `lintMarkedTitle`
 
 **unlandable** — a message an `unlandable = '<reason>'` pattern claims: legal
 to write, never to land. The commit-msg hook's modes pass it at 0 with the

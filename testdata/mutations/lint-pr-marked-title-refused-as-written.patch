@@ -1,0 +1,11 @@
+diff --git a/internal/cli/cmd_lint.go b/internal/cli/cmd_lint.go
+index a0405a4..750f56f 100644
+--- a/internal/cli/cmd_lint.go
++++ b/internal/cli/cmd_lint.go
+@@ -380,5 +380,5 @@ func lintPRRun(ctx context.Context, number int, repoFlag string) error {
+ 	// pull title's sigil is computed from the pull's commits").
+ 	reason := v.Reason
+-	if site, ok := titleSite(cfg, pull); ok && site.Marked {
++	if site, ok := titleSite(cfg, pull); ok && site.Marked && number < 0 {
+ 		reason, err = lintMarkedTitle(ctx, cfg, fmt.Sprintf("%s/%s#%d", owner, repo, number), number, repoFlag, pull, site, capped)
+ 		if err != nil {

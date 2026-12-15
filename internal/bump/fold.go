@@ -31,6 +31,29 @@ func LevelOf(s config.Sigil) Level {
 	}
 }
 
+// Sigil is LevelOf read backwards over a whole decision: the one sigil which,
+// carried by a single commit, folds to d — the highest sigil among the commits
+// d was folded from, in the order = ~ ^ ! %. Promote stands above major
+// because it is major and more (Merge ORs it in), so a range holding a `!`
+// and a `%` answers `%`. It is what a pull request's title carries to say of
+// the pull what its commits say (DESIGN §6, "A pull title's sigil is computed
+// from the pull's commits"); a decision folded from no commit answers `=`,
+// and whether there was a commit to fold is the caller's to ask of the rows.
+func (d Decision) Sigil() config.Sigil {
+	switch {
+	case d.promote:
+		return config.SigilPromote
+	case d.Level == LevelMajor:
+		return config.SigilMajor
+	case d.Level == LevelMinor:
+		return config.SigilMinor
+	case d.Level == LevelPatch:
+		return config.SigilPatch
+	default:
+		return config.SigilNone
+	}
+}
+
 // Commit is the slice of a commit the fold reads: nothing is parsed,
 // so there is no grammar struct — the pattern file decides what the message
 // means. Author carries whatever identity fact the walk resolved; the fold

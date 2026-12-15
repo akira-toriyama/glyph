@@ -55,6 +55,45 @@ func TestLevelOf(t *testing.T) {
 	}
 }
 
+// TestDecisionSigilIsTheHighestSigilFolded: Decision.Sigil is the highest
+// sigil among the commits a decision was folded from, in the order = ~ ^ ! %,
+// for every non-empty set of the five — promote above major, since a `!`
+// beside a `%` folds to a major that also promotes. It is also the one sigil
+// a single commit carries to fold to the same decision, which is what lets a
+// pull request's title say of the pull what its commits say (DESIGN §6, "A
+// pull title's sigil is computed from the pull's commits").
+func TestDecisionSigilIsTheHighestSigilFolded(t *testing.T) {
+	cfg := testCfg(t)
+	order := []config.Sigil{config.SigilNone, config.SigilPatch, config.SigilMinor, config.SigilMajor, config.SigilPromote}
+	for set := 1; set < 1<<len(order); set++ {
+		var commits []Commit
+		top := order[0]
+		for i, s := range order {
+			if set&(1<<i) != 0 {
+				commits = append(commits, Commit{SHA: "c", Author: "akira-toriyama", Message: ":wrench:" + s.String() + " change a thing"})
+				top = s
+			}
+		}
+		_, dec, err := Fold(commits, cfg)
+		if err != nil {
+			t.Fatalf("Fold: %v", err)
+		}
+		if got := dec.Sigil(); got != top {
+			t.Errorf("set %05b: Decision.Sigil() = %s, want %s, the highest folded", set, got, top)
+		}
+		_, alone, err := Fold([]Commit{{SHA: "t", Author: "akira-toriyama", Message: ":wrench:" + dec.Sigil().String() + " the title"}}, cfg)
+		if err != nil {
+			t.Fatalf("Fold: %v", err)
+		}
+		if alone != dec {
+			t.Errorf("set %05b: one commit carrying %s folds to %+v, want the set's own %+v", set, dec.Sigil(), alone, dec)
+		}
+	}
+	if got := (Decision{}).Sigil(); got != config.SigilNone {
+		t.Errorf("a decision folded from nothing answers %s, want =", got)
+	}
+}
+
 func TestFold(t *testing.T) {
 	cfg := testCfg(t)
 	cases := []struct {

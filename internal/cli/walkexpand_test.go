@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -33,6 +34,13 @@ const apiUnknownSHA = "\x00 422 unknown sha"
 // each expected request path to its response body, and any request outside the
 // map fails the test — which is also how a test proves a SHA was NEVER asked
 // about.
+//
+// One path is answered when the map names none: the pull itself (pulls/{n}),
+// which preview reads for its title behind every verdict it hands down
+// (previewTitle). A test that is not about the title gets untitledPull, a
+// title preview leaves alone, so its routes stay the list of what the test is
+// about; a test about the title routes pullPath itself. No sha's path has a
+// default, so "never asked about" still fails the test.
 func walkServer(t *testing.T, routes map[string]string) *httptest.Server {
 	t.Helper()
 	srv := httptest.NewServer(walkHandler(t, routes))
@@ -46,6 +54,9 @@ func walkHandler(t *testing.T, routes map[string]string) http.HandlerFunc {
 	t.Helper()
 	return func(w http.ResponseWriter, r *http.Request) {
 		body, ok := routes[r.URL.Path]
+		if !ok && onePullPath.MatchString(r.URL.Path) {
+			body, ok = untitledPull, true
+		}
 		if !ok {
 			t.Errorf("unexpected request %q", r.URL.Path)
 			http.NotFound(w, r)
@@ -58,6 +69,16 @@ func walkHandler(t *testing.T, routes map[string]string) http.HandlerFunc {
 		fmt.Fprint(w, body)
 	}
 }
+
+// onePullPath is GET pulls/{n} on any repository, the one path walkHandler
+// answers unrouted.
+var onePullPath = regexp.MustCompile(`^/repos/[^/]+/[^/]+/pulls/[0-9]+$`)
+
+// untitledPull is the pull walkHandler answers for an unrouted pulls/{n}: a
+// bot's pull, whose title is not glyph's to rewrite under either preset
+// (exclude_authors) — and a title no pattern claims and no title mark stands
+// in under a config that excludes no one.
+const untitledPull = `{"title":"build(deps): bump the actions group","user":{"login":"dependabot[bot]"}}`
 
 // answerUnknownSHA writes GitHub's answer for a commit it does not know: 422,
 // "No commit found for SHA".

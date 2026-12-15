@@ -1,13 +1,13 @@
 diff --git a/internal/cli/cmd_preview.go b/internal/cli/cmd_preview.go
-index 4022762..7ecb135 100644
+index f8f0c09..8e5adb5 100644
 --- a/internal/cli/cmd_preview.go
 +++ b/internal/cli/cmd_preview.go
-@@ -239,7 +239,7 @@ func previewRun(ctx context.Context, o previewOptions) error {
+@@ -260,7 +260,7 @@ func previewRun(ctx context.Context, o previewOptions) error {
  	}
  
- 	in := preview.Input{PendingShort: pendingShort, PRShort: prShort, Shallow: shallow}
--	res := previewResult{Packages: verdicts, Unknown: unknown}
-+	res := previewResult{Pending: string(bump.LevelNone), PR: string(bump.LevelNone), Packages: verdicts, Unknown: unknown}
+ 	in := preview.Input{PendingShort: pendingShort, PRShort: prShort, Shallow: shallow, Title: retitle}
+-	res := previewResult{Packages: verdicts, Unknown: unknown, Title: title}
++	res := previewResult{Pending: string(bump.LevelNone), PR: string(bump.LevelNone), Packages: verdicts, Unknown: unknown, Title: title}
  	render := preview.Render
  	if len(cfg.Packages) == 0 {
  		one, v := lines[0], verdicts[0]

@@ -228,12 +228,14 @@ func newGitHub() *github.Client {
 // preview share it, so all three read a pull request the same way; what the
 // commits MEAN is the pattern file's question, asked downstream. The number
 // arrives accepted: each command asks checkPRFlag at its entrance, before
-// glyph.toml is loaded (source.check, previewRun).
-func pullInput(ctx context.Context, cfg *config.Config, number int, repoFlag string) ([]gitsource.RawCommit, string, error) {
+// glyph.toml is loaded (source.check, previewRun). capped is OpenPull's: the
+// listing sits at GitHub's cap, which the title's sigil must not be computed
+// over (pullTitle).
+func pullInput(ctx context.Context, cfg *config.Config, number int, repoFlag string) (raws []gitsource.RawCommit, name string, capped bool, err error) {
 	owner, repo, err := resolveRepo(ctx, repoFlag)
 	if err != nil {
-		return nil, "", err
+		return nil, "", false, err
 	}
-	raws, err := apiWalker(newGitHub()).OpenPull(ctx, cfg, owner, repo, number)
-	return raws, fmt.Sprintf("%s/%s#%d", owner, repo, number), err
+	raws, capped, err = apiWalker(newGitHub()).OpenPull(ctx, cfg, owner, repo, number)
+	return raws, fmt.Sprintf("%s/%s#%d", owner, repo, number), capped, err
 }

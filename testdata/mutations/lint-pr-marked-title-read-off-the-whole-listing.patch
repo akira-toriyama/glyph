@@ -1,0 +1,19 @@
+diff --git a/internal/cli/title.go b/internal/cli/title.go
+index eacef27..2ecf207 100644
+--- a/internal/cli/title.go
++++ b/internal/cli/title.go
+@@ -115,8 +115,13 @@ func lintMarkedTitle(ctx context.Context, cfg *config.Config, name string, numbe
+ 	var raws []walk.Commit
+ 	if !capped {
+-		own, _, c, err := pullInput(ctx, cfg, number, repoFlag)
++		owner, repo, err := resolveRepo(ctx, repoFlag)
+ 		if err != nil {
+ 			return "", err
+ 		}
++		own, err := apiWalker(newGitHub()).PullRawCommits(ctx, owner, repo, number)
++		if err != nil {
++			return "", err
++		}
++		c := false
+ 		raws, capped = pullCommits(own, number), c
+ 	}

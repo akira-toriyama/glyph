@@ -1,0 +1,11 @@
+diff --git a/internal/bump/fold.go b/internal/bump/fold.go
+index 90a3b48..0293f04 100644
+--- a/internal/bump/fold.go
++++ b/internal/bump/fold.go
+@@ -43,5 +43,5 @@ func (d Decision) Sigil() config.Sigil {
+ 	switch {
+ 	case d.promote:
+-		return config.SigilPromote
++		return config.SigilMajor
+ 	case d.Level == LevelMajor:
+ 		return config.SigilMajor
