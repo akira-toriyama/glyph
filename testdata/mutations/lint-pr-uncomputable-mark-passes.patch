@@ -1,0 +1,11 @@
+diff --git a/internal/cli/title.go b/internal/cli/title.go
+index eacef27..8c76ffa 100644
+--- a/internal/cli/title.go
++++ b/internal/cli/title.go
+@@ -139,5 +139,5 @@ func lintMarkedTitle(ctx context.Context, cfg *config.Config, name string, numbe
+ 	}
+ 	s, why := pullSigil(rows, dec, capped)
+-	if why != "" {
++	if why != "" && len(lead+markRemedy) == 0 {
+ 		return lead + "which cannot be computed: " + why + markRemedy, nil
+ 	}

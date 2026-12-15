@@ -60,11 +60,11 @@ a baseline**.
 | command | answer |
 |---|---|
 | `glyph init` | writes a starting `glyph.toml` (`--gemoji` or `--conventional`) at the checkout's top level, from any subdirectory — the file lint, bump, notes, preview, release, doctor and hook pre-push read; an existing file refuses without `--force` |
-| `glyph lint` | commit-convention gate over `--range`, one `--message`, `--stdin`, or a PR title via `--pr` (unjudged when the PR holds exactly one commit besides merge commits, whose own subject the squash lands — DESIGN §6): does one of the repository's patterns claim the message, and does it yield a sigil? |
+| `glyph lint` | commit-convention gate over `--range`, one `--message`, `--stdin`, or a PR title via `--pr` (unjudged when the PR holds exactly one commit besides merge commits, whose own subject the squash lands — DESIGN §6): does one of the repository's patterns claim the message, and does it yield a sigil? A PR title may carry `?` where its sigil goes; `--pr` judges it as the highest sigil among the PR's commits |
 | `glyph bump` | the next version — or **"no release"** — from `--range`, `--pr`, or the release-time walk `--since-tag`; a commit no pattern claims refuses the whole range. Under `--since-tag` a commit GitHub has not indexed yet (API lag) that no pattern claims counts none and is reported, on stderr and in `--json`'s `unknown`; it does not refuse the range. The published floor is `release`'s check only; `bump` does not read it |
 | `glyph notes` | the release-notes body: `[[note.sections]]` order, one line per commit through the `note.line` template — over `--since-tag`, closed by the range's compare link when the walk has a tag base (DESIGN §4) |
 | `glyph release` | upserts one rolling **draft** release (tag, target, and a body closed by the range's compare link when the walk has a tag base; `--footer-file` appends a per-repo Markdown footer); publishing — and therefore the tag — stays a human act |
-| `glyph preview` | the whole merge-preview comment for a PR: what merging it does to the version, with the evidence; `--notes` folds the release-notes preview in |
+| `glyph preview` | the whole merge-preview comment for a PR: what merging it does to the version, with the evidence; `--notes` folds the release-notes preview in. `--json`'s `title` is `{text, sigil, rewrite}`: the PR's title, the highest sigil among its commits, and, when the title's sigil should change, the title to write; `preview` writes nothing itself |
 | `glyph doctor` | read-only checks that the repository still matches what glyph assumes; each failing check prints the command or edit that fixes it |
 | `glyph hook install` | local `commit-msg` and `pre-push` hooks that run the same lint the CI gate runs |
 | `glyph version` | the build identity — release tag, commit, commit date (a module-mode `go install …@vX.Y.Z` build reports the tag alone: Go embeds no commit and no date there); like `emoji` it reaches nothing (no git, no API), so it answers anywhere |
@@ -450,16 +450,35 @@ before the push).
 **4. Open a pull request.** With two or more commits besides merge commits,
 the squash lands the pull's title as the subject on `main`; the version and
 the notes still come from the pull's own commits, which `lint.yml`'s range
-step judges one by one. Give that title the highest sigil among those commits:
-`--range` over `main` reads the title in their place, and so does a release
-run that meets the squash commit before GitHub has indexed it (DESIGN §4, "An
-unindexed single-parent commit"). `lint.yml`'s title step judges the title by
-the same patterns, except when the pull holds exactly one commit besides merge
-commits: the squash then lands that commit's own subject, so the title gets no
-verdict, only a `::notice::` saying so. Success is a green lint job and the
-merge-preview comment; exit 3 names each commit, or the title, that no pattern
-claims — reword the commit and force-push, or retitle the pull (the `edited`
-trigger re-runs the title step).
+step judges one by one. The title's sigil is the highest among those commits,
+in the order `=` `~` `^` `!` `%`, and glyph keeps it there: write `?` where
+the sigil goes (`:sparkles:(cli)? add the thing`) or any sigil, and the
+merge-preview job rewrites that one character, and nothing else of the title,
+each time it runs. The comment then carries one sentence saying so. The sigil
+matters because `--range` over `main` reads the title in the commits' place,
+and so does a release run that meets the squash commit before GitHub has
+indexed it (DESIGN §4, "An unindexed single-parent commit").
+
+Three titles are never rewritten: an `exclude_authors` author's, one that opens
+with `Revert "` or `Reapply "` (the sigil inside the quotes copies the
+reverted commit's), and one no pattern would read with the sigil written.
+Nothing is rewritten either when no sigil can be computed: a commit is
+refused, no commit yields a sigil, or the pull's listing sits at GitHub's cap
+of 250 commits. Where no merge-preview job runs (a pull from a fork, a
+repository without the caller) the title stays as written and a `?` lands as
+it is, so write the sigil yourself.
+`glyph preview --pr N --json | jq .title` shows the title glyph would write.
+
+`lint.yml`'s title step judges the title by the same patterns, except when
+the pull holds exactly one commit besides merge commits: the squash then lands
+that commit's own subject, so the title gets no verdict, only a `::notice::`
+saying so. A title that carries `?` is judged as the title the rewrite
+produces, with a `::notice::` naming the sigil read, and is a violation when
+that sigil cannot be computed. A sigil that differs from the commits' is not a
+violation. Success is a green lint job and the merge-preview comment; exit 3
+names each commit, or the title, that no pattern claims — reword the commit
+and force-push, or retitle the pull (the `edited` trigger re-runs the title
+step).
 
 **5. Publish the draft.** Every push to `main` rewrites the draft release for
 the next version. A draft glyph creates opens with this line:

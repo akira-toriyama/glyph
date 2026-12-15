@@ -119,6 +119,22 @@ type Input struct {
 	// participating set itself, and its footer counts that.
 	Participating int
 	OffLine       int
+	// Title is set when the pull's title is to be rewritten: its sigil, or
+	// the title mark standing in the sigil's place, differs from the highest
+	// sigil among the pull's commits (DESIGN §6, "A pull title's sigil is
+	// computed from the pull's commits"). Nil renders nothing, so a pull whose
+	// title already says what its commits say gets the body it always got.
+	// All three bodies read it.
+	Title *Title
+}
+
+// Title is a pull title's rewrite as the body says it: what stands where the
+// title's sigil goes (From: a sigil, or the title mark) and the sigil computed
+// for it (To). Both are one byte of glyph's own alphabet, never the author's
+// text, so the sentence needs no escaping.
+type Title struct {
+	From string
+	To   string
 }
 
 // Package is one line's fold: its path (the line's name), what its version
@@ -340,6 +356,7 @@ func Render(in Input) string {
 	}
 
 	b.WriteString(notesDetails(in.Notes))
+	b.WriteString(titleBlock(in.Title))
 
 	b.WriteString("\n" + footer(in) + "\n")
 	return b.String()
@@ -385,6 +402,7 @@ func renderPackages(in Input) string {
 		b.WriteString(commitTable(p.PR.Commits))
 	}
 	b.WriteString(notesDetails(in.Notes))
+	b.WriteString(titleBlock(in.Title))
 	b.WriteString("\n" + packagesFooter(in) + "\n")
 	return b.String()
 }
@@ -408,7 +426,7 @@ func RenderNoLine(in Input) string {
 	if in.PRShort != "" {
 		nothing = "⏸️ Merging this PR moves nothing in the files GitHub listed — no commit participating in it touches a declared package there."
 	}
-	return Marker + "\n" + nothing + "\n" + prShortBlock(in.PRShort, false, false) + "\n" + packagesFooter(in) + "\n"
+	return Marker + "\n" + nothing + "\n" + prShortBlock(in.PRShort, false, false) + titleBlock(in.Title) + "\n" + packagesFooter(in) + "\n"
 }
 
 // pendingShortBlock is the caveat Render and renderPackages place directly
@@ -456,6 +474,23 @@ func notesDetails(notes string) string {
 		return ""
 	}
 	return "\n<details>\n<summary>Release notes preview</summary>\n\n" + strings.TrimRight(notes, "\n") + "\n\n</details>\n"
+}
+
+// titleBlock is the one sentence a body carries when the pull's title is to
+// be rewritten, and "" when it is not. It sits above the footer, apart from
+// the headline: the headline is the version's, and this is about the title.
+//
+// It is said because the rewrite is otherwise silent. The job that writes the
+// title writes it with the workflow's own token, which starts no run and
+// notifies no one, and an author who set the title's sigil by hand finds it
+// changed back with nothing to say why. The sentence names the job and not
+// this run: the body is also what `glyph preview --pr N` prints at a desk,
+// where nothing is written.
+func titleBlock(t *Title) string {
+	if t == nil {
+		return ""
+	}
+	return fmt.Sprintf("\nThe title's sigil: `%s` → `%s`, the highest among this PR's commits. The merge-preview job writes it into the title.\n", t.From, t.To)
 }
 
 // prShortBlock is the caveat both packages bodies place under their headline

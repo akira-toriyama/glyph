@@ -1,10 +1,10 @@
 diff --git a/internal/cli/cmd_preview.go b/internal/cli/cmd_preview.go
-index 4022762..ceb0770 100644
+index f8f0c09..a9c2c21 100644
 --- a/internal/cli/cmd_preview.go
 +++ b/internal/cli/cmd_preview.go
-@@ -246,7 +246,7 @@ func previewRun(ctx context.Context, o previewOptions) error {
+@@ -267,7 +267,7 @@ func previewRun(ctx context.Context, o previewOptions) error {
  		in.Current, in.Untagged, in.PR, in.Pending, in.Notes = one.Current, one.Untagged, one.PR, one.Pending, lineNotes[0]
- 		res = previewResult{Current: v.Current, Untagged: v.Untagged, Level: v.Level, Next: v.Next, PR: v.PR, Pending: v.Pending, Unknown: unknown}
+ 		res = previewResult{Current: v.Current, Untagged: v.Untagged, Level: v.Level, Next: v.Next, PR: v.PR, Pending: v.Pending, Unknown: unknown, Title: title}
  	} else {
 -		in.Participating, in.OffLine, in.Packages = len(rows), offLine(rows, touched), lines
 +		in.Participating, in.OffLine, in.Packages = len(raws), offLine(rows, touched), lines

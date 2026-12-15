@@ -1,0 +1,11 @@
+diff --git a/internal/cli/title.go b/internal/cli/title.go
+index eacef27..bdd86f1 100644
+--- a/internal/cli/title.go
++++ b/internal/cli/title.go
+@@ -47,5 +47,5 @@ type titleVerdict struct {
+ func titleSite(cfg *config.Config, pull github.Pull) (config.SigilSite, bool) {
+ 	if slices.Contains(cfg.ExcludeAuthors, pull.Author) ||
+-		strings.HasPrefix(pull.Title, `Revert "`) || strings.HasPrefix(pull.Title, `Reapply "`) {
++		strings.HasPrefix(pull.Title, "\x00") {
+ 		return config.SigilSite{}, false
+ 	}

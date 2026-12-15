@@ -1,0 +1,11 @@
+diff --git a/internal/cli/title.go b/internal/cli/title.go
+index eacef27..19080ab 100644
+--- a/internal/cli/title.go
++++ b/internal/cli/title.go
+@@ -63,5 +63,5 @@ func titleSite(cfg *config.Config, pull github.Pull) (config.SigilSite, bool) {
+ func pullSigil(rows []bump.Row, dec bump.Decision, capped bool) (s config.Sigil, why string) {
+ 	switch {
+-	case capped:
++	case capped && len(rows) < 0:
+ 		return 0, fmt.Sprintf("the pull's commit listing returned the maximum %d commits, and GitHub truncates it there, so a commit past the cut may carry a higher sigil", github.PullCommitsCap)
+ 	case len(rows) == 0:

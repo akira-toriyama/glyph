@@ -378,7 +378,8 @@ func TestPreviewRunsFromOptionsWithoutCobra(t *testing.T) {
 // partitionLines' identity arm, on the pull's side as on the walk's. The
 // stand-in serves every commit's file listing and records what it answered,
 // so a preview that placed the pull by its files would be counted here, not
-// failed as an unknown route; tagged, the pending side is walked once.
+// failed as an unknown route; tagged, the pending side is walked once. The
+// pull itself is read last, for its title (previewTitle).
 func TestPreviewBareLineAsksForNoFile(t *testing.T) {
 	pull := map[string]string{
 		pullCommitsPath(7): `[` +
@@ -394,7 +395,7 @@ func TestPreviewBareLineAsksForNoFile(t *testing.T) {
 		usePR(t, srv)
 
 		code, _, stderr := runGlyph(t, "preview", "--pr", "7", "--json")
-		if want := []string{pullCommitsPath(7)}; !slices.Equal(*seen, want) {
+		if want := []string{pullCommitsPath(7), pullPath(7)}; !slices.Equal(*seen, want) {
 			t.Errorf("requests = %q, want %q", *seen, want)
 		}
 		if code != 0 {
@@ -416,7 +417,7 @@ func TestPreviewBareLineAsksForNoFile(t *testing.T) {
 		usePR(t, srv)
 
 		code, _, stderr := runGlyph(t, "preview", "--pr", "7", "--json")
-		if want := []string{pullCommitsPath(7), commitPullsPath(head), pullCommitsPath(3)}; !slices.Equal(*seen, want) {
+		if want := []string{pullCommitsPath(7), commitPullsPath(head), pullCommitsPath(3), pullPath(7)}; !slices.Equal(*seen, want) {
 			t.Errorf("requests = %q, want %q", *seen, want)
 		}
 		if code != 0 {
@@ -433,7 +434,9 @@ func TestPreviewBareLineAsksForNoFile(t *testing.T) {
 // "folded, per line, … since **v0.1.0** ()" (mutation row
 // preview-bare-line-renders-as-a-line), so the bytes are pinned whole:
 // untagged with the notes folded in, and tagged with a pending side, as the
-// body and as the --json verdict.
+// body and as the --json verdict. The pull's title already carries the sigil
+// its commit does, so the body says nothing of the title and the verdict's
+// title names no rewrite.
 func TestPreviewBareLineRendersTheScalarBody(t *testing.T) {
 	const untaggedBody = "<!-- glyph-pr-verdict -->\n" +
 		"🔼 Merging this PR raises **minor** — the first release here would be **v0.1.0**.\n\n" +
@@ -470,6 +473,7 @@ func TestPreviewBareLineRendersTheScalarBody(t *testing.T) {
 		head := testutil.Git(t, dir, "akira-toriyama", "rev-parse", "HEAD")
 		t.Chdir(dir)
 		usePR(t, walkServer(t, map[string]string{
+			pullPath(7):           apiOnePullBody(":bug:~ fix a crash", "akira-toriyama"),
 			pullCommitsPath(7):    `[` + apiCommit("bbb2222", "akira-toriyama", ":bug:~ fix a crash") + `]`,
 			commitPullsPath(head): `[` + apiPullRef(3, "2026-07-17T00:00:00Z", head) + `]`,
 			pullCommitsPath(3):    `[` + apiCommit("ccc3333", "akira-toriyama", ":sparkles:^ land a feature") + `]`,
@@ -480,7 +484,7 @@ func TestPreviewBareLineRendersTheScalarBody(t *testing.T) {
 			t.Fatalf("exit %d, body:\n got: %q\nwant: %q\nstderr: %s", code, stdout, taggedBody, stderr)
 		}
 		verdict := `{"current":"v0.1.0","untagged":false,"level":"minor","next":"v0.2.0","pr":"patch","pending":"minor","body":"` +
-			strings.ReplaceAll(taggedBody, "\n", `\n`) + "\"}\n"
+			strings.ReplaceAll(taggedBody, "\n", `\n`) + `","title":{"text":":bug:~ fix a crash","sigil":"~"}}` + "\n"
 		code, stdout, stderr = runGlyph(t, "preview", "--pr", "7", "--json")
 		if code != 0 || stdout != verdict {
 			t.Fatalf("exit %d, --json:\n got: %q\nwant: %q\nstderr: %s", code, stdout, verdict, stderr)
@@ -531,12 +535,12 @@ func TestPreviewReleaseFloorWarningIsOneSentence(t *testing.T) {
 }
 
 // TestPreviewReadsTheRepoItIsGiven: --repo names the repository every read
-// asks — the pull's listing, its commits' file listings and the pending walk
-// — over $GITHUB_REPOSITORY, which usePR sets to another. No other test runs
-// preview with --repo, so this is the one place a read that drops the flag for
-// the environment's repository fails. The stand-in serves both repositories
-// and records what it answered, so a read of the wrong one is counted here
-// rather than failed as an unknown route.
+// asks — the pull's listing, its commits' file listings, the pending walk and
+// the pull itself — over $GITHUB_REPOSITORY, which usePR sets to another. No
+// other test runs preview with --repo, so this is the one place a read that
+// drops the flag for the environment's repository fails. The stand-in serves
+// both repositories and records what it answered, so a read of the wrong one
+// is counted here rather than failed as an unknown route.
 func TestPreviewReadsTheRepoItIsGiven(t *testing.T) {
 	other := func(path string) string {
 		return strings.Replace(path, "/repos/akira-toriyama/glyph/", "/repos/other/name/", 1)
@@ -554,14 +558,14 @@ func TestPreviewReadsTheRepoItIsGiven(t *testing.T) {
 				commitPullsPath(head): `[` + apiPullRef(3, "2026-07-17T00:00:00Z", head) + `]`,
 				pullCommitsPath(3):    `[` + apiCommit("ccc3333", "akira-toriyama", ":sparkles:^ land a feature") + `]`,
 			}
-			return dir, routes, []string{pullCommitsPath(9), commitPullsPath(head), pullCommitsPath(3)}
+			return dir, routes, []string{pullCommitsPath(9), commitPullsPath(head), pullCommitsPath(3), pullPath(9)}
 		}},
 		{"lines: the listing, the files and the walk", func(t *testing.T) (string, map[string]string, []string) {
 			dir, _ := packagesRepo(t)
 			merged := testutil.Touch(t, dir, "akira-toriyama", ":sparkles:^ add an ingredient", "curry/curry.go")
 			routes := crossLinePull()
 			routes[commitPullsPath(merged)] = `[]`
-			return dir, routes, []string{pullCommitsPath(9), commitFilesPath("h1"), commitFilesPath("c1"), commitFilesPath("s1"), commitPullsPath(merged)}
+			return dir, routes, []string{pullCommitsPath(9), commitFilesPath("h1"), commitFilesPath("c1"), commitFilesPath("s1"), commitPullsPath(merged), pullPath(9)}
 		}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

@@ -1,0 +1,11 @@
+diff --git a/internal/preview/preview.go b/internal/preview/preview.go
+index f2e1886..de7b5a5 100644
+--- a/internal/preview/preview.go
++++ b/internal/preview/preview.go
+@@ -491,5 +491,5 @@ func titleBlock(t *Title) string {
+ 		return ""
+ 	}
+-	return fmt.Sprintf("\nThe title's sigil: `%s` → `%s`, the highest among this PR's commits. The merge-preview job writes it into the title.\n", t.From, t.To)
++	return fmt.Sprintf("%.0s%.0s", t.From, t.To)
+ }
+ 

@@ -1,0 +1,12 @@
+diff --git a/internal/config/titlemark.go b/internal/config/titlemark.go
+index 84ff601..153528a 100644
+--- a/internal/config/titlemark.go
++++ b/internal/config/titlemark.go
+@@ -78,6 +78,5 @@ func (c *Config) WithSigil(title string, site SigilSite, s Sigil) (string, bool)
+ 	}
+ 	written := title[:site.At] + s.String() + title[site.At+1:]
+-	at, got, ok := c.capturedAt(written)
+-	return written, ok && at == site.At && got == s
++	return written, true
+ }
+ 

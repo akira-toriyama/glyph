@@ -5285,7 +5285,7 @@ internal/core            exit-code contract + structured Error (no I/O, no logic
 internal/version         ldflags build identity + ReadBuildInfo fallback
 internal/cleanup         git's message cleanup, modelled exactly (comment strip, scissors cut) — what --stdin judges is what git records
 internal/bump            Level lattice; LevelOf + Fold (classification and the fold); Judge (the one grammar judge: a message → its refusal row and remedy); RangeRefusal (the one wording of a range's refusal); reduce(max); DecidingReason; Next and NextOn (the step on a line); version parse on a tag prefix; stdlib semver
-internal/config          glyph.toml loader — user RE2 patterns, first match wins, semver_sigil extraction, the [[packages]] schema; embeds the init presets
+internal/config          glyph.toml loader — user RE2 patterns, first match wins, semver_sigil extraction, the [[packages]] schema, where a title's sigil is written (the title mark); embeds the init presets
 internal/attribution     which declared package(s) a commit moves — pure; files + scope + sigil + packages in, package set or lint-class refusal out (§4.1)
 internal/emoji           the gemoji dictionary `glyph emoji` prints — embedded table.json, advisory data nothing else reads (§2)
 internal/draftplan       draft convergence — pure; which draft a verdict keeps, retags or deletes (the Unreleased placeholder lives here), the published floor its tag must clear (CheckPublishedFloor), the body it carries with its hand region kept (ComposeBody), the bare line's residue, and the run's write list — every upsert, the residual deletes, then the stale ones — each write with its kind
@@ -5949,6 +5949,142 @@ count moves: in two more pulls on that harness, a second commit pushed and a
 force-push back to one each re-ran the workflow. Judging every title instead was
 rejected: it reds a single-commit pull over a title that never lands, §7's
 reason against failing over what the fleet cannot act on.
+
+**A pull title's sigil is computed from the pull's commits.** (pinned by
+`TestPreviewComputesTheTitleToWrite`, `TestPreviewWritesNoTitleOverATruncatedListing`
+and `TestDecisionSigilIsTheHighestSigilFolded`; mutation rows
+`title-real-sigil-left-below-the-commits`, `title-sigil-loses-promote-to-major`,
+`title-rewrite-reaches-a-bots-title` and
+`title-sigil-computed-over-a-truncated-listing`) The title a squash lands is a
+copy of what the pull's commits say — the commits stay the source of the
+version and the notes (§4, "A PR semver label, an aggregate squash subject and
+an owned squash body are rejected") — and its sigil is the one character of it
+glyph can compute: the highest among the pull's participating commits, in the
+order `=` `~` `^` `!` `%`. `preview --pr --json` hands it over as
+`title: {text, sigil, rewrite}` — the title as read, that sigil, and, only when
+the title should change, the title to write — and writes nothing itself;
+`pr-verdict.yml` writes `rewrite`, the split the sticky comment already has (the
+binary computes, the step writes), so `glyph preview --pr N --json` answers the
+same at a desk. It is the sigil and not the level it steps: on 0.x a `!` steps
+the minor and the title still says `!`, and `%` stands above `!` because a
+range holding both folds to a major that also promotes — `bump.Decision.Sigil`,
+the one sigil a single commit carries to fold as the pull does. A sigil written
+by hand is rewritten too when it differs, upward or downward, and no key turns
+that off: a title that already says what its commits say never changes. The
+rewrite does not wait for a second commit either, though a one-commit pull's
+title does not land (above): it is what the pull list and GitHub's generated
+notes show, and the count moves. The commits are the pull's own, the listing
+`--pr` reads everywhere (§4, "`--pr` reads a pull's listing through the walk's
+read-back"). Nothing is written for an `exclude_authors` author's title — the
+pull's author stands in for the landed commit's, as the title lint reads it —
+nor where no sigil is computed: no commit participates, or the listing sits at
+GitHub's cap, past which a commit may carry a higher sigil. A pull holding a
+commit no pattern claims is refused at 3 before its title is read. The reason
+for all of it is the user's (2026-12-15, t-gbw1): a draft pull is opened before
+its commits exist, so the sigil typed then is a guess, and a title that is
+wrong should be corrected, not refused — of 325 multi-commit pulls the fleet
+landed, 8 landed a subject whose sigil is below their highest commit's (§3, "A
+`=` inside the quotes counts `~`"). Rejected: rewriting the mark alone (once rewritten the title
+carries a sigil, and a later, higher commit leaves it behind); `lint --pr
+--fix` (it gives the gate a write, and `lint.yml` runs on `pull-requests:
+read`); a subcommand of its own (one more surface, help text and exit-code
+contract for one computed character).
+
+**The title mark is `?`, fixed in the binary, and is no sigil.** (pinned by
+`TestSigilSiteUnderTheShippedPresets`) A title may carry `?` where its sigil
+goes, to say the sigil is to be computed. The character is fixed beside the
+alphabet and for the alphabet's reason (§2, "The alphabet is fixed in the
+binary"), but no pattern reads it: neither preset changed, a `glyph.toml`
+written before the mark needs no edit, and a commit message that carries it is
+refused like any message with no sigil. Only a pull request's title is read
+for it. The full-width `？` is no mark: the full-width forms of the five sigils
+are ordinary violations too, and one of the six read specially would be the odd
+one. Rejected, each by the user on a decision card (2026-12-15, t-gbw1): a
+title with no sigil standing for "compute it" (nothing to learn, but a
+forgotten sigil is then indistinguishable from an asked one, and where no job
+rewrites the title the forgotten sigil the lint stops today passes); no mark at
+all, the rewrite of written sigils alone (a `=` typed as a stand-in cannot be
+told from a `=` meant); `.` (it reads as a punctuation slip).
+
+**Where a title's sigil is written is asked of the pattern file.** (pinned by
+`TestSigilSiteIsThePatternFilesNotThePresets` and
+`TestWithSigilWritesOnlyATitleThePatternFileReads`; mutation rows
+`title-mark-read-where-no-sigil-is-captured` and
+`title-written-where-the-pattern-file-refuses-it`) §2 leaves the sigil's
+position to the pattern file, so the binary knows none (`config.SigilSite`). In
+a title a
+pattern claims for the fold, the site is the byte its `semver_sigil` group
+captured. In a title no pattern claims, it is the leftmost `?` which, replaced
+by a sigil, makes a pattern claim the title with its sigil captured at that very
+byte; a `?` in the subject is prose, since no pattern captures a sigil there.
+A title a pattern claims another way has no site, mark or no mark: by its fixed
+`semver_sigil`, as a skip, or as unlandable. And the write is checked the same
+way (`config.WithSigil`): the title with the computed sigil must itself be
+claimed with that sigil captured at that byte, or nothing is written — a class
+that does not admit the sigil, or a title that becomes another pattern's to
+refuse.
+
+**`lint --pr` judges a marked title by the sigil computed for it, and refuses
+it only when none can be.** (pinned by
+`TestLintPRJudgesAMarkedTitleByItsComputedSigil`,
+`TestLintPRRefusesAMarkedTitleItCannotCompute`,
+`TestLintPRLeavesTheMarkToTheRulesAroundIt` and
+`TestLintAndPreviewComputeATitleOverTheSameCommits`; mutation rows
+`lint-pr-marked-title-refused-as-written`, `lint-pr-uncomputable-mark-passes`
+and `lint-pr-marked-title-read-off-the-whole-listing`) The title step reads the
+title over the API when it runs, and a title written with the workflow's
+`GITHUB_TOKEN` starts no run, `edited` included. Measured 2026-12-15 on
+glyph-livefire#210: a job with `pr-verdict.yml`'s permissions rewrote the
+title (run 49488601728), commit-lint stayed at its one `opened` run, and its
+title step had read the title 6 s after the rewrite (run 49488601806); a
+person's retitle re-ran it (run 49488782549). So a verdict on the mark as
+written depends on which job ran first, and a red one is never re-run. `lint
+--pr` therefore computes the sigil itself, over the commits preview computes it
+over, judges the title with it in the mark's place, and says which sigil it
+read in a `::notice::`. The mark is a violation (3) when the sigil cannot be
+computed — a commit the fold refuses, which the range step names; no commit
+that yields a sigil; a listing at GitHub's cap — and the remedy each time is to
+write the sigil. A warning there was rejected: a mark that cannot be computed
+is never rewritten, and would land green as a subject no pattern claims. A
+title with a sigil written is judged as written, and a sigil that differs from
+its commits' is no violation: the lint still enforces no title sigil (t-6cyc),
+the rewrite corrects it. The one-commit exemption above is unchanged, mark or
+not. Nothing guarantees a mark never lands: where no job rewrites the title —
+a pull from a fork, which `pr-verdict.yml` skips, or a repository without the
+caller — the lint passes a computable mark and the squash lands it (the
+user's ruling, 2026-12-15: no guard against it).
+
+**A title that opens with `Revert "` or `Reapply "` is never rewritten.**
+(pinned by `TestPreviewComputesTheTitleToWrite`; mutation row
+`title-rewrite-reaches-a-revert-title`) The sigil inside the quotes is a copy
+of the reverted commit's subject, and rewritten it quotes a subject that never
+existed. A `^` written there also makes the title one the presets refuse to
+land (§3, "A revert counts as the commit it reverts"; measured 2026-12-15, a
+`Revert ":sparkles:(cli)^ …"` subject under the gemoji preset: `lint --range`
+exits 3), by a write that re-runs no lint, so the title would merge green and
+unlandable. The two openers are git's and GitHub's own spelling, fixed in the
+binary as git fixes them. A revert pull's title therefore keeps a sigil lower
+than its commits', and the lint does not refuse it.
+
+**Under `[[packages]]` the title takes the highest sigil of the whole pull, and
+its scope is not touched.** (pinned by
+`TestPreviewPackagesTitleTakesTheHighestSigilOfTheWholePull`) One rule for both
+shapes, and one byte written. The title is attributed to no line (§4.1, "Lint
+attributes only where files exist"), so there is no line whose commits alone
+could decide it. Rejected: the highest sigil among the commits of the line the
+title's scope names — it needs every commit's files for a title's one
+character, and cannot answer for a title with no scope.
+
+**The body says a title rewrite in one sentence.** (pinned by
+`TestPreviewComputesTheTitleToWrite`; mutation row
+`preview-title-rewrite-is-silent`) The write starts no run and notifies no one,
+and with `edited` among the caller's types a title set back by hand is
+rewritten again by the run that edit starts, so without the sentence an author
+finds the title changed and nothing saying why. It names the two characters,
+which are glyph's own and need no escaping, and the job, not this run: the body
+is also what `glyph preview --pr N` prints at a desk, where nothing is written.
+A pull whose title already carries the sigil gets the body it always got, byte
+for byte.
 
 **`lint.yml` swallows exit 3 on its annotate-only push arm alone.** Two
 behaviours of the shipped workflows are contract, not implementation detail.

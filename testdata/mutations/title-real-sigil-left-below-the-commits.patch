@@ -1,0 +1,11 @@
+diff --git a/internal/cli/title.go b/internal/cli/title.go
+index eacef27..821f10c 100644
+--- a/internal/cli/title.go
++++ b/internal/cli/title.go
+@@ -85,5 +85,5 @@ func previewTitle(cfg *config.Config, pull github.Pull, rows []bump.Row, dec bum
+ 	v.Sigil = s.String()
+ 	site, ok := titleSite(cfg, pull)
+-	if !ok || (!site.Marked && site.Sigil == s) {
++	if !ok || !site.Marked {
+ 		return v, nil
+ 	}
