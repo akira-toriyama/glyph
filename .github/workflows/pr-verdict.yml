@@ -192,8 +192,8 @@ jobs:
     # The fallback is for a PASSED empty string — a caller forwarding an unset
     # repository variable — which would otherwise leave the job with no runner.
     runs-on: ${{ inputs.runner || 'ubuntu-latest' }}
-    # Two API-backed walks, a title write and a comment write; bound it so a hung step
-    # can't idle a runner for hours.
+    # Two API-backed walks, a title write and a comment write; bound it so a
+    # hung step can't idle a runner for hours.
     timeout-minutes: 10
     outputs:
       level: ${{ steps.verdict.outputs.level }}
