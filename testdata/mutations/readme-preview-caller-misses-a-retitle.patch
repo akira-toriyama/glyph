@@ -1,0 +1,11 @@
+diff --git a/README.md b/README.md
+index 9e17d50..bcfa5da 100644
+--- a/README.md
++++ b/README.md
+@@ -308,5 +308,5 @@ on:
+   pull_request:
+     # the commits are the input, so every push recomputes; `edited` recomputes a retitle
+-    types: [opened, synchronize, reopened, edited]
++    types: [opened, synchronize, reopened]
+ concurrency:
+   group: version-preview-${{ github.event.pull_request.number }}

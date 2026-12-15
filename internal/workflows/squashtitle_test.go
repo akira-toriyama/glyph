@@ -157,9 +157,8 @@ var pullRequestTypes = regexp.MustCompile(`(?m)^\s*pull_request:\s*(?:#.*\n\s*)*
 // what a caller is written from; commit-lint.yml is the fleet's, kept by
 // fleet-sync.
 //
-// version-preview.yml keeps its shorter list on purpose: the preview never reads
-// the title. Only `lint --pr` does (internal/cli/cmd_lint.go), and the sticky
-// comments on those pulls hold the commits' subjects and none of the titles.
+// The preview caller's list is TestREADMEPreviewCallerRefiresOnARetitle's:
+// pr-verdict.yml rewrites the title's sigil, so its caller follows a retitle too.
 func TestLintCallersRefireOnARetitle(t *testing.T) {
 	var readme string
 	for _, block := range fencedYAML(repoFile(t, "README.md")) {

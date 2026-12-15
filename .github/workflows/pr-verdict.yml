@@ -15,15 +15,24 @@ name: glyph-pr-verdict
 # (the walk is the only unbounded input here, and skipping it is what makes
 # fleet-wide distribution safe); and it renders the body, marker included.
 #
-# This workflow is therefore two steps: run it, post it. That is deliberate —
-# the fold is a VERSION decision internal/bump owns, and a jq fold here would
-# be a second opinion about which level wins, living where nobody can
-# unit-test it or run it on a laptop. The same is true of the prose: "the
-# next release", never "the rolling draft", because only a repo wired to
-# release.yml keeps one and naming it elsewhere would be false, not merely
-# noisy — a claim that load-bearing belongs in a package with tests
+# This workflow is therefore three steps: run it, write the title, post the
+# comment. That is deliberate — the fold is a VERSION decision internal/bump
+# owns, and a jq fold here would be a second opinion about which level wins,
+# living where nobody can unit-test it or run it on a laptop. The same is true
+# of the prose: "the next release", never "the rolling draft", because only a
+# repo wired to release.yml keeps one and naming it elsewhere would be false,
+# not merely noisy — a claim that load-bearing belongs in a package with tests
 # (internal/preview), not in a heredoc. `glyph preview --pr N` prints these
 # exact bytes locally.
+#
+# The same call computes the one thing this workflow writes besides its
+# comment: the pull's TITLE, when its sigil is not the highest among the pull's
+# commits or is the title mark `?` (DESIGN §6, "A pull title's sigil is
+# computed from the pull's commits"). glyph hands the title over and this job
+# writes it, with the `pull-requests: write` the comment already needs, so a
+# caller grants nothing more for it. A caller that lists `edited` among its
+# pull_request types has a retitle recomputed at once; one that does not has it
+# recomputed by the next push.
 #
 # The comment is advisory, refreshed on every push — a red one included — and
 # this workflow is NOT meant to be a required check: DESIGN §6 holds its
@@ -183,8 +192,8 @@ jobs:
     # The fallback is for a PASSED empty string — a caller forwarding an unset
     # repository variable — which would otherwise leave the job with no runner.
     runs-on: ${{ inputs.runner || 'ubuntu-latest' }}
-    # Two API-backed walks and one comment write; bound it so a hung step
-    # can't idle a runner for hours.
+    # Two API-backed walks, a title write and a comment write; bound it so a
+    # hung step can't idle a runner for hours.
     timeout-minutes: 10
     outputs:
       level: ${{ steps.verdict.outputs.level }}
@@ -193,7 +202,8 @@ jobs:
       breaking: ${{ steps.verdict.outputs.breaking }}
     permissions:
       contents: read
-      # The sticky comment (create + update), granted to this job only.
+      # The sticky comment (create + update) and the title's sigil, granted to
+      # this job only.
       pull-requests: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -307,6 +317,58 @@ jobs:
             echo "breaking=$breaking"
           } >> "$GITHUB_OUTPUT"
           echo "verdict: level=$level current=$current next=$next breaking=$breaking"
+
+      # The title glyph computed, written (DESIGN §6, "`pr-verdict.yml` writes
+      # the title preview hands it"). `.title.rewrite` is the whole title the
+      # pull should carry — the title as glyph read it with one character
+      # changed — and is in the payload only when the title should change, so
+      # its absence is the whole of "nothing to write": a title that already
+      # says what its commits say, one that is not glyph's to rewrite, and the
+      # payload of a binary older than the field.
+      #
+      # The title goes from glyph's JSON into the request's JSON and is never a
+      # shell word or a gh field: it is author-supplied, `-F` would read a
+      # title opening with `@` as a file to send, and a file of `jq -r` output
+      # ends in a newline GitHub keeps in the title (measured 2026-12-15,
+      # glyph-livefire#211). Nothing of it is echoed either: a log line is
+      # where a `::workflow-command::` typed into a title would run.
+      #
+      # The write replaces the WHOLE title, so it is made only over the title
+      # glyph read: the pull is read again first, and a title retitled since
+      # is left to the run that edit starts (a caller listing `edited`) or to
+      # the next push. Unchecked, this run's write would put the old wording
+      # back over the new one, and the comment below would report the sigil
+      # written as if nothing were lost.
+      #
+      # No `if:` — the step runs only behind a compose step that succeeded: a
+      # verdict that did not compute has no title to write. A write GitHub
+      # refuses fails the step with gh's status, and the comment is still
+      # posted (its own `if:` below).
+      - name: Write the title's sigil
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO_SLUG: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          jq -c 'select(.title.rewrite != null) | {title: .title.rewrite}' \
+            "$RUNNER_TEMP/verdict.json" > "$RUNNER_TEMP/title.json"
+          if [ ! -s "$RUNNER_TEMP/title.json" ]; then
+            echo "title: nothing to write"
+            exit 0
+          fi
+          gh api "repos/$GH_REPO_SLUG/pulls/$PR_NUMBER" > "$RUNNER_TEMP/pull.json"
+          # true or false, jq's own two words.
+          unchanged="$(jq --slurpfile pull "$RUNNER_TEMP/pull.json" \
+            '.title.text == $pull[0].title' "$RUNNER_TEMP/verdict.json")"
+          if [ "$unchanged" != true ]; then
+            echo "title: retitled since glyph read it — left as it is, for the run that computes it again"
+            exit 0
+          fi
+          gh api --method PATCH "repos/$GH_REPO_SLUG/pulls/$PR_NUMBER" \
+            --input "$RUNNER_TEMP/title.json" --silent
+          # The sigil is glyph's closed alphabet; the title's text is not printed.
+          echo "title: sigil written as $(jq -r '.title.sigil' "$RUNNER_TEMP/verdict.json")"
 
       # ONE sticky comment per PR, found by the marker glyph puts at the top of
       # the body — never `gh pr comment --edit-last`, whose "the bot's last

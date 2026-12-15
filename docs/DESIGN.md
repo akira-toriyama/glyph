@@ -5826,7 +5826,9 @@ moving tag — binary and workflow ship from one repo at one tag).
 
 **The merge preview is fleet-distributable.** `pr-verdict.yml` is the merge
 preview: one sticky PR comment predicting the next release from the PR's
-individual commits folded with what is already pending on main. It is
+individual commits folded with what is already pending on main, and the sigil
+of the PR's title kept at what those commits say ("`pr-verdict.yml` writes the
+title preview hands it", below). It is
 fleet-distributable because it names no draft (the arithmetic holds whether the
 next release is a draft or a hand-cut tag) and skips its only unbounded input,
 the pending walk, on a repo with no v* tag.
@@ -5859,7 +5861,9 @@ writes them, and the compose step replays its stderr. The step frames nothing
 of its own: an API failure or a usage error reaches the pull's checks the same
 way, as the `::error::` preview wrote (§5, "A verdict command's error is
 annotated by the binary"). Commit-lint stays the one authoritative signal; the
-verdict job is advisory.
+verdict job is advisory. Advisory is about the merge, not about the pull: the
+job writes its comment and one character of the title, and neither write is a
+check a merge waits for.
 
 **The verdict comment is refreshed on every push, a red one included.**
 (executed by `TestPRVerdictCommentNeverOutlivesARedPush`, wired by
@@ -6085,6 +6089,72 @@ which are glyph's own and need no escaping, and the job, not this run: the body
 is also what `glyph preview --pr N` prints at a desk, where nothing is written.
 A pull whose title already carries the sigil gets the body it always got, byte
 for byte.
+
+**`pr-verdict.yml` writes the title preview hands it.** (executed by
+`TestPRVerdictWritesTheTitleGlyphComputed`, README's caller held by
+`TestREADMEPreviewCallerRefiresOnARetitle`; mutation rows
+`pr-verdict-title-write-sent-where-nothing-is-to-write`,
+`pr-verdict-title-gains-a-newline-on-its-way-to-github`,
+`pr-verdict-title-opening-with-at-is-read-as-a-file`,
+`pr-verdict-title-text-echoed-into-the-run-log`,
+`pr-verdict-title-write-puts-back-the-wording-a-retitle-replaced`,
+`pr-verdict-title-write-refused-reads-as-written` and
+`readme-preview-caller-misses-a-retitle`) A step of the verdict job, between
+the compose step and the upsert, sends `title.rewrite` as the pull's title. It
+is the job's second write and needs nothing the first did not: the job's
+`pull-requests: write` and the workflow's `GITHUB_TOKEN`, so a caller grants
+nothing more and a repository adopts it by moving its pin. Measured 2026-12-15
+on glyph-livefire#214, whose caller granted what README's does and called
+these steps as a reusable — a copy of this file whose install steps built
+glyph at the commit under test, no release carrying the field yet: a title
+opened as `:test_tube:(drills)? …` over commits of `=`, `=` and `~` read
+`:test_tube:(drills)~ …` 74 s later, renamed by `github-actions[bot]` (run
+49521783350), and a title retitled by hand to `=` was written back to `~` (run
+49522725541).
+
+The step asks one thing of the payload, whether `rewrite` is there. Every
+reason a title stays is preview's and arrives as its absence, and so does the
+payload of a binary older than the field, which a caller pinning a branch or a
+SHA installs through `glyph-version`; then the step makes no call (run
+49523019099: `title: nothing to write`). The title is the author's text, so it
+goes from glyph's JSON into the request's JSON (`gh api --input`) and is never
+a shell word or a gh field: `-F` reads a value opening with `@` as a file to
+send, a file `jq -r` wrote ends in a newline GitHub keeps (glyph-livefire#211,
+the same day), and `$(…)` drops the newlines a title ended with. None of it is
+echoed, because the runner reads a step's output for workflow commands; the
+step's log names the sigil, which is the alphabet's.
+
+The write replaces the whole title, and preview read that title before the
+step began, so the step reads the pull again and writes only over the title
+glyph read. A title retitled in between is left as it is, for the run that
+retitle starts or for the next push: this run's `rewrite` is the old wording
+with a new sigil, and the caller's concurrency group, which cancels this run
+for the newer one, does not recall a request already sent. The read and the
+write are still two requests, and a retitle between them is overwritten:
+GitHub takes no precondition on the write (a `PATCH` of the pull carrying
+`If-Match` is refused 400, "Conditional request headers are not allowed in
+unsafe requests unless supported by the endpoint", #214). A write GitHub
+refuses fails the step with gh's status, since the comment says the job writes
+the title, and the upsert still runs behind it.
+
+README's caller lists `edited` among its `pull_request` types (the user's
+ruling, 2026-12-15, t-gbw1: one more line in a caller, approved as such). The
+step rewrites a title only when the job runs, so without the type a title
+retitled after the last push — to the mark, or to a sigil below the commits' —
+keeps what was typed until the next push, and lands so when the pull is merged
+first. With it, on #214, a hand retitle to `?` with no push was written to `~`
+64 s later (run 49522095970). The job's own write starts no run, `edited`
+included: across three writes #214's version-preview ran once per event a
+person caused and never for a rename of the job's, so the rewrite does not
+call itself back. A caller without the type keeps working and follows a
+retitle at the next push; `edited` also fires for an edit of the pull's body
+or base, and the job then recomputes a comment and a title that already
+stand. Rejected, each by the user on a decision card (the same day): the write
+in `lint.yml` (it turns every lint caller's `pull-requests: read` into
+`write`, and a reusable declaring more than its caller grants never starts —
+"`release.yml` declares `pull-requests: read`, and every caller grants it",
+below); a workflow of its own (one more caller file in every repository that
+adopts it).
 
 **`lint.yml` swallows exit 3 on its annotate-only push arm alone.** Two
 behaviours of the shipped workflows are contract, not implementation detail.
