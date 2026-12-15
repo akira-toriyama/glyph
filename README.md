@@ -298,27 +298,33 @@ that remote's name, and it blocks.
 **3. Wire CI** — three callers, each a few lines around one `uses:` pinned
 to a release tag; `glyph doctor` checks that each grants and passes what its
 pinned reusable declares. The `lint.yml` caller above is the gate.
-`pr-verdict.yml` posts a merge-preview comment on every pull request, from a
-caller named `version-preview.yml` here:
+`pr-verdict.yml` posts a merge-preview comment on every pull request and
+writes the sigil of the pull request's title (step 4), from a caller named
+`version-preview.yml` here:
 
 ```yaml
 # .github/workflows/version-preview.yml
 on:
   pull_request:
-    types: [opened, synchronize, reopened]  # the commits are the input; every push recomputes
+    # the commits are the input, so every push recomputes; `edited` recomputes a retitle
+    types: [opened, synchronize, reopened, edited]
 concurrency:
   group: version-preview-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 permissions:
   contents: read
-  pull-requests: write  # the one sticky comment
+  pull-requests: write  # the one sticky comment, and the title's sigil
 jobs:
   verdict:
     uses: akira-toriyama/glyph/.github/workflows/pr-verdict.yml@vX.Y.Z  # pin a release tag
 ```
 
 On every pull request it leaves one comment whose first line says what merging
-does to the version and names the next release.
+does to the version and names the next release, and it changes one thing of the
+pull request itself: the one character of its title that is the sigil. A caller
+written before the title was computed, with no `edited` among its types, keeps
+working: a title retitled after the last push is then recomputed by the next
+push, not at once.
 
 `release.yml` keeps a rolling draft release maintained on every push to
 `main`. Publishing the draft is the release: the tag is created by that human

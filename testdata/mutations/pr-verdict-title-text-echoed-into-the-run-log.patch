@@ -1,0 +1,11 @@
+diff --git a/.github/workflows/pr-verdict.yml b/.github/workflows/pr-verdict.yml
+index ebf3e03..a754c3f 100644
+--- a/.github/workflows/pr-verdict.yml
++++ b/.github/workflows/pr-verdict.yml
+@@ -369,5 +369,5 @@ jobs:
+             --input "$RUNNER_TEMP/title.json" --silent
+           # The sigil is glyph's closed alphabet; the title's text is not printed.
+-          echo "title: sigil written as $(jq -r '.title.sigil' "$RUNNER_TEMP/verdict.json")"
++          echo "title: written as $(jq -r '.title.rewrite' "$RUNNER_TEMP/verdict.json")"
+ 
+       # ONE sticky comment per PR, found by the marker glyph puts at the top of
