@@ -509,6 +509,8 @@ func carryOut(ctx context.Context, gh *github.Client, owner, repoName string, ru
 		}
 		if deleteErr == nil {
 			deleteErr = err
+		} else if err != nil {
+			warnf("%v", err) // the run returns one failure, and no later run finds a release that is gone
 		}
 		return nil
 	}

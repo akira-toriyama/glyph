@@ -320,6 +320,7 @@ func TestReleaseTellsAPublishItsDeleteTookAway(t *testing.T) {
 	}{
 		"a residual draft":                {racingServer{releases: []*racingRelease{draftOf(50, "v0.1.1")}, publish: publish()}, noneWalk, "", 4, true},
 		"a stale draft":                   {racingServer{releases: []*racingRelease{draftOf(11, "v0.1.1"), draftOf(50, "v0.0.9")}, publish: publish()}, oneFixWalk, "", 4, true},
+		"two residual drafts":             {racingServer{releases: []*racingRelease{draftOf(50, "v0.1.1"), draftOf(60, "v0.1.2")}, publish: map[string]int{"before DELETE 50": 50, "before DELETE 60": 60}}, noneWalk, "", 4, true},
 		"no publish at all":               {racingServer{releases: []*racingRelease{draftOf(50, "v0.1.1")}}, noneWalk, "", 1, false},
 		"a tag cut by hand and fetched":   {racingServer{releases: []*racingRelease{draftOf(50, "v0.0.9")}, tags: []string{"v0.0.9"}}, noneWalk, "v0.0.9", 1, false},
 		"a stale draft beside a hand cut": {racingServer{releases: []*racingRelease{draftOf(11, "v0.1.1"), draftOf(50, "v0.0.9")}, tags: []string{"v0.0.9"}}, oneFixWalk, "v0.0.9", 0, false},
@@ -337,8 +338,10 @@ func TestReleaseTellsAPublishItsDeleteTookAway(t *testing.T) {
 			if told := strings.Contains(stderr, "the published release went with it"); told != tc.tells {
 				t.Errorf("stderr tells of a lost release: %t, want %t\n%s", told, tc.tells, stderr)
 			}
-			if tc.tells && !strings.Contains(stderr, fmt.Sprintf("git checkout %[1]s`, then `glyph notes --since-tag=below:%[1]s | gh release create %[1]s --repo akira-toriyama/glyph --verify-tag", tc.srv.tags[0])) {
-				t.Errorf("stderr does not say how to create the release again:\n%s", stderr)
+			for _, tag := range tc.srv.tags {
+				if tc.tells && !strings.Contains(stderr, fmt.Sprintf("git checkout %[1]s`, then `glyph notes --since-tag=below:%[1]s | gh release create %[1]s --repo akira-toriyama/glyph --verify-tag", tag)) {
+					t.Errorf("stderr does not say how to create %s again:\n%s", tag, stderr)
+				}
 			}
 			if !slices.Contains(tc.srv.writes, "DELETE 50") || tc.srv.find(50) != nil {
 				t.Errorf("writes = %q: the delete under test never ran", tc.srv.writes)
