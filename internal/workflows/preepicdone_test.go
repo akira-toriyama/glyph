@@ -12,14 +12,14 @@ import (
 
 // preEpicDoneStub writes a stand-in for furrow or gh: it prints the file named
 // by the subcommand's key, or fails when that file is missing. It answers only
-// an `ls` that names glyph with -r: without it, another repo's refresh would
-// date glyph's last one.
+// an `ls` with both -r and --lane: without -r, another repo's refresh would date
+// glyph's last one, and with -s, which furrow v11 refuses, no epic would be held.
 const preEpicDoneStub = `#!/bin/sh
 dir=$(dirname "$0")/data
 case "$*" in
   "epic show"*) key=epic ;;
-  "ls "*"-r akira-toriyama/glyph "*"--archived"*) key=archive ;;
-  "ls "*"-r akira-toriyama/glyph "*) key=done ;;
+  "ls "*"-r akira-toriyama/glyph --lane done "*"--archived"*) key=archive ;;
+  "ls "*"-r akira-toriyama/glyph --lane done "*) key=done ;;
   "api "*) key=releases ;;
   *) exit 9 ;;
 esac
