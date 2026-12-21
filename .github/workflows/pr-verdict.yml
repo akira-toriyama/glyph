@@ -15,8 +15,9 @@ name: glyph-pr-verdict
 # (the walk is the only unbounded input here, and skipping it is what makes
 # fleet-wide distribution safe); and it renders the body, marker included.
 #
-# This workflow is therefore three steps: run it, write the title, post the
-# comment. That is deliberate — the fold is a VERSION decision internal/bump
+# This workflow is therefore four steps: put the glyph.toml the merge leaves in
+# place, run that command, write the title, post the comment. That is
+# deliberate — the fold is a VERSION decision internal/bump
 # owns, and a jq fold here would be a second opinion about which level wins,
 # living where nobody can unit-test it or run it on a laptop. The same is true
 # of the prose: "the next release", never "the rolling draft", because only a
@@ -124,8 +125,9 @@ on:
           arrives as the empty string, which this job reads as the default.
           No expression is spelled out here: GitHub evaluates one even inside
           a description, and refuses the whole workflow file. The runner must
-          carry what this job and the install action call — `gh` and `jq`
-          among them — and be runner 2.336.0 or newer, the first that resolves
+          carry what this job and the install action call — `gh`, `jq` and
+          git 2.38 or newer among them, the first git with `merge-tree
+          --write-tree` — and be runner 2.336.0 or newer, the first that resolves
           the `$/` reference the install step is written with; the
           GitHub-hosted image does both.
         type: string
@@ -214,12 +216,53 @@ jobs:
           # the pulls merged between the listing's fork and HEAD, and both
           # walks resolve their step base from the highest v* tag the
           # checked-out history holds — so the full base history and its
-          # tags must be here.
+          # tags must be here. The same setting fetches every branch, and
+          # the next step merges the pull's.
           ref: ${{ github.event.pull_request.base.ref }}
           fetch-depth: 0
           # This job never pushes; don't leave the checkout token in
           # .git/config (zizmor artipacked).
           persist-credentials: false
+
+      # The glyph.toml the verdict is judged by: the one this merge leaves on the
+      # base branch, which the release walk reads right after it (DESIGN §6,
+      # "`pr-verdict.yml` judges by the `glyph.toml` the merge leaves"). HEAD
+      # stays the base's tip, because the walk of what is already merged starts
+      # there.
+      #
+      # The merge is computed here, over the branches as they are now. GitHub's own
+      # — `github.sha`, `refs/pull/<n>/merge` — is the one it made at the last
+      # push: a retitle or a re-run after the base gained a line is handed the
+      # merge without it (measured 2026-12-21, glyph-monorepo-livefire#64).
+      #
+      # A pull whose branch is gone was merged or closed, and the base's own file
+      # is the answer. A conflict in another file leaves a glyph.toml to judge by;
+      # one in glyph.toml itself does not.
+      - name: Put the merge's glyph.toml in place
+        env:
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+        run: |
+          set -euo pipefail
+          head="refs/remotes/origin/$HEAD_REF"
+          if ! git show-ref --verify --quiet "$head"; then
+            echo "glyph.toml: the pull's branch is gone — judging by the base branch's own"
+            exit 0
+          fi
+          # Exit 1 is a conflict, which still prints the merged tree first and the
+          # conflicted paths after it. A merge git could not start may exit 1 too,
+          # and prints no tree: the read below then fails the step.
+          git merge-tree --write-tree --name-only --no-messages HEAD "$head" \
+            > "$RUNNER_TEMP/merge.txt" || [ $? -eq 1 ]
+          read -r tree < "$RUNNER_TEMP/merge.txt"
+          if grep -qxF glyph.toml "$RUNNER_TEMP/merge.txt"; then
+            echo "::error::glyph.toml conflicts with the base branch, so there is no merged file to judge this pull by — resolve the conflict on the branch and push"
+            exit 1
+          fi
+          entry="$(git ls-tree "$tree" -- glyph.toml)"
+          rm -rf glyph.toml
+          if [ -n "$entry" ]; then
+            git restore --source="$tree" --worktree -- glyph.toml
+          fi
 
       # Resolve the binary version from the tag the caller pinned this reusable
       # to (job.workflow_ref = …@refs/tags/vX.Y.Z), so the tag IS the version —
