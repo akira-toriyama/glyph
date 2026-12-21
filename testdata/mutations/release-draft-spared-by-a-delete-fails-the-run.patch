@@ -1,0 +1,13 @@
+diff --git a/internal/cli/publishrace.go b/internal/cli/publishrace.go
+index 69e21ba..c659b17 100644
+--- a/internal/cli/publishrace.go
++++ b/internal/cli/publishrace.go
+@@ -61,7 +61,7 @@ func sparedPublished(err error) bool {
+ 	if ok {
+ 		warnf("the draft this run was about to delete was published as %s (release id %d) after the run read the releases — left as it is", pe.Tag, pe.ID)
+ 	}
+-	return ok
++	return false
+ }
+ 
+ // deletedPublished answers for the publish github.DeleteRelease cannot see: one

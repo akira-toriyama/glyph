@@ -1,0 +1,12 @@
+diff --git a/internal/github/release.go b/internal/github/release.go
+index 7761536..0e254ba 100644
+--- a/internal/github/release.go
++++ b/internal/github/release.go
+@@ -274,7 +274,6 @@ func (c *Client) UpdateRelease(ctx context.Context, owner, repo string, id int64
+ 	// was still working on shows only in a read after it, and that is where a
+ 	// release loses its tag name (Untagged). A read that fails is no answer, and
+ 	// the write landed: only the publish and an interrupt go out.
+-	err = guard.check(ctx, 1)
+ 	if _, published := errors.AsType[*PublishedError](err); published || core.IsInterrupted(err) {
+ 		return Release{}, err
+ 	}

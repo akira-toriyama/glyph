@@ -1,0 +1,13 @@
+diff --git a/internal/github/release.go b/internal/github/release.go
+index 7761536..317e76b 100644
+--- a/internal/github/release.go
++++ b/internal/github/release.go
+@@ -231,7 +231,7 @@ func (g *draftGuard) judge(now Release, written bool) error {
+ 		return &PublishedError{ID: now.ID, Tag: now.TagName, Outcome: Rewritten}
+ 	case !now.Draft:
+ 		return &PublishedError{ID: now.ID, Tag: now.TagName, Outcome: LeftAlone}
+-	case now.PublishedAt != g.first.PublishedAt:
++	case now.PublishedAt != "":
+ 		return &PublishedError{ID: now.ID, Tag: g.first.TagName, Outcome: Unpublished}
+ 	}
+ 	return nil

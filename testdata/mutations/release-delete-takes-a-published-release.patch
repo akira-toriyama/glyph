@@ -1,0 +1,17 @@
+diff --git a/internal/github/release.go b/internal/github/release.go
+index 7761536..5389759 100644
+--- a/internal/github/release.go
++++ b/internal/github/release.go
+@@ -299,7 +299,11 @@ func (c *Client) DeleteRelease(ctx context.Context, owner, repo string, id int64
+ 	}
+ 	// A 204 carries no body, and none is wanted — only the status matters.
+ 	_, _, err = c.sendRecovering(req, resend{before: func(copies int) (*http.Request, error) {
+-		return req, guard.check(ctx, copies)
++		err := guard.check(ctx, copies)
++		if _, published := errors.AsType[*PublishedError](err); published {
++			err = nil
++		}
++		return req, err
+ 	}})
+ 	// A 404 after a delete was sent, whether the re-sent delete or the read
+ 	// ahead of it met it, is this delete's own goal, reported late; a 404 before

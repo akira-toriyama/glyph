@@ -1,10 +1,10 @@
 diff --git a/internal/cli/cmd_release.go b/internal/cli/cmd_release.go
-index 959b182..82b5e18 100644
+index 5f5876b..f5e7235 100644
 --- a/internal/cli/cmd_release.go
 +++ b/internal/cli/cmd_release.go
-@@ -514,7 +514,7 @@ func planInput(releases []github.Release) []draftplan.Draft {
- func convergeStray(ctx context.Context, gh *github.Client, owner, repo string, s draftplan.Draft) (went bool, err error) {
- 	gone, derr := gh.DeleteRelease(ctx, owner, repo, s.ID)
+@@ -627,7 +627,7 @@ func convergeStray(ctx context.Context, gh *github.Client, owner, repo string, s
+ 		return false, nil
+ 	}
  	if derr != nil {
 -		if core.IsInterrupted(derr) {
 +		if derr != nil {
