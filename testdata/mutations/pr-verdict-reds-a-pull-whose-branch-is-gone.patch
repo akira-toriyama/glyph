@@ -1,0 +1,9 @@
+diff --git a/.github/workflows/pr-verdict.yml b/.github/workflows/pr-verdict.yml
+index 435f485..84114ef 100644
+--- a/.github/workflows/pr-verdict.yml
++++ b/.github/workflows/pr-verdict.yml
+@@ -245,3 +245,3 @@ jobs:
+           head="refs/remotes/origin/$HEAD_REF"
+-          if ! git show-ref --verify --quiet "$head"; then
++          if false; then
+             echo "glyph.toml: the pull's branch is gone — judging by the base branch's own"
