@@ -3,6 +3,7 @@ package github
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"testing"
@@ -128,14 +129,19 @@ func TestCreateReleasePostsTheDraft(t *testing.T) {
 // TestUpdateReleasePatchesByID: the update targets the release ID, never the
 // tag — a draft has no real tag yet, and tag-name resolution is exactly the
 // gh bug (cli/cli#9367) that can hit a published release sharing the name.
+// This one moves the tag, so it names the draft state it wants.
 func TestUpdateReleasePatchesByID(t *testing.T) {
 	var got map[string]any
 	c := newClient(t, "", func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodPatch {
-			t.Errorf("method = %q, want PATCH", r.Method)
-		}
 		if r.URL.Path != "/repos/akira-toriyama/glyph/releases/42" {
 			t.Errorf("path = %q, want the release-by-id path", r.URL.Path)
+		}
+		if r.Method == http.MethodGet {
+			fmt.Fprint(w, `{"id":42,"tag_name":"v0.4.1","draft":true,"html_url":"https://github.com/x/releases/42"}`)
+			return
+		}
+		if r.Method != http.MethodPatch {
+			t.Errorf("method = %q, want PATCH", r.Method)
 		}
 		if err := json.NewDecoder(r.Body).Decode(&got); err != nil {
 			t.Errorf("request body is not JSON: %v", err)
@@ -163,11 +169,15 @@ func TestUpdateReleasePatchesByID(t *testing.T) {
 func TestDeleteReleaseDeletesByID(t *testing.T) {
 	deleted := false
 	c := newClient(t, "", func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodDelete {
-			t.Errorf("method = %q, want DELETE", r.Method)
-		}
 		if r.URL.Path != "/repos/akira-toriyama/glyph/releases/11" {
 			t.Errorf("path = %q, want the release-by-id path", r.URL.Path)
+		}
+		if r.Method == http.MethodGet {
+			fmt.Fprint(w, `{"id":11,"tag_name":"v0.4.0","draft":true}`)
+			return
+		}
+		if r.Method != http.MethodDelete {
+			t.Errorf("method = %q, want DELETE", r.Method)
 		}
 		deleted = true
 		w.WriteHeader(http.StatusNoContent)
@@ -182,6 +192,87 @@ func TestDeleteReleaseDeletesByID(t *testing.T) {
 	}
 	if !deleted {
 		t.Fatal("no DELETE request reached the server")
+	}
+}
+
+// TestAWriteReportsWhatAPublishLeft: a release published under a write to its
+// draft is told apart by what GitHub answers, read by read (DESIGN §4, "Every
+// write to a draft reads the draft first"). Each answer is a JSON release, in
+// the order the client asks: the read ahead, the PATCH, the read behind.
+func TestAWriteReportsWhatAPublishLeft(t *testing.T) {
+	const (
+		draft     = `{"id":42,"tag_name":"v0.5.0","draft":true,"published_at":null}`
+		published = `{"id":42,"tag_name":"v0.5.0","draft":false,"published_at":"2026-12-22T00:00:00Z"}`
+		undone    = `{"id":42,"tag_name":"v0.5.0","draft":true,"published_at":"2026-12-22T00:00:00Z"}`
+		untagged  = `{"id":42,"tag_name":"untagged-41b08515b556cee6ba63","draft":false,"published_at":"2026-12-22T00:00:00Z"}`
+	)
+	outcome := func(o PublishOutcome) *PublishOutcome { return &o }
+	for name, tc := range map[string]struct {
+		answers []string // "" is a 500
+		want    *PublishOutcome
+		reqs    int
+	}{
+		"no publish":                              {[]string{draft, draft, draft}, nil, 3},
+		"published ahead of the write":            {[]string{published}, outcome(LeftAlone), 1},
+		"published in the gap, and left so":       {[]string{draft, published}, outcome(Rewritten), 2},
+		"published in the gap, and made a draft":  {[]string{draft, undone}, outcome(Unpublished), 2},
+		"published while the write was worked on": {[]string{draft, draft, published}, outcome(Rewritten), 3},
+		"its tag name lost":                       {[]string{draft, draft, untagged}, outcome(Untagged), 3},
+		"published between a copy and the next":   {[]string{draft, "", published}, outcome(Rewritten), 3},
+		"a draft that was published once before":  {[]string{undone, undone, undone}, nil, 3},
+		"a read behind that fails says nothing":   {[]string{draft, draft, ""}, nil, 3},
+	} {
+		t.Run(name, func(t *testing.T) {
+			var reqs int
+			c := retryClient(t, func(w http.ResponseWriter, _ *http.Request) {
+				if reqs++; reqs > len(tc.answers) || tc.answers[reqs-1] == "" {
+					w.WriteHeader(http.StatusInternalServerError)
+					return
+				}
+				fmt.Fprint(w, tc.answers[reqs-1])
+			})
+			_, err := c.UpdateRelease(context.Background(), "o", "r", 42, ReleaseParams{TagName: "v0.5.0", Draft: true})
+			if reqs != tc.reqs {
+				t.Errorf("server saw %d request(s), want %d", reqs, tc.reqs)
+			}
+			if tc.want == nil {
+				if err != nil {
+					t.Fatalf("UpdateRelease: %v, want no publish reported", err)
+				}
+				return
+			}
+			pe, ok := errors.AsType[*PublishedError](err)
+			if !ok {
+				t.Fatalf("error = %v, want a *PublishedError", err)
+			}
+			if pe.Outcome != *tc.want || pe.ID != 42 || pe.Tag != "v0.5.0" {
+				t.Errorf("reported %+v, want outcome %d on release 42, published as v0.5.0", *pe, *tc.want)
+			}
+			wantAPIError(t, err, "was published as v0.5.0")
+		})
+	}
+}
+
+// TestTagExistsAsksForTheWholeName: a 404 is the answer no, any other failure is
+// no answer, and a [[packages]] tag keeps its slash in the path.
+func TestTagExistsAsksForTheWholeName(t *testing.T) {
+	c := newClient(t, "", func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.EscapedPath() {
+		case "/repos/o/r/git/ref/tags/haiku/v0.1.0":
+			fmt.Fprint(w, `{"ref":"refs/tags/haiku/v0.1.0"}`)
+		case "/repos/o/r/git/ref/tags/v0.1.0":
+			w.WriteHeader(http.StatusNotFound)
+		default:
+			w.WriteHeader(http.StatusTeapot)
+		}
+	})
+	for tag, want := range map[string]bool{"haiku/v0.1.0": true, "v0.1.0": false} {
+		if got, err := c.TagExists(context.Background(), "o", "r", tag); err != nil || got != want {
+			t.Errorf("TagExists(%s) = %t, %v, want %t", tag, got, err, want)
+		}
+	}
+	if got, err := c.TagExists(context.Background(), "o", "r", "v9"); err == nil || got {
+		t.Errorf("TagExists over a failure = %t, %v, want an error", got, err)
 	}
 }
 

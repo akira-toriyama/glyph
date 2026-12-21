@@ -122,6 +122,11 @@ func newReleaseCmd() *cobra.Command {
 			"judged and a ::notice:: says so), a body (footer included) over GitHub's\n" +
 			"125000 characters, and a next version not greater than the highest\n" +
 			"published release.\n" +
+			"A draft a human publishes while the run is under way is left as it is\n" +
+			"when the run finds it published before its write: exit 4 for the rolling\n" +
+			"draft, a warning for a draft the run was to delete. When the publish\n" +
+			"lands during the write or the delete, the run exits 4 if it sees that,\n" +
+			"and the error says what became of the release and how to repair it.\n" +
 			"The body's notes close with the range's compare link\n" +
 			"(compare/<base tag>...<target>; none when the walk has no tag base, the\n" +
 			"notes are empty, or --target is not a full sha), before the\n" +
@@ -482,7 +487,8 @@ func renderDryRun(run, upserts []draftplan.Write, target string, result releaseR
 // written standing. A residual's is answered only after every other delete
 // was tried — one line's failed action is no reason to leave another's undone
 // or a stale draft standing unwarned — and an interrupt is never absorbed. A
-// stale draft's is convergeStray's warning.
+// stale draft's is convergeStray's warning. What a publish that met a write
+// says is publishrace.go's.
 func carryOut(ctx context.Context, gh *github.Client, owner, repoName string, run []draftplan.Write, target string, verdicts []packageRelease) ([]string, error) {
 	// Spoken once the residue's DELETE went, never at plan time (DESIGN §4.1,
 	// "`release --dry-run` names the residue; a real run's notice waits for
@@ -493,7 +499,19 @@ func carryOut(ctx context.Context, gh *github.Client, owner, repoName string, ru
 		}
 	}
 	var urls []string
-	var residualErr error
+	var deleteErr error
+	// deleted runs after a DELETE went; only an interrupt stops the run there.
+	deleted := func(wr draftplan.Write) error {
+		residueGone(wr)
+		err := deletedPublished(ctx, gh, owner, repoName, *wr.Draft)
+		if core.IsInterrupted(err) {
+			return err
+		}
+		if deleteErr == nil {
+			deleteErr = err
+		}
+		return nil
+	}
 	for _, wr := range run {
 		switch wr.Kind {
 		case draftplan.Upsert:
@@ -509,7 +527,7 @@ func carryOut(ctx context.Context, gh *github.Client, owner, repoName string, ru
 				if len(urls) > 0 {
 					warnf("%d line(s) were written before this failure and stand; the remaining lines converge on the next run", len(urls))
 				}
-				return nil, werr
+				return nil, publishedUpsert(ctx, gh, owner, repoName, wr.Tag, werr)
 			}
 			noticef("draft release %s %sd at %s (unpublished — the tag is created at that commit when a human publishes): %s", wr.Tag, wr.Action, target, rel.URL)
 			urls = append(urls, rel.URL)
@@ -517,13 +535,16 @@ func carryOut(ctx context.Context, gh *github.Client, owner, repoName string, ru
 		case draftplan.Residual:
 			gone, derr := gh.DeleteRelease(ctx, owner, repoName, wr.Draft.ID)
 			switch {
+			case sparedPublished(derr):
 			case derr == nil:
 				noticef("no release is due — %s the residual draft %s (release id %d)", discardedOrGone(gone), wr.Draft.TagName, wr.Draft.ID)
-				residueGone(wr)
+				if ierr := deleted(wr); ierr != nil {
+					return nil, ierr
+				}
 			case core.IsInterrupted(derr):
 				return nil, derr
-			case residualErr == nil:
-				residualErr = derr
+			case deleteErr == nil:
+				deleteErr = derr
 			default:
 				warnf("the residual draft %s (release id %d) would not go either: %v — the run fails on the first that would not, and the next run tries every one again", wr.Draft.TagName, wr.Draft.ID, derr)
 			}
@@ -533,12 +554,14 @@ func carryOut(ctx context.Context, gh *github.Client, owner, repoName string, ru
 				return nil, cerr
 			}
 			if went {
-				residueGone(wr)
+				if ierr := deleted(wr); ierr != nil {
+					return nil, ierr
+				}
 			}
 		}
 	}
-	if residualErr != nil {
-		return nil, residualErr
+	if deleteErr != nil {
+		return nil, deleteErr
 	}
 	return urls, nil
 }
@@ -600,6 +623,9 @@ func planInput(releases []github.Release) []draftplan.Draft {
 // classifies a canceled context as CodeInterrupted).
 func convergeStray(ctx context.Context, gh *github.Client, owner, repo string, s draftplan.Draft) (went bool, err error) {
 	gone, derr := gh.DeleteRelease(ctx, owner, repo, s.ID)
+	if sparedPublished(derr) {
+		return false, nil
+	}
 	if derr != nil {
 		if core.IsInterrupted(derr) {
 			return false, derr

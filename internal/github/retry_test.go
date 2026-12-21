@@ -210,33 +210,54 @@ func TestTransportErrorIsRetried(t *testing.T) {
 // TestWriteRetryReplaysTheBody: a retried write must carry the SAME payload —
 // GetBody rewinds it onto the clone. A retry that sent an empty body would
 // PATCH a release into an empty shell, which is corruption, not resilience.
+//
+// A create rewinds one request; an update builds each copy again, after the read
+// ahead of it.
 func TestWriteRetryReplaysTheBody(t *testing.T) {
-	var bodies []string
-	c := retryClient(t, func(w http.ResponseWriter, r *http.Request) {
-		b, _ := io.ReadAll(r.Body)
-		bodies = append(bodies, string(b))
-		if len(bodies) == 1 {
-			w.WriteHeader(http.StatusBadGateway)
-			return
-		}
-		fmt.Fprint(w, `{"id":7,"tag_name":"v1.2.3","draft":true,"html_url":"u"}`)
-	})
+	params := ReleaseParams{TagName: "v1.2.3", Draft: true}
+	for name, write := range map[string]func(*Client) (Release, error){
+		"create": func(c *Client) (Release, error) {
+			return c.CreateRelease(context.Background(), "o", "r", params)
+		},
+		"update": func(c *Client) (Release, error) {
+			return c.UpdateRelease(context.Background(), "o", "r", 7, params)
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			var bodies []string
+			c := retryClient(t, func(w http.ResponseWriter, r *http.Request) {
+				switch {
+				case r.Method == http.MethodGet && strings.HasSuffix(r.URL.Path, "/releases"):
+					fmt.Fprint(w, `[]`) // the create's probe: nothing landed
+					return
+				case r.Method != http.MethodGet:
+					b, _ := io.ReadAll(r.Body)
+					bodies = append(bodies, string(b))
+					if len(bodies) == 1 {
+						w.WriteHeader(http.StatusBadGateway)
+						return
+					}
+				}
+				fmt.Fprint(w, `{"id":7,"tag_name":"v1.2.3","draft":true,"html_url":"u"}`)
+			})
 
-	rel, err := c.UpdateRelease(context.Background(), "o", "r", 7, ReleaseParams{TagName: "v1.2.3", Draft: true})
-	if err != nil {
-		t.Fatalf("a 502 that clears must succeed, got %v", err)
-	}
-	if rel.ID != 7 {
-		t.Fatalf("release = %+v, want the decoded answer", rel)
-	}
-	if len(bodies) != 2 {
-		t.Fatalf("server saw %d request(s), want 2", len(bodies))
-	}
-	if bodies[0] == "" || bodies[0] != bodies[1] {
-		t.Fatalf("retried body diverged from the original:\nfirst:  %q\nsecond: %q", bodies[0], bodies[1])
-	}
-	if !strings.Contains(bodies[1], "v1.2.3") {
-		t.Fatalf("retried body lost the payload: %q", bodies[1])
+			rel, err := write(c)
+			if err != nil {
+				t.Fatalf("a 502 that clears must succeed, got %v", err)
+			}
+			if rel.ID != 7 {
+				t.Fatalf("release = %+v, want the decoded answer", rel)
+			}
+			if len(bodies) != 2 {
+				t.Fatalf("server saw %d write(s), want 2", len(bodies))
+			}
+			if bodies[0] == "" || bodies[0] != bodies[1] {
+				t.Fatalf("retried body diverged from the original:\nfirst:  %q\nsecond: %q", bodies[0], bodies[1])
+			}
+			if !strings.Contains(bodies[1], "v1.2.3") {
+				t.Fatalf("retried body lost the payload: %q", bodies[1])
+			}
+		})
 	}
 }
 
@@ -461,6 +482,10 @@ func TestRetryWaitHonorsRetryAfter(t *testing.T) {
 // on a release write still fails (those verbs WANT the resource, so its absence
 // is never their success), and a 5xx that never clears still exhausts the
 // schedule and fails.
+//
+// Every copy of a delete or an update is a read of the release and then the
+// write. A 404 to that read counts as the delete's goal only once a delete went
+// out: a read that failed and was asked again has sent none.
 func TestRetriedDeleteAcceptsTheAlreadyGone404(t *testing.T) {
 	deleteRelease := func(c *Client) (bool, error) { return c.DeleteRelease(context.Background(), "o", "r", 11) }
 	listReleases := func(c *Client) (bool, error) { _, err := c.Releases(context.Background(), "o", "r"); return false, err }
@@ -483,11 +508,14 @@ func TestRetriedDeleteAcceptsTheAlreadyGone404(t *testing.T) {
 		wantGone bool
 		wantHits int
 	}{
-		{"a lost answer then already-gone is the delete's goal", []int{http.StatusServiceUnavailable, http.StatusNotFound}, deleteRelease, "", true, 2},
-		{"a 404 on the first attempt is still a real failure", []int{http.StatusNotFound}, deleteRelease, "Not Found", false, 1},
-		{"a delete that never lands still gives up", []int{http.StatusServiceUnavailable}, deleteRelease, "gave up after 4 attempts", false, 4},
+		{"a lost answer then already-gone is the delete's goal", []int{http.StatusOK, http.StatusServiceUnavailable, http.StatusNotFound}, deleteRelease, "", true, 3},
+		{"a release still read, then gone under the re-sent delete", []int{http.StatusOK, http.StatusServiceUnavailable, http.StatusOK, http.StatusNotFound}, deleteRelease, "", true, 4},
+		{"a 404 on the first attempt is still a real failure", []int{http.StatusOK, http.StatusNotFound}, deleteRelease, "Not Found", false, 2},
+		{"a 404 before any delete went out is still a real failure", []int{http.StatusServiceUnavailable, http.StatusNotFound}, deleteRelease, "Not Found", false, 2},
+		{"a delete that never lands still gives up", []int{http.StatusOK, http.StatusServiceUnavailable, http.StatusOK, http.StatusServiceUnavailable, http.StatusOK, http.StatusServiceUnavailable, http.StatusOK, http.StatusServiceUnavailable}, deleteRelease, "gave up after 4 attempts", false, 8},
+		{"a delete whose read never answers gives up on the same schedule", []int{http.StatusServiceUnavailable}, deleteRelease, "gave up after 4 attempts", false, 4},
 		{"a retried 404 on a read still fails", []int{http.StatusServiceUnavailable, http.StatusNotFound}, listReleases, "Not Found", false, 2},
-		{"a retried 404 on an update still fails", []int{http.StatusServiceUnavailable, http.StatusNotFound}, updateRelease, "Not Found", false, 2},
+		{"a retried 404 on an update still fails", []int{http.StatusOK, http.StatusServiceUnavailable, http.StatusNotFound}, updateRelease, "Not Found", false, 3},
 		// The create's middle hit is its recovery probe (one GET between the
 		// 503-answered POST and its replay); the probe's own 404 is a miss, so
 		// the replayed POST still goes out and its 404 still fails.
@@ -500,7 +528,7 @@ func TestRetriedDeleteAcceptsTheAlreadyGone404(t *testing.T) {
 				n := int(hits.Add(1))
 				status := tc.statuses[min(n, len(tc.statuses))-1]
 				w.WriteHeader(status)
-				fmt.Fprintf(w, `{"message":%q}`, http.StatusText(status))
+				fmt.Fprintf(w, `{"message":%q,"id":11,"tag_name":"v1.0.0","draft":true}`, http.StatusText(status))
 			})
 
 			gone, err := tc.call(c)

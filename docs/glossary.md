@@ -553,7 +553,8 @@ asymmetry runs one step further, and it is the same distinction: a stale draft
 is removed **after** the rolling draft is written, and one the API will not
 delete is a warning on a green run, because the verdict has already landed and
 the next run converges it. A residual draft's delete *is* the whole action of a
-none verdict, so it still fails loud (4). Under `[[packages]]` both words are
+none verdict, so it still fails loud (4). Either one that a human published
+before its delete is left with a warning. Under `[[packages]]` both words are
 per line: a line that folds to none has residual drafts, and their delete fails
 loud even when a sibling line's draft landed in the same run — the bare
 line is one line of the same loop.
@@ -561,6 +562,7 @@ line is one line of the same loop.
 run's order: every upsert, the residual deletes, then the stale ones),
 `internal/cli/cmd_release.go: carryOut` (the policy for each kind's
 failure), `convergeStray` (one stale draft's lenient delete),
+`internal/cli/publishrace.go` (a draft published meanwhile),
 [DESIGN §4](DESIGN.md#4-squash-safe-mechanism--release-time-re-read-stateless)
 
 **residue** — the bare line's drafts in a repository that declares `[[packages]]`

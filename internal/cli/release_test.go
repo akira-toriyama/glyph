@@ -52,6 +52,10 @@ func releaseHandler(t *testing.T, walk map[string]string, releases string, write
 		switch {
 		case r.Method == http.MethodGet && r.URL.Path == releasesPath:
 			fmt.Fprint(w, releases)
+		case r.Method == http.MethodGet && strings.HasPrefix(r.URL.Path, releasesPath+"/"):
+			fmt.Fprint(w, listedRelease(t, releases, strings.TrimPrefix(r.URL.Path, releasesPath+"/")))
+		case r.Method == http.MethodGet && strings.HasPrefix(r.URL.Path, tagRefPath):
+			http.NotFound(w, r) // a draft has no tag
 		case r.Method == http.MethodGet:
 			walkGET(w, r) // the walk's routes and its apiUnknownSHA sentinel, once
 		case r.Method == http.MethodPost && r.URL.Path == releasesPath:
@@ -78,6 +82,30 @@ func releaseHandler(t *testing.T, walk map[string]string, releases string, write
 			http.NotFound(w, r)
 		}
 	})
+}
+
+// tagRefPath is where glyph asks GitHub for a tag by name.
+const tagRefPath = "/repos/akira-toriyama/glyph/git/ref/tags/"
+
+// listedRelease answers GET releases/{id} out of the canned collection: the
+// release is what the listing said it was, which is GitHub's answer when
+// nobody touches it while the run is under way.
+func listedRelease(t *testing.T, releases, id string) string {
+	t.Helper()
+	var listed []json.RawMessage
+	if err := json.Unmarshal([]byte(releases), &listed); err != nil {
+		t.Errorf("the canned releases are not JSON: %v", err)
+	}
+	for _, raw := range listed {
+		var rel struct {
+			ID json.Number `json:"id"`
+		}
+		if err := json.Unmarshal(raw, &rel); err == nil && rel.ID.String() == id {
+			return string(raw)
+		}
+	}
+	t.Errorf("release %s was read, and the listing holds no such release", id)
+	return `{}`
 }
 
 // draftJSON / publishedJSON render one release in the shape GET /releases
@@ -214,8 +242,8 @@ func TestReleaseUpsertUpdatesTheExistingDraft(t *testing.T) {
 	if len(writes) != 1 || writes[0].method != "PATCH" || writes[0].path != releasesPath+"/11" {
 		t.Fatalf("writes = %+v, want exactly one PATCH of release 11", writes)
 	}
-	if writes[0].body["tag_name"] != "v0.1.1" || writes[0].body["draft"] != true {
-		t.Errorf("PATCH body = %+v, want tag_name v0.1.1 and draft true", writes[0].body)
+	if draft, sent := writes[0].body["draft"]; writes[0].body["tag_name"] != "v0.1.1" || sent {
+		t.Errorf("PATCH body = %+v (draft=%v), want tag_name v0.1.1 and no draft field: the tag stays, so the release keeps the state it has", writes[0].body, draft)
 	}
 	if stdout != "https://github.example/releases/11\n" {
 		t.Errorf("stdout = %q, want the draft URL", stdout)
