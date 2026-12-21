@@ -29,9 +29,10 @@
 #
 # An epic whose repos do not include akira-toriyama/glyph passes untouched.
 #
-# Fail-open: a missing furrow, gh or jq, an epic furrow cannot show, a board
-# with no done examples-refresh task to start from, or a release list gh cannot
-# read -> exit 0 with one line on stderr. A broken check must not look like a
+# Fail-open: a missing furrow, gh or jq, an epic furrow cannot show, a refresh
+# member with no lane (furrow before v11 calls the key `status`), a board with
+# no done examples-refresh task to start from, or a release list gh cannot read
+# -> exit 0 with one line on stderr. A broken check must not look like a
 # verdict, for the reason glyph's own commit-msg hook blocks only on exit 3
 # (DESIGN §7, commit-msg-hook-fires).
 #
@@ -65,8 +66,9 @@ printf '%s' "$epic" | jq -e --arg r "$REPO" '(.repos // []) | index($r) != null'
 # 1 and 2: a refresh task already in the epic.
 member=$(printf '%s' "$epic" | jq -r --arg l "$LABEL" '
   [(.tasks // [])[] | select((.labels // []) | index($l) != null)] as $r
-  | if ($r | any(.status == "done" or .status == "bin")) then "settled"
-    elif ($r | length) > 0 then ($r | map(.id + " (" + .status + ")") | join(", "))
+  | if ($r | any((.lane | type) != "string")) then error("a member has no lane")
+    elif ($r | any(.lane == "done" or .lane == "bin")) then "settled"
+    elif ($r | length) > 0 then ($r | map(.id + " (" + .lane + ")") | join(", "))
     else "" end' 2>/dev/null) || skip "the members of $EPIC could not be read"
 case $member in
   settled) exit 0 ;;
@@ -80,8 +82,8 @@ esac
 # 3: the last refresh, then glyph's minors and majors after it.
 since=$(
   {
-    "$FURROW" ls -l "$LABEL" -s done --json 2>/dev/null
-    "$FURROW" ls -l "$LABEL" -s done --json --archived 2>/dev/null
+    "$FURROW" ls -l "$LABEL" --lane done --json 2>/dev/null
+    "$FURROW" ls -l "$LABEL" --lane done --json --archived 2>/dev/null
   } | jq -rs '[.[] | (if type == "array" then . else (.tasks // []) end)[] | .closed // empty] | max // empty' 2>/dev/null
 )
 [ -n "$since" ] || skip "no done $LABEL task on the board to measure from"
@@ -98,7 +100,7 @@ behind=$(printf '%s' "$releases" | jq -r --arg since "$since" '
 cat <<EOF
 The worked examples have not been refreshed since $since, and glyph has published $behind since then.
 Add the refresh to $EPIC, carry it out (docs/examples-refresh.md), then close $EPIC:
-  furrow add "examples を glyph $behind に追いつかせる" -e $EPIC -l $LABEL -s ready -r $REPO
+  furrow add "examples を glyph $behind に追いつかせる" -e $EPIC -l $LABEL --lane ready -r $REPO
 If this close should refresh nothing, move that task to bin instead (the human decides).
 EOF
 exit 1
