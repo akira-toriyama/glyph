@@ -3078,15 +3078,15 @@ schedule — t-ph6p).
 
 **Every write to a draft reads the draft first, and a release published
 meanwhile is left as it is.** (t-f92j) A run picks its drafts off one listing
-and writes them later, by id, and a human can press Publish in between.
-Measured 2026-12-22 on glyph-livefire, a real publish against a real `release`
-at bc06043, 12 tries of each write with the publish started up to 1.5 s into the
+and writes them later, by id, and a human can press Publish in between. Measured
+2026-12-22 on glyph-livefire, a real publish against a real `release` at
+bc06043, 12 tries of each write with the publish started up to 1.5 s into the
 run: 4 updates that kept the tag and 4 that moved it turned the published
 release back into a draft and exited 0, and 11 of 12 deletes on a none verdict
 deleted it, reporting a residual draft discarded. So `UpdateRelease` and
 `DeleteRelease` read `releases/{id}` ahead of every copy they send, a re-send
-after a 5xx included, and send nothing over a published release. The read shows a
-publish as soon as the publish has answered (5 of 5, same day).
+after a 5xx included, and send nothing over a published release. The read shows
+a publish as soon as the publish has answered (5 of 5, same day).
 `TestReleaseLeavesADraftPublishedAfterTheListing`; mutation rows
 `release-update-writes-over-a-published-release`,
 `release-delete-takes-a-published-release`,
@@ -3096,26 +3096,26 @@ publish as soon as the publish has answered (5 of 5, same day).
 `If-Unmodified-Since` on the `PATCH`, and `If-Match` on the `DELETE`, are
 answered 400, "Conditional request headers are not allowed in unsafe requests
 unless supported by the endpoint" (measured 2026-12-22). GitHub works on a
-publish for about 1.1 s, and on a run with one line the listing was already the
-request before the write. There the read alone saved few releases: with it, and
-every `PATCH` still carrying `draft: true`, 4 of 12 updates undid the publish and
-8 of 12 deletes took the release. It is the run with several lines, the stale
-drafts and the re-sends that it covers. The next three decisions are for a
-publish inside the gap.
+publish for about 1.1 s, and on a run with one line the listing is one request
+away from the write, as near as the read is. There the read alone saves few
+releases: with it, and every `PATCH` still carrying `draft: true`, 4 of 12
+updates undid the publish and 8 of 12 deletes took the release (same day). What
+the read covers is a run with several lines, the stale drafts and the re-sends.
+The next three decisions are for a publish inside the gap.
 
 **An update that keeps the tag leaves `draft` out; one that moves the tag sends
-`draft: true`.** Both halves were measured on 2026-12-22. Left out, `draft` stays
-what it was: a draft stays a draft, and a published release stays published under
-its tag. 0 of 36 such updates undid a publish, against 4 of 12 with the field
-sent; the release can end with the run's notes instead of the ones published. An
-update that moves the tag cannot leave the field out, because over a published
-release GitHub then cuts the new tag, a version nobody pressed Publish for. Sent,
-it makes the release a draft again (5 of 12) while the published tag stands, and
-the `published_at` it keeps is how the run knows. The comparison is with the
-`published_at` of the first read, so a draft that was published once before the
-run is still written. `TestReleaseAnswersForAPublishItsWriteMet`,
-`TestAWriteReportsWhatAPublishLeft`; mutation rows
-`release-update-that-keeps-the-tag-sends-draft`,
+`draft: true`.** Both halves were measured on 2026-12-22. Left out, `draft`
+stays what it was: a draft stays a draft, and a published release stays
+published under its tag. 0 of 36 such updates undid a publish, against 4 of 12
+with the field sent; the release can end with the run's notes instead of the
+ones published. An update that moves the tag cannot leave the field out, because
+over a published release GitHub then cuts the new tag, a version nobody pressed
+Publish for. Sent, it makes the release a draft again (5 of 12) while the
+published tag stands, and the `published_at` it keeps is how the run knows. The
+comparison is with the `published_at` of the first read, so a draft that was
+published once before the run is still written.
+`TestReleaseAnswersForAPublishItsWriteMet`, `TestAWriteReportsWhatAPublishLeft`;
+mutation rows `release-update-that-keeps-the-tag-sends-draft`,
 `release-update-that-moves-the-tag-leaves-draft-out`,
 `release-draft-published-once-before-reads-as-an-undone-publish`.
 
@@ -3124,32 +3124,31 @@ run read, and a green run would let the caller's next step attach files to a
 published release as if it were the draft. It is the published floor's answer to
 a publish the listing already showed. The error names the tag, says what became
 of the release, and asks for another run from a checkout that has the tag. The
-update reads the release once more after its `PATCH`, because two of the states
-appear only there: a release published with the run's notes, and one that GitHub
+update reads the release once more after its `PATCH`, because two states of the
+release can show only there: published with the run's notes, and one that GitHub
 left published under the name `untagged-<hash>`, which no lookup by tag finds. A
 `PATCH` of `tag_name` alone repairs the second (measured 2026-12-22), and the
-error gives that command. When a tag move and a publish meet, GitHub can cut both
-tags; the error then names the one nobody published. Mutation rows
-`release-update-is-not-read-back`,
-`release-tag-nobody-published-goes-unnamed`.
+error gives that command. When a tag move and a publish meet, GitHub can cut
+both tags; the error then names the one nobody published. Mutation rows
+`release-update-is-not-read-back`, `release-tag-nobody-published-goes-unnamed`.
 
 **A delete that finds its draft published warns; one that took a publish with it
 fails loud (4).** The first has nothing left to clear away, so the exit code
 stays the verdict's. The second is invisible in GitHub's answer: a `DELETE` of a
 published release is a 204, and the release's tag stands (measured 2026-12-22).
-A draft has no tag, so after a delete the run asks for a tag of the draft's name,
-unless the checkout already holds it, and a tag it finds was cut while the run
-was under way (18 of 18 releases taken that day were reported). A tag cut by hand
-in that moment reads the same, so the error says that case needs nothing. In the
-order of the writes this failure is a failed residual's (§4.1, "A failed residual
-is answered only once every other delete has been tried").
+A draft has no tag, so after a delete the run asks for a tag of the draft's
+name, unless the checkout already holds it, and a tag it finds was cut while the
+run was under way (18 of 18 releases taken that day were reported). A tag cut by
+hand in that moment reads the same, so the error says that case needs nothing.
+In the order of the writes this failure is a failed residual's (§4.1, "A failed
+residual is answered only once every other delete has been tried").
 `TestReleaseTellsAPublishItsDeleteTookAway`; mutation rows
 `release-draft-spared-by-a-delete-fails-the-run`,
 `release-delete-that-took-a-publish-goes-unsaid`.
 
-**glyph does not publish a release again to repair one.** Every repair above is a
-command in the error, for a human to run: glyph publishes nothing by itself, and
-only the publisher knows whether the notes are the ones they meant. Also
+**glyph does not publish a release again to repair one.** Every repair above is
+a command in the error, for a human to run: glyph publishes nothing by itself,
+and only the publisher knows whether the notes are the ones they meant. Also
 rejected: turning a residual draft into a harmless one with a `PATCH` before the
 `DELETE`, which costs a write on every none verdict and leaves a renamed draft
 when the `DELETE` fails; and reading the whole listing again before each write,

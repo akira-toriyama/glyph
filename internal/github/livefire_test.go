@@ -215,7 +215,8 @@ func TestLiveFireSquashResolutionIsWithinGitHubsOwn(t *testing.T) {
 
 // TestLiveFireDraftLifecycle is the contract the rolling-draft upsert stands
 // on, asked of the real API: a draft create is answered with an id, the draft
-// appears in the paginated listing with draft:true, a delete by id succeeds,
+// appears in the paginated listing with draft:true, an update leaves it a draft
+// whether or not it moves the tag, a delete by id succeeds,
 // a FRESH delete of the now-absent id fails as a 404 (the "it vanished under
 // us" arm — t-yq7m's alreadyGone absorption is scoped to a retried attempt
 // INSIDE one call, never to a first attempt), and the listing converges to
@@ -285,6 +286,18 @@ func TestLiveFireDraftLifecycle(t *testing.T) {
 	if !found {
 		t.Fatalf("the draft (id %d) never appeared in the releases listing; the upsert's whole "+
 			"convergence scan reads that listing", rel.ID)
+	}
+
+	// Neither shape of an update publishes the draft: one that keeps the tag
+	// sends no draft field, and what GitHub makes of its absence is GitHub's.
+	for _, to := range []string{tag, tag + "-moved"} {
+		up, err := c.UpdateRelease(ctx, owner, name, rel.ID, ReleaseParams{TagName: to, Target: target, Name: to, Body: "updated", Draft: true})
+		if err != nil {
+			t.Fatalf("updating the draft to %s: %v", to, err)
+		}
+		if !up.Draft || up.TagName != to || up.PublishedAt != "" || up.Body != "updated" {
+			t.Errorf("updated to %+v, want an unpublished draft of %s with the new body", up, to)
+		}
 	}
 
 	// Delete by id — the only safe key (cli/cli#9367).
