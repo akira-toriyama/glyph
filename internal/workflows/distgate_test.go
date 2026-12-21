@@ -209,7 +209,7 @@ func TestDistGatePatternCoversTheRealDistributionLayer(t *testing.T) {
 	for _, path := range []string{
 		".github/workflows/build.yml",
 		".github/workflows/commit-lint.yml",
-		".github/workflows/task-status.yml",
+		".github/workflows/task-lane.yml",
 		"internal/cli/cmd_release.go",
 	} {
 		if dist.MatchString(path) {

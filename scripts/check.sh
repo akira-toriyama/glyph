@@ -89,7 +89,7 @@
 #                                       pull request. There is no pull request
 #                                       locally; `glyph preview --pr N` is the
 #                                       command, and it needs the API.
-#   task-status   (task-status.yml `sync`) acts on the furrow board, not on this
+#   task-lane     (task-lane.yml `sync`) acts on the furrow board, not on this
 #                                       tree — nothing here can make it fail.
 #   goreleaser    (goreleaser.yml)      tag-triggered release build and signing.
 #                                       Never runs on a pull request.
@@ -130,7 +130,7 @@ reraise_on_signals cleanup
 # here was recorded by `ran`. Keeping it as data rather than as a comment is what
 # makes "a gate silently stopped running" a failure instead of a nicer-looking log.
 MIRRORS='commit-lint dist-gate golden-gate repo-policy module-hygiene build vet race-test golangci-lint lint-floor govulncheck bite mutations fuzz-smoke release-history smoke'
-NOT_MIRRORED='commit-lint title, untouched mutation rows, zizmor, actionlint, taplo, version-preview, task-status, goreleaser, codeql'
+NOT_MIRRORED='commit-lint title, untouched mutation rows, zizmor, actionlint, taplo, version-preview, task-lane, goreleaser, codeql'
 RAN=''
 ran() { RAN="$RAN $1 "; }
 
