@@ -5865,6 +5865,50 @@ verdict job is advisory. Advisory is about the merge, not about the pull: the
 job writes its comment and one character of the title, and neither write is a
 check a merge waits for.
 
+**`pr-verdict.yml` judges by the `glyph.toml` the merge leaves.** (executed by
+`TestPRVerdictJudgesByTheGlyphTomlTheMergeLeaves`, its place in the job held by
+`TestPRVerdictPutsTheGlyphTomlInPlaceBeforeTheVerdict`; mutation rows
+`pr-verdict-judges-by-the-base-branchs-glyph-toml`,
+`pr-verdict-glyph-toml-misses-what-the-base-gained`,
+`pr-verdict-conflict-in-another-file-leaves-no-verdict`,
+`pr-verdict-judges-by-a-conflicted-glyph-toml` and
+`pr-verdict-reds-a-pull-whose-branch-is-gone`) The preview answers for the
+release walk that follows the merge, and that walk reads the merged
+`glyph.toml`. The checkout is the base branch, because the walk of what is
+merged and unreleased starts at its HEAD, and its `glyph.toml` is the base's. A
+step after the checkout merges the pull's branch into HEAD with `git merge-tree`,
+which moves no ref and no file, and writes the merged tree's `glyph.toml` over
+the one at the top level, or removes it where the merged tree has none. `preview`
+reads the file it always reads (§2, "Config resolution is one file per
+checkout"), so the binary has no part in this.
+
+Judged by the base's file, the preview and the release walk disagree in both
+directions. A pull that declares a line and commits a `^` under it is refused at
+exit 3, and the walk accepts it. A pull that takes the `camp` line away and
+commits a `^` under `camp/` previews green, and `bump --range` over its merge
+refuses that commit at exit 3 (measured 2026-12-21 at 7b36e16 on
+glyph-monorepo-livefire #65 and #66). With the step, #65 previews
+`probeline/v0.1.0` (run 50827622869) and #66 is refused before its merge (run
+50827635117).
+
+The pull's branch gone from the checkout means the pull was merged or closed: the
+base's own file stands. A conflict in another file still yields a merged
+`glyph.toml`, and one in `glyph.toml` itself fails the step with an `::error::`
+naming the conflict, because the merged tree then holds the file with conflict
+markers in it.
+
+Rejected: the merge GitHub makes, `github.sha` or `refs/pull/<n>/merge`, which
+is the one `lint.yml`'s checkout reads. GitHub had not remade it when a pull was
+retitled or its run re-run after the base moved, and both runs were handed the
+merge from before (measured 2026-12-21, glyph-monorepo-livefire#64, runs
+50826360077 and 50826270374). After the base gained a line with an unreleased
+`^`, preview over that merge's `glyph.toml` refused the base's own commit at exit
+3, and the step's answer was green (run 50828387936). The merge ref as the whole
+checkout: the walk of what is merged and unreleased would count the pull's own
+commits. `preview --pr` reading the file over the API: a run at a desk would be
+judged by a file other than the one in its checkout. A `--config` flag: one more
+surface for what a workflow step does.
+
 **The verdict comment is refreshed on every push, a red one included.**
 (executed by `TestPRVerdictCommentNeverOutlivesARedPush`, wired by
 `TestPRVerdictUpsertRunsAfterAFailedCompose`; mutation rows
