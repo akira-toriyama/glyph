@@ -11,13 +11,15 @@ import (
 )
 
 // preEpicDoneStub writes a stand-in for furrow or gh: it prints the file named
-// by the subcommand's key, or fails when that file is missing.
+// by the subcommand's key, or fails when that file is missing. It answers only
+// an `ls` with both -r and --lane: without -r, another repo's refresh would date
+// glyph's last one, and with -s, which furrow v11 refuses, no epic would be held.
 const preEpicDoneStub = `#!/bin/sh
 dir=$(dirname "$0")/data
 case "$*" in
   "epic show"*) key=epic ;;
-  "ls "*"--archived"*) key=archive ;;
-  "ls "*) key=done ;;
+  "ls "*"-r akira-toriyama/glyph --lane done "*"--archived"*) key=archive ;;
+  "ls "*"-r akira-toriyama/glyph --lane done "*) key=done ;;
   "api "*) key=releases ;;
   *) exit 9 ;;
 esac
@@ -70,13 +72,14 @@ func runPreEpicDone(t *testing.T, b preEpicDoneBoard) (int, string) {
 }
 
 const (
-	glyphEpic     = `{"id":"e-1","repos":["akira-toriyama/glyph"],"tasks":[{"id":"t-a","status":"done","labels":["docs"]}]}`
-	lastRefresh   = `[{"id":"t-r","status":"done","labels":["examples-refresh"],"closed":"2026-12-15T06:00:00Z"}]`
-	olderRefresh  = `[{"id":"t-o","status":"done","labels":["examples-refresh"],"closed":"2026-11-01T00:00:00Z"}]`
+	glyphEpic     = `{"id":"e-1","repos":["akira-toriyama/glyph"],"tasks":[{"id":"t-a","lane":"done","labels":["docs"]}]}`
+	lastRefresh   = `[{"id":"t-r","lane":"done","labels":["examples-refresh"],"closed":"2026-12-15T06:00:00Z"}]`
+	olderRefresh  = `[{"id":"t-o","lane":"done","labels":["examples-refresh"],"closed":"2026-11-01T00:00:00Z"}]`
 	minorAfter    = `[{"tag_name":"v8.1.0","draft":false,"prerelease":false,"published_at":"2026-12-20T00:00:00Z"},{"tag_name":"v8.0.1","draft":false,"prerelease":false,"published_at":"2026-12-10T00:00:00Z"}]`
 	patchAfter    = `[{"tag_name":"v8.0.2","draft":false,"prerelease":false,"published_at":"2026-12-20T00:00:00Z"},{"tag_name":"v8.0.0","draft":false,"prerelease":false,"published_at":"2026-12-01T00:00:00Z"}]`
 	draftMinor    = `[{"tag_name":"v8.1.0","draft":true,"prerelease":false,"published_at":null}]`
-	refreshMember = `{"id":"e-1","repos":["akira-toriyama/glyph"],"tasks":[{"id":"t-x","status":"%s","labels":["examples-refresh"]}]}`
+	refreshMember = `{"id":"e-1","repos":["akira-toriyama/glyph"],"tasks":[{"id":"t-x","lane":"%s","labels":["examples-refresh"],"repos":["akira-toriyama/glyph"]}]}`
+	foreignMember = `{"id":"e-1","repos":["akira-toriyama/glyph","akira-toriyama/furrow"],"tasks":[{"id":"t-f","lane":"done","labels":["examples-refresh"],"repos":["akira-toriyama/furrow-usage-example"]}]}`
 )
 
 // TestPreEpicDoneAsksForARefreshOnlyWhenGlyphMovedOn pins the decision of
@@ -92,16 +95,18 @@ func TestPreEpicDoneAsksForARefreshOnlyWhenGlyphMovedOn(t *testing.T) {
 	}{
 		// Positive control: the one shape that holds the close, and the command it prints.
 		{"a minor after the last refresh holds the close", preEpicDoneBoard{epic: glyphEpic, done: lastRefresh, archive: olderRefresh, releases: minorAfter}, 1,
-			`furrow add "examples を glyph v8.1.0 に追いつかせる" -e e-1 -l examples-refresh -s ready -r akira-toriyama/glyph`},
+			`furrow add "examples を glyph v8.1.0 に追いつかせる" -e e-1 -l examples-refresh --lane ready -r akira-toriyama/glyph`},
 		{"the last refresh is the newest, archived or not", preEpicDoneBoard{epic: glyphEpic, done: olderRefresh, archive: lastRefresh, releases: patchAfter}, 0, ""},
 		{"a patch after the last refresh passes", preEpicDoneBoard{epic: glyphEpic, done: lastRefresh, releases: patchAfter}, 0, ""},
 		{"a draft is not a release", preEpicDoneBoard{epic: glyphEpic, done: olderRefresh, releases: draftMinor}, 0, ""},
 		{"a refresh in done settles the epic", preEpicDoneBoard{epic: strings.Replace(refreshMember, "%s", "done", 1), done: olderRefresh, releases: minorAfter}, 0, ""},
 		{"a refresh in bin settles the epic", preEpicDoneBoard{epic: strings.Replace(refreshMember, "%s", "bin", 1), done: olderRefresh, releases: minorAfter}, 0, ""},
 		{"an open refresh holds the close", preEpicDoneBoard{epic: strings.Replace(refreshMember, "%s", "ready", 1), done: olderRefresh, releases: patchAfter}, 1, "t-x (ready)"},
+		{"another repo's refresh does not settle the epic", preEpicDoneBoard{epic: foreignMember, done: olderRefresh, releases: minorAfter}, 1, "glyph has published v8.1.0"},
 		{"another repo's epic passes", preEpicDoneBoard{epic: `{"id":"e-1","repos":["akira-toriyama/furrow"],"tasks":[]}`, done: olderRefresh, releases: minorAfter}, 0, ""},
 		// Fail-open: a check that cannot run is not a verdict.
 		{"no epic passes", preEpicDoneBoard{done: olderRefresh, releases: minorAfter}, 0, ""},
+		{"a refresh with no lane, the v10 shape, passes", preEpicDoneBoard{epic: strings.Replace(refreshMember, `"lane":"%s"`, `"status":"ready"`, 1), done: olderRefresh, releases: minorAfter}, 0, ""},
 		{"no refresh to measure from passes", preEpicDoneBoard{epic: glyphEpic, releases: minorAfter}, 0, ""},
 		{"no release list passes", preEpicDoneBoard{epic: glyphEpic, done: olderRefresh}, 0, ""},
 	} {

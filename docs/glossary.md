@@ -1051,7 +1051,7 @@ the composite actions, and `.goreleaser.yaml` (DESIGN §6 inventories them). The
 earns its entry by its boundary, which is easy to draw one file too wide in both
 directions: `build.yml` is **not** distribution layer (this repo's own CI, shipped
 to nobody), and neither are the fleet-synced consumers (`commit-lint.yml`,
-`task-status.yml`, …) — their canonical copies are owned by
+`task-lane.yml`, …) — their canonical copies are owned by
 `akira-toriyama/.github` and arrive here by sync, not by pull request.
 `scripts/dist-gate.sh: DIST_PATTERN`
 
