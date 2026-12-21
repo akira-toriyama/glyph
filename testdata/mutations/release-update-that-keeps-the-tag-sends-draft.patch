@@ -1,0 +1,14 @@
+diff --git a/internal/github/release.go b/internal/github/release.go
+index 7761536..02a4200 100644
+--- a/internal/github/release.go
++++ b/internal/github/release.go
+@@ -259,9 +259,6 @@ func (c *Client) UpdateRelease(ctx context.Context, owner, repo string, id int64
+ 			return nil, err
+ 		}
+ 		w := p.wire()
+-		if guard.first.TagName == p.TagName {
+-			w.Draft = nil
+-		}
+ 		return writeRequest(ctx, http.MethodPatch, guard.url, w)
+ 	}})
+ 	if err != nil {

@@ -479,7 +479,8 @@ type statusError struct {
 	retryAfter  string // the Retry-After header, "" when absent
 	rateLimited bool   // the answer spells a rate limit: see rateLimited
 	// retried marks an answer to an attempt that was NOT the first: an earlier
-	// copy of this exact request already went out, so it may have been applied
+	// copy of this exact request (for a draftGuard read, of the write it guards)
+	// already went out, so it may have been applied
 	// even though its answer never came back. Only the retry loop can know that
 	// (see attempt), and only a method that knows what it was ASKING for can say
 	// what it means — see goneOnRetry. Read it precisely: it says an earlier
@@ -624,6 +625,10 @@ func retryable(err error) bool {
 	// Location would be refused three more times. Checked first, because the
 	// fallback below says yes to every CodeAPI failure and this one is one.
 	if _, ok := errors.AsType[*redirectRefused](err); ok {
+		return false
+	}
+	// A publish is a fact about the release, not a failure to reach it.
+	if _, ok := errors.AsType[*PublishedError](err); ok {
 		return false
 	}
 	if se, ok := errors.AsType[*statusError](err); ok {

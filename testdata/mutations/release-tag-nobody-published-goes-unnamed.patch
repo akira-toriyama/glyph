@@ -1,0 +1,13 @@
+diff --git a/internal/cli/publishrace.go b/internal/cli/publishrace.go
+index 69e21ba..18f49ed 100644
+--- a/internal/cli/publishrace.go
++++ b/internal/cli/publishrace.go
+@@ -44,7 +44,7 @@ func publishedUpsert(ctx context.Context, gh *github.Client, owner, repo, newTag
+ 	}
+ 	// GitHub, working on a publish and on a write that moves the tag at once, can
+ 	// cut both tags (measured, DESIGN §4). A lookup that fails is no answer.
+-	if newTag != pe.Tag {
++	if newTag == "" {
+ 		if cut, _ := gh.TagExists(ctx, owner, repo, newTag); cut {
+ 			msg += fmt.Sprintf(" The tag %s was cut with it, and nobody published that version: delete it before the next release run counts from it (`gh api -X DELETE repos/%s/%s/git/refs/tags/%s`).", newTag, owner, repo, newTag)
+ 		}

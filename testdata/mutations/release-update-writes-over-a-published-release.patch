@@ -1,0 +1,15 @@
+diff --git a/internal/github/release.go b/internal/github/release.go
+index 7761536..122b018 100644
+--- a/internal/github/release.go
++++ b/internal/github/release.go
+@@ -256,7 +256,9 @@ func (c *Client) UpdateRelease(ctx context.Context, owner, repo string, id int64
+ 	}
+ 	rel, err := c.writeRelease(req, resend{before: func(copies int) (*http.Request, error) {
+ 		if err := guard.check(ctx, copies); err != nil {
+-			return nil, err
++			if _, published := errors.AsType[*PublishedError](err); !published {
++				return nil, err
++			}
+ 		}
+ 		w := p.wire()
+ 		if guard.first.TagName == p.TagName {

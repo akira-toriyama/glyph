@@ -1,0 +1,14 @@
+diff --git a/internal/github/release.go b/internal/github/release.go
+index 7761536..5cee002 100644
+--- a/internal/github/release.go
++++ b/internal/github/release.go
+@@ -299,6 +299,9 @@ func (c *Client) DeleteRelease(ctx context.Context, owner, repo string, id int64
+ 	}
+ 	// A 204 carries no body, and none is wanted — only the status matters.
+ 	_, _, err = c.sendRecovering(req, resend{before: func(copies int) (*http.Request, error) {
++		if copies > 0 {
++			return req, nil
++		}
+ 		return req, guard.check(ctx, copies)
+ 	}})
+ 	// A 404 after a delete was sent, whether the re-sent delete or the read

@@ -411,6 +411,7 @@ func TestOnlyDocumentedMethodsCarryAStatusOut(t *testing.T) {
 		"PullRequest":   func(c *Client) error { _, err := c.PullRequest(ctx, "o", "r", 7); return err },
 		"Releases":      func(c *Client) error { _, err := c.Releases(ctx, "o", "r"); return err },
 		"Repository":    func(c *Client) error { _, err := c.Repository(ctx, "o", "r"); return err },
+		"TagExists":     func(c *Client) error { _, err := c.TagExists(ctx, "o", "r", "v1.0.0"); return err },
 		"UpdateRelease": func(c *Client) error { _, err := c.UpdateRelease(ctx, "o", "r", 11, params); return err },
 	}
 	// documented is the status each sanctioned method's predicate answers for.
@@ -441,6 +442,12 @@ func TestOnlyDocumentedMethodsCarryAStatusOut(t *testing.T) {
 					fmt.Fprint(w, `{"message":"No commit found for SHA: s"}`)
 				})
 				err := call(c)
+				if name == "TagExists" && status == http.StatusNotFound {
+					if err != nil {
+						t.Fatalf("TagExists over a 404 = %v, want its answer: no such tag", err)
+					}
+					return
+				}
 				wantAPIError(t, err, fmt.Sprint(status))
 
 				_, carried := errors.AsType[*statusError](err)

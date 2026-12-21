@@ -1,0 +1,13 @@
+diff --git a/internal/cli/publishrace.go b/internal/cli/publishrace.go
+index 69e21ba..18cefb3 100644
+--- a/internal/cli/publishrace.go
++++ b/internal/cli/publishrace.go
+@@ -80,7 +80,7 @@ func deletedPublished(ctx context.Context, gh *github.Client, owner, repo string
+ 	if core.IsInterrupted(err) {
+ 		return err
+ 	}
+-	if !cut {
++	if cut || !cut {
+ 		return nil
+ 	}
+ 	return core.APIf("the draft %s (release id %d) was deleted while its tag was being cut. If a human published it in that moment, the published release went with it and only the tag stands: create the release again from the tagged commit, with `git fetch --tags && git checkout %s`, then `glyph notes --since-tag=below:%s | gh release create %s --repo %s/%s --verify-tag --notes-file -`. If the tag was cut by hand, nothing is missing",
