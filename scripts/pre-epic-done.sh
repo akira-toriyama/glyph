@@ -13,17 +13,18 @@
 # `furrow epic done <epic>` on the board and the epic's repos include a clone
 # that holds this file. A human can run it by hand from this repository's root.
 #
-# The decision reads the epic E and the label examples-refresh, so it can never
-# loop:
-#   1. E has an examples-refresh member in done or bin -> pass. bin is the
-#      human's ruling that this close refreshes nothing (claude-epic-guard asks
-#      the human before any move into bin).
-#   2. E has an examples-refresh member in any other lane -> hold: finish it.
+# The decision reads the epic E and glyph's refresh tasks — the tasks that carry
+# BOTH the label examples-refresh and the repo akira-toriyama/glyph — so it can
+# never loop, and another repo's refresh (furrow labels its own the same way)
+# never answers for this one:
+#   1. E has a refresh task in done or bin -> pass. bin is the human's ruling
+#      that this close refreshes nothing (claude-epic-guard asks the human
+#      before any move into bin).
+#   2. E has a refresh task in any other lane -> hold: finish it.
 #   3. Otherwise compare glyph's releases with the last refresh: the latest
-#      `closed` of a done examples-refresh task, hot or archived. A published
-#      vX.Y.0 (a minor or a major; patches never count) after that time holds
-#      the close and prints the `furrow add` that makes the task. Nothing newer
-#      passes.
+#      `closed` of a done refresh task, hot or archived. A published vX.Y.0 (a
+#      minor or a major; patches never count) after that time holds the close
+#      and prints the `furrow add` that makes the task. Nothing newer passes.
 # So an epic is asked for at most one refresh, and only when glyph shipped a
 # minor or a major since the last one.
 #
@@ -31,7 +32,7 @@
 #
 # Fail-open: a missing furrow, gh or jq, an epic furrow cannot show, a refresh
 # member with no lane (furrow before v11 calls the key `status`), a board with
-# no done examples-refresh task to start from, or a release list gh cannot read
+# no done refresh task to start from, or a release list gh cannot read
 # -> exit 0 with one line on stderr. A broken check must not look like a
 # verdict, for the reason glyph's own commit-msg hook blocks only on exit 3
 # (DESIGN §7, commit-msg-hook-fires).
@@ -64,8 +65,8 @@ printf '%s' "$epic" | jq -e . >/dev/null 2>&1 || skip "furrow epic show $EPIC pr
 printf '%s' "$epic" | jq -e --arg r "$REPO" '(.repos // []) | index($r) != null' >/dev/null 2>&1 || exit 0
 
 # 1 and 2: a refresh task already in the epic.
-member=$(printf '%s' "$epic" | jq -r --arg l "$LABEL" '
-  [(.tasks // [])[] | select((.labels // []) | index($l) != null)] as $r
+member=$(printf '%s' "$epic" | jq -r --arg l "$LABEL" --arg repo "$REPO" '
+  [(.tasks // [])[] | select(((.labels // []) | index($l) != null) and ((.repos // []) | index($repo) != null))] as $r
   | if ($r | any((.lane | type) != "string")) then error("a member has no lane")
     elif ($r | any(.lane == "done" or .lane == "bin")) then "settled"
     elif ($r | length) > 0 then ($r | map(.id + " (" + .lane + ")") | join(", "))
@@ -79,14 +80,15 @@ case $member in
     ;;
 esac
 
-# 3: the last refresh, then glyph's minors and majors after it.
+# 3: the last refresh, then glyph's minors and majors after it. -r names glyph,
+# so the read does not depend on the repo scope of the directory this runs in.
 since=$(
   {
-    "$FURROW" ls -l "$LABEL" --lane done --json 2>/dev/null
-    "$FURROW" ls -l "$LABEL" --lane done --json --archived 2>/dev/null
+    "$FURROW" ls -l "$LABEL" -r "$REPO" --lane done --json 2>/dev/null
+    "$FURROW" ls -l "$LABEL" -r "$REPO" --lane done --json --archived 2>/dev/null
   } | jq -rs '[.[] | (if type == "array" then . else (.tasks // []) end)[] | .closed // empty] | max // empty' 2>/dev/null
 )
-[ -n "$since" ] || skip "no done $LABEL task on the board to measure from"
+[ -n "$since" ] || skip "no done $LABEL task of $REPO on the board to measure from"
 
 command -v "$GH" >/dev/null 2>&1 || skip "gh is not on PATH"
 releases=$("$GH" api "repos/$REPO/releases?per_page=100" 2>/dev/null) || skip "gh could not list the releases of $REPO"

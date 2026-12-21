@@ -10,13 +10,16 @@ glyph does now, so the examples are refreshed when glyph moves on.
 
 [`scripts/pre-epic-done.sh`](../scripts/pre-epic-done.sh) decides, and its header
 gives the rule. In short: an epic of glyph that closes after glyph published a
-minor or a major since the last refresh must carry a task labelled
-`examples-refresh`, done or moved to bin, before it closes. A patch never asks
-for one. claude-epic-guard (dotfiles) runs the script when a Claude Code session
-closes an epic on the board, and shows its output when it holds the close.
+minor or a major since the last refresh must carry a task of
+`akira-toriyama/glyph` labelled `examples-refresh`, done or moved to bin, before
+it closes. A patch never asks for one. claude-epic-guard (dotfiles) runs the
+script when a Claude Code session closes an epic on the board, and shows its
+output when it holds the close.
 
-The last refresh is the newest `closed` time of a done task labelled
-`examples-refresh` on the board, archived or not.
+The last refresh is the newest `closed` time of a done task of
+`akira-toriyama/glyph` labelled `examples-refresh` on the board, archived or not.
+furrow gives the same label to the refresh of its own example, and that one does
+not count here.
 
 ## What a refresh checks
 
