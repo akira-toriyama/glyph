@@ -108,8 +108,7 @@
 #     run of `glyph lint --range` with the wrong working directory exits 4 for
 #     every repo, and a script reading `if ! glyph …` would have called that
 #     thirty-five findings and been believed. Same rule as scripts/smoke.sh's
-#     exit-code block (CLAUDE.md's "Exit codes are a machine API" section
-#     holds the incident).
+#     exit-code block (CLAUDE.md's section on exit codes holds the incident).
 #
 # ─── Usage ───────────────────────────────────────────────────────────────────
 #     sh scripts/fleet-preflight.sh [--fetch] <candidate-binary> [baseline-binary]

@@ -18,7 +18,7 @@ import (
 //
 // The consequence is the property worth keeping: a config-named trailer can
 // never become an @mention, so whether glyph pages a stranger is not a key a
-// repository sets. CLAUDE.md's "treat glyph.toml as the grammar" puts the
+// repository sets. CLAUDE.md's order to treat glyph.toml as the grammar puts the
 // vocabulary here; DESIGN §3, "Config names the token, glyph alone names the
 // identity", keeps identity in code.
 
