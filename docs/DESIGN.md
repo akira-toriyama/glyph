@@ -1884,8 +1884,8 @@ with a final bare `Conflicts:` line reads as the ignored list wherever glyph
 reads the commit off git — every commit under `--range`, and every commit the
 `--since-tag` walk takes off the released branch rather than out of a pull's
 listing: a direct push and a commit GitHub has not indexed yet (the fallback
-arm) and an `exclude_authors` author's commit. It reads as the empty trailer
-`Conflicts` wherever glyph reads the commit off the API: every commit of `--pr`,
+arm) and an `exclude_authors` author's commit. That line reads as the empty
+trailer `Conflicts` wherever glyph reads the commit off the API: every commit of `--pr`,
 and every commit of a pull the `--since-tag` walk expands (measured 2026-11-08,
 git 2.54.0 and 2.56.0). That is the one shape where the arm decides, stated here
 rather than plumbed as a bit the API does not have. Its reach: 0 of 33,928 fleet
@@ -4226,7 +4226,7 @@ does not hold. `DiffTreeFiles` answers the boundary **unreadable** — told from
 true root by the commit object's own header, which still names the parent git no
 longer reaches, since `.git/shallow` lists a true root inside the depth as well
 (measured; mutation row `gitsource-shallow-boundary-refuses-a-true-root.patch`).
-The walk places it by **rules 2–3 over no file**, the rule for a file listing
+The walk places the boundary by **rules 2–3 over no file**, the rule for a file listing
 GitHub will not give at all (below): a scope naming a package carries the commit
 there, a refusal is withheld and the commit carried nowhere, and one warning
 says which happened and that no file was read to confirm it. Lint judges its
