@@ -97,6 +97,8 @@
 #   vale          (vale.yml `vale`)     Prose lint over the committed Markdown.
 #                                       Same argument as actionlint: the tool's
 #                                       version is pinned in the hub's reusable.
+#   textlint      (textlint.yml `textlint`) Text lint over the Japanese documents
+#                                       written for Claude. Same argument again.
 #   goreleaser    (goreleaser.yml)      tag-triggered release build and signing.
 #                                       Never runs on a pull request.
 #   codeql        (repo setting)        GitHub-hosted analysis; no local runner.
@@ -136,7 +138,7 @@ reraise_on_signals cleanup
 # here was recorded by `ran`. Keeping it as data rather than as a comment is what
 # makes "a gate silently stopped running" a failure instead of a nicer-looking log.
 MIRRORS='commit-lint dist-gate golden-gate repo-policy module-hygiene build vet race-test golangci-lint lint-floor govulncheck bite mutations fuzz-smoke release-history smoke'
-NOT_MIRRORED='commit-lint title, untouched mutation rows, zizmor, actionlint, taplo, version-preview, task-lane, review-gate, vale, goreleaser, codeql'
+NOT_MIRRORED='commit-lint title, untouched mutation rows, zizmor, actionlint, taplo, version-preview, task-lane, review-gate, vale, textlint, goreleaser, codeql'
 RAN=''
 ran() { RAN="$RAN $1 "; }
 
