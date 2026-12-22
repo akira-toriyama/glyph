@@ -632,19 +632,20 @@ name  = "why"   # the $placeholder note.line writes
 
 A declared trailer renders as fenced prose, like any other text a commit
 author typed, and an absent one resolves empty so the `$[ … ]` span carrying
-it drops. What a trailer block IS is what git 2.56.0's commit reader reads
+it drops. A trailer block is what git 2.56.0's commit reader reads
 (`git log --format=%(trailers)`, with git's defaults — a repository's
 `trailer.*` config is not read): the last paragraph of the message, above
 whatever git ignores at its end (trailing comment lines, an old-style
 `Conflicts:` list, a `# ------------------------ >8 ------------------------`
-scissors line), every line of it trailer-shaped — **one prose line in it and
-the whole block is not a trailer block**, credits included — unless git
-itself wrote into the block: beside a `Signed-off-by:` or a `(cherry picked
-from commit …)` line, prose stands as long as at least a quarter of the lines
-are trailers, and the trailers around it are read. A `---` line is message
-text, not a divider: that divider belongs to `git interpret-trailers` reading
-a patch, and a landed commit carries none. Write the trailers together at the
-very bottom and indent any wrapped line.
+scissors line). Every line of it must be trailer-shaped — **one prose line in it
+and the whole block is not a trailer block**, credits included — unless git
+itself wrote into the block: beside a `Signed-off-by:` or a
+`(cherry picked
+from commit …)` line, prose stands as long as at least a quarter
+of the lines are trailers, and the trailers around it are read. A `---` line is
+message text, not a divider: that divider belongs to `git interpret-trailers`
+reading a patch, and a landed commit carries none. Write the trailers together
+at the very bottom and indent any wrapped line.
 
 ## Reverts
 
@@ -777,22 +778,22 @@ refuses (`a b`, `x.lock`, `.hidden`, `c~d`, …), or a leading `-`, which
 
 Which line a commit moves is read from its **own diff**, per commit — never
 from a pull's net diff, which cannot tell a `^` under one module from a `~`
-under another: files under a package move that package (the longest path
-wins), a commit under no package moves the package its scope names
-(`:sparkles:(haiku)^ …` on a shared README), and a version claim nothing can
-carry — a shared-only `~`, `^`, `!` or `%` with no such scope, or a scope
-naming a package that owns none of the diff's files — is a lint-class refusal
-(exit 3) wherever a diff is read: `lint --range`, `bump` / `notes --range`,
-the release walk, and the pre-push hook on the default branch. DESIGN §4.1
-rules 1–3 are the full rule, with the escapes the refusal names. Files come
-from local git for every commit the branch holds and from the API for a
-squash-merged pull's inner commits, one request each.
-In a repository that declares no root package, that is every commit touching
-only root files: `:memo:= …` passes and moves no line, `:memo:(haiku)~ …`
-moves haiku, and `:memo:~ …` is refused at exit 3 by `lint --range`, `bump`
-and the pre-push hook on the default branch, the refusal naming the three
-ways out — name the line in the scope, write `=`, or declare `path = "."`
-with a `name`; off the default branch the pre-push hook warns and exits 0.
+under another. Files under a package move that package (the longest path wins),
+and a commit under no package moves the package its scope names
+(`:sparkles:(haiku)^ …` on a shared README). A version claim nothing can carry —
+a shared-only `~`, `^`, `!` or `%` with no such scope, or a scope naming a
+package that owns none of the diff's files — is a lint-class refusal (exit 3)
+wherever a diff is read: `lint --range`, `bump` / `notes --range`, the release
+walk, and the pre-push hook on the default branch. DESIGN §4.1 rules 1–3 are the
+full rule, with the escapes the refusal names. Files come from local git for
+every commit the branch holds and from the API for a squash-merged pull's inner
+commits, one request each. In a repository that declares no root package, that
+is every commit touching only root files: `:memo:= …` passes and moves no line,
+`:memo:(haiku)~ …` moves haiku, and `:memo:~ …` is refused at exit 3 by
+`lint --range`, `bump` and the pre-push hook on the default branch, the refusal
+naming the three ways out — name the line in the scope, write `=`, or declare
+`path = "."` with a `name`; off the default branch the pre-push hook warns and
+exits 0.
 
 `bump` and `notes` then answer per line. **A tag names a line**:
 `--since-tag=haiku/v0.1.0` or `--since-tag=below:haiku/v0.2.0` selects haiku

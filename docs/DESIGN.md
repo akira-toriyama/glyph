@@ -1296,11 +1296,11 @@ before its release still moves that release, a reverted `!` to a major; the
 README points the author at the draft's hand region, and at dropping both
 commits when they share a pull. `git revert --no-commit A B` names only the
 last commit it reverts in the message, so the revert counts at B's sigil
-alone (measured: with A a `!` commit and B a `~` commit, glyph drafts v2.0.1
-over v2.0.0). A reland that reuses the reverted commit's own sha counts
+alone (measured: with A as a `!` commit and B as a `~` commit, glyph drafts
+v2.0.1 over v2.0.0). A reland that reuses the reverted commit's own sha counts
 nothing (§4). And glyph reads the subject alone: it follows no
-`This reverts commit …`, and it does not judge the sigil of a revert its
-author worded.
+`This reverts commit …`, and it does not judge the sigil of a revert its author
+worded.
 
 **Revisit** if the notes again list a change as shipped that a revert took back
 before its release, as the canon repository's v3.0.0 listed #188 beside its
@@ -1519,20 +1519,19 @@ and a lone CR line ending,
 `config-note-line-html-block-behind-a-carriage-return`).
 
 **No construct of the template's stands open where a placeholder begins.**
-(t-gwsr, 2026-11-15; the loader refuses one at exit 2 and names the construct,
-the placeholder, and the construct's line and column;
-`config.checkLineLeavesNothingOpen` has the table of renders;
-`TestLoadRefusesAConstructOpenAtAPlaceholder`,
+(t-gwsr, 2026-11-15; `config.checkLineLeavesNothingOpen` has the table of
+renders; `TestLoadRefusesAConstructOpenAtAPlaceholder`,
 `TestLoadAcceptsAConstructClosedBeforeAPlaceholder`,
-`TestNotesRefusesATemplateThatLeavesAConstructOpen`; mutation rows: one for
-each of the six refusals, in its construct's block below, and the ledger's
-other `config-note-line-` rows from `config-note-line-tag-named-by-a-value` on,
-one for each shape refused and each shape that must keep loading) The prose
-escape puts its backslash on the byte that opens a construct, and only where
-that byte is a value's, so an opener the template wrote stays live and the
-value lands inside it. Five constructs follow, each measured through
-`glyph notes --range` and `POST /markdown` (gfm) on a template that loaded at
-c06e426.
+`TestNotesRefusesATemplateThatLeavesAConstructOpen`; mutation rows: one for each
+of the six refusals, in its construct's block below, and the ledger's other
+`config-note-line-` rows from `config-note-line-tag-named-by-a-value` on, one
+for each shape refused and each shape that must keep loading) The loader refuses
+one at exit 2 and names the construct, the placeholder, and the construct's line
+and column. The prose escape puts its backslash on the byte that opens a
+construct, and only where that byte is a value's, so an opener the template
+wrote stays live and the value lands inside it. Five constructs follow, each
+measured through `glyph notes --range` and `POST /markdown` (gfm) on a template
+that loaded at c06e426.
 
 **A template's HTML tag is open to the next `>` outside a quoted value; nothing
 closes `<!`, `<?` or one holding a second `<`.** (mutation row
@@ -1861,9 +1860,9 @@ reader ends it: above the scissors line
 at the message's start or after a newline — the spelling inside a trailer's
 value is text), and above a trailing run of comment lines, empty lines and
 an old-style `Conflicts:` list — the header byte-exact, `conflicts:` is a
-trailer — with its tab-indented paths (`ignored_log_message_bytes`; a
-Conflicts tail glued under a Signed-off-by block had counted as a trailer
-line and lifted a 2-of-9 block over the 25% line, review of t-hd7d).
+trailer — with its tab-indented paths (`ignored_log_message_bytes`). A Conflicts
+tail glued under a Signed-off-by block had counted as a trailer line and lifted
+a 2-of-9 block over the 25% line (review of t-hd7d).
 
 **The trailer parser reads the message as git recorded it, closing newline
 included.** (`RawCommit.Recorded`, carried beside the `Message` every other
@@ -1885,14 +1884,14 @@ with a final bare `Conflicts:` line reads as the ignored list wherever glyph
 reads the commit off git — every commit under `--range`, and every commit the
 `--since-tag` walk takes off the released branch rather than out of a pull's
 listing: a direct push and a commit GitHub has not indexed yet (the fallback
-arm) and an `exclude_authors` author's commit — and as the empty trailer
-`Conflicts` wherever it reads the commit off the API: every commit of
-`--pr`, and every commit of a pull the `--since-tag` walk expands (measured
-2026-11-08, git 2.54.0 and 2.56.0). That is the one shape where the arm
-decides, stated here rather than plumbed as a bit the API does not have. Its
-reach: 0 of 33,928 fleet commits carry a `Conflicts:` line at all (measured
-2026-11-08; 14,082 of them, GitHub's squash and merge commits, are recorded
-without a closing newline and 19,846 with one).
+arm) and an `exclude_authors` author's commit. That line reads as the empty
+trailer `Conflicts` wherever glyph reads the commit off the API: every commit of `--pr`,
+and every commit of a pull the `--since-tag` walk expands (measured 2026-11-08,
+git 2.54.0 and 2.56.0). That is the one shape where the arm decides, stated here
+rather than plumbed as a bit the API does not have. Its reach: 0 of 33,928 fleet
+commits carry a `Conflicts:` line at all (measured 2026-11-08; 14,082 of them,
+GitHub's squash and merge commits, are recorded without a closing newline and
+19,846 with one).
 
 **A trailer token is one run of ASCII letters, digits and hyphens.** The token
 is one run of ASCII letters, digits and hyphens, optional blanks, then the
@@ -2365,12 +2364,12 @@ a direct push by its sha.
 
 **Where git signals a failure, the walk fails at 4, never reading "never
 landed".** Both git questions can also fail to answer, and a failure never reads
-as "never landed" where git signals it: a listed sha whose object this clone
+as "never landed" where git signals it. A listed sha whose object this clone
 holds and **cannot read** — empty, truncated, not zlib, under a file or fan-out
 directory git cannot open — answers `missing` to `cat-file --batch-check` and
 `128` to `merge-base` exactly as a sha the store does not hold (a body that does
 not parse answers `commit` to the batch and dies at `merge-base`'s probe one
-step later), and read as absent it had no landing site, the in-range merge point
+step later). Read as absent, it had no landing site, the in-range merge point
 governed it, and a released commit was counted again at exit `0` (measured on
 the tree before fix round 2 of this change, 2026-11-08; t-9bqf). What git gives
 that tells the two apart is on stderr: the `error:` severity line it writes for
@@ -2535,7 +2534,7 @@ and any pull landed between the two closed it
 sha?** (mutation row `walk-recounts-what-a-stacked-pulls-base-released`) The
 third question is asked when the listing holds an entry a landing could still
 account for: what the footprint left that a rebase could have replayed — a
-squash put it on no branch — or what sits in the range under its own sha: a
+squash put it on no branch — or what sits in the range under its own sha. A
 stacked pull merged with a merge commit brings the base's original commit into
 the range through the merge's second parent, where the first question places it,
 though its content shipped with the base and the three-way merge adds nothing of
@@ -2569,9 +2568,9 @@ its base.** The walk knows the answer for every pull it has expanded (its
 `landings`, which is also what keeps a pre-rebase sha two pulls list from
 folding twice in one walk, the tag-inside-the-run shape of
 `TestSinceTagStackedRebaseUnderATagInsideItsBase`, mutation row
-`walk-forgets-where-a-pre-rebase-sha-landed`), and for the pulls behind its base
-it reads them back: the commits between the listing's fork and the base, less
-the listing's own shas (mutation rows `walk-read-back-walks-the-whole-base` and
+`walk-forgets-where-a-pre-rebase-sha-landed`). It reads back the pulls behind
+its base: the commits between the listing's fork and the base, less the
+listing's own shas (mutation rows `walk-read-back-walks-the-whole-base` and
 `walk-read-back-takes-the-range-for-released-work`), each asked the two
 questions every walk rests on — the merged pull whose `merge_commit_sha` it is,
 and that pull's listing, placed with the footprint against that pull's merge
@@ -2599,7 +2598,7 @@ stacked pull's own (mutation row
 question's answer.** Neither the order of the merges (`.github`#171 landed
 before the #170 it was stacked on, and over that pair 2f9428a's `v99.0.1`
 becomes exit 1; `TestSinceTagStackedPullLandedFirstReleasedItsBase`) nor a
-refused commit changes the answer: a tag at the base pull's merge point is a
+refused commit changes the answer. A tag at the base pull's merge point is a
 base that holds the commit, so the stack re-listing it wedges nothing once the
 stack's listing forks at a commit the checkout holds below that merge point —
 the fork GitHub's listings into the default branch have — and the refusal then
@@ -2677,23 +2676,23 @@ reverted commit's own sha counts nothing, where any rebase of it counts again.
 **`--pr` reads a pull's listing through the walk's read-back.** `preview --pr`,
 `bump --pr` and `notes --pr` read a pull's listing through the same read-back
 (`walk.Walker.OpenPull`), over the one window a pull read by number has, from
-its fork to `HEAD`: what another pull landed on the released branch — under the
+its fork to `HEAD`. What another pull landed on the released branch — under the
 base tag, or merged since it — is dropped with a notice before anything judges
 it, so the PR side's verdict is the pull's own work in both shapes, and
 preview's pending side keeps what merged since the tag as pending. Read whole,
 the PR side promised what the release walk then refused to give: on a
 since-deleted harness, a pull stacked on a squash-merged one previewed `v0.1.2`
 over a tag at the base's merge point, where the walk after the stacked pull's
-merge answered none (t-vc8c, measured 2026-11-08); a pull stacked on a
+merge answered none (t-vc8c, measured 2026-11-08). A pull stacked on a
 rebase-merged one listed the base's original commit beside its own, and over a
-tag at the base's replay
-the PR side counts the stacked pull's fix alone and names the replay as where
-the base landed it (the same day; `TestPullSideDropsWhatAnotherPullLanded`, mutation row
+tag at the base's replay the PR side counts the stacked pull's fix alone and
+names the replay as where the base landed it (the same day;
+`TestPullSideDropsWhatAnotherPullLanded`, mutation row
 `pr-side-counts-what-another-pull-landed`).
 
 **The PR side's ledger records which pull landed each sha.** The ledger records
-which pull landed each sha, because a pull is never *another* pull to itself:
-read by number once merged, its own merge point sits in the window and resolves
+which pull landed each sha, because a pull is never *another* pull to itself.
+Read by number once merged, its own merge point sits in the window and resolves
 back to it, and a pull stacked on it and merged after it lists the same shas,
 recorded first under the pull that landed them by the oldest-first read-back —
 whoever authored that pull's merge point, and whether or not a walk would expand
@@ -2712,8 +2711,8 @@ live fire, which previews the merged #10 and #11 of `glyph-monorepo-livefire` at
 rule.** The price is one lookup per commit between the fork and `HEAD`, less the
 listing's own — a checkout standing on the pull's branch holds them in the
 window, and an open pull's commit names no merged pull — plus one listing per
-pull that resolves, a page per 100 commits it lists, so two requests per merged
-pull in the window as a rule: a pull cut from the tip pays nothing
+pull that resolves, a page per 100 commits it lists. That is two requests per
+merged pull in the window as a rule: a pull cut from the tip pays nothing
 (`TestPullSideForkedAtTheTipAsksNothingMore`, mutation row
 `pr-side-asks-about-the-pulls-own-commits`), a stale one its age in commits, on
 every push.
@@ -2721,7 +2720,7 @@ every push.
 **Past `walkCap` commits the PR side reads nothing back and warns once; under
 it, at most 200 lookups and one listing per pull that resolves.** The PR side's
 window grows with the pull's staleness and serves no release, so it is bounded
-where the untagged arm is (§4.1, "Only the untagged arm is capped"): past
+where the untagged arm is (§4.1, "Only the untagged arm is capped"). Past
 `walkCap` (200) commits — the union of the listing's fork windows, a commit two
 forks reach counted once (`TestPullSideCapCountsTheUnionOfItsForkWindows`,
 mutation row `pr-side-cap-counts-a-commit-per-fork-window`) — nothing is read
@@ -2814,7 +2813,7 @@ and it was measured rather than assumed (glyph-livefire's `tag-probe.yml`,
 2026-07-22 to 2026-09-25, listening on `push: tags`, `create` and `release`): a
 publish made by a person — the UI, or `gh` under a personal token — fires all
 three, so a tag-driven pipeline such as glyph's own GoReleaser runs (v0.2.0,
-v0.3.0, v0.4.0, v0.4.1, v0.5.0 and v1.0.0 there: three runs each); a publish
+v0.3.0, v0.4.0, v0.4.1, v0.5.0 and v1.0.0 there: three runs each). A publish
 made with a workflow's `GITHUB_TOKEN` creates the same tag and fires **nothing**
 (v0.2.1 and v2.0.0 there, published by `token-publish.yml`: zero runs). A caller
 that automates the publish from inside Actions therefore also has to start
@@ -2823,26 +2822,31 @@ whatever the tag was meant to start, or publish under a token that is not
 
 **An incomplete walk fails loud (4) before the releases listing is fetched.**
 Convergence is on the verdict, and a verdict is a claim about the range only
-when the walk **read** the range. A walk that came back short — every commit
-unknown to the queried repository, a merged pull whose merge point nothing
-resolved, a merge commit or a message no pattern claims that GitHub had not
-indexed, a pull whose commit listing GitHub **truncated** at its 250 cap (under
-`[[packages]]` a listing at the cap is one only where it can leave an unreleased
-commit unread — §4.1, "A capped listing at a released merge point truncates only
-over an unrepresented, unreleased commit"), a **shallow** checkout in which git
-cannot place a listed commit at all, or under `[[packages]]` a commit's file
-listing GitHub capped or would not give (§4.1) — hands down the same empty fold
-as a range that genuinely holds nothing, and glyph acted on both alike: it
-deleted the rolling draft on the very reading it had just told the operator to
-re-run (t-441z), and, where one commit *did* classify, it retagged an existing
-v1.0.0 draft down to v0.1.1 out of a fold missing the `:boom:` pull — exit 0,
-green, and a human publishing that draft spends its tag (for good where
-immutable releases are on, even once the release is deleted). So an incomplete
-walk **fails loud (4)** before the releases listing is even fetched: no delete,
-no retag, no draft, no verdict — the same refusal to judge an unread range that
-the wedge, the covered pull and the published floor have always made (ratified
-t-pysg, replacing #66's warn-and-refuse-to-destroy, which still built and raised
-drafts, banner and all, out of folds it had just called short).
+when the walk **read** the range. A walk comes back short over any one of these:
+
+- every commit unknown to the queried repository;
+- a merged pull whose merge point nothing resolved;
+- a merge commit or a message no pattern claims that GitHub had not indexed;
+- a pull whose commit listing GitHub **truncated** at its 250 cap (under
+  `[[packages]]` a listing at the cap is one only where it can leave an
+  unreleased commit unread — §4.1, "A capped listing at a released merge point
+  truncates only over an unrepresented, unreleased commit");
+- a **shallow** checkout in which git cannot place a listed commit at all;
+- under `[[packages]]`, a commit's file listing GitHub capped or would not give
+  (§4.1).
+
+A walk that came back short hands down the same empty fold as a range that
+genuinely holds nothing, and glyph acted on both alike: it deleted the rolling
+draft on the very reading it had just told the operator to re-run (t-441z).
+Where one commit *did* classify, it retagged an existing v1.0.0 draft down to
+v0.1.1 out of a fold missing the `:boom:` pull — exit 0, green, and a human
+publishing that draft spends its tag (for good where immutable releases are on,
+even once the release is deleted). So an incomplete walk **fails loud (4)**
+before the releases listing is even fetched: no delete, no retag, no draft, no
+verdict — the same refusal to judge an unread range that the wedge, the covered
+pull and the published floor have always made (ratified t-pysg, replacing #66's
+warn-and-refuse-to-destroy, which still built and raised drafts, banner and all,
+out of folds it had just called short).
 
 The exit that #66 rejected was rejected for a repository whose merge button an
 automation presses, which then warned on every release structurally; merge
@@ -3608,34 +3612,40 @@ the fold of a range the walk has just refused to version.
 ### 4.1 Packages — independently versioned lines in one repository
 
 **Packages are shipped, and the fleet pins a tag that carries them.** Designed
-2026-09-10 (t-99rf); what landed, task by task — the `[[packages]]` schema in
-`internal/config`, the attribution rule as `internal/attribution`, and
-`doctor`'s path-exists check (t-exs0); the line primitives — a tag is
-parsed *on* a line (`bump.ParseVersionOn`, `config.Package.tagPrefix`), and the
-walk base, the published floor and the managed drafts are each resolved per line
-— plus `doctor`'s root-line advice (t-q047); and the walk itself (t-ws0s):
-`internal/walk` resolves the lines a `--since-tag` names (`lines.go`), walks the
-union once (`expand.go`), fetches the files of each commit it places by its diff
-from local git or the API, and partitions the walk per line (`partition.go`), so
-`bump` and `notes` answer per line over `--since-tag` and `--range` (the
-`packages` array below, scalars empty or absent), `lint --range` and the
-pre-push hook apply rules 2–3 and the contradiction check; and the drafts
-(t-qecb): `release` converges one rolling draft per line
-(`internal/cli/cmd_release.go: releaseRun`, one loop over the lines, the bare
-line among them, and `internal/draftplan/run.go: PlanRun` ordering the writes —
-every line's upsert before any stray, the single line's bare draft deleted as
-residue, the footer on every draft, `packages[]` in the verdict with the scalars
-empty); and the preview (t-npye): `preview --pr` attributes the pull's commits
-over the API and renders one headline and one table per touched line
-(`internal/cli/cmd_preview.go: previewRun`, one loop over the lines the pull
-touches, the bare line among them; `preview.Package`), the pending side from one
-walk; and the reusable (t-dc9e): `release.yml` hands the per-line verdicts
-through as its `packages` output, the scalars `""`, and refuses `app` / `binary`
-on a packages repository ("The reusables", below, has where and why). Every
-`e-7hat` task was done by 2026-09-15: the line is complete, the fleet pins a tag
-that carries it (v3.3.0, the first), and its live fire is `glyph-monorepo-livefire`
-(below — the permanent packages harness, named beside `glyph-livefire` in
-CLAUDE.md).
+2026-09-10 (t-99rf); what landed, task by task:
+
+- The `[[packages]]` schema in `internal/config`, the attribution rule as
+  `internal/attribution`, and `doctor`'s path-exists check (t-exs0).
+- The line primitives — a tag is parsed *on* a line (`bump.ParseVersionOn`,
+  `config.Package.tagPrefix`), and the walk base, the published floor and the
+  managed drafts are each resolved per line — plus `doctor`'s root-line advice
+  (t-q047).
+- The walk itself (t-ws0s): `internal/walk` resolves the lines a `--since-tag`
+  names (`lines.go`), walks the union once (`expand.go`), fetches the files of
+  each commit it places by its diff from local git or the API, and partitions
+  the walk per line (`partition.go`). So `bump` and `notes` answer per line over
+  `--since-tag` and `--range` (the `packages` array below, scalars empty or
+  absent), and `lint --range` and the pre-push hook apply rules 2–3 and the
+  contradiction check.
+- The drafts (t-qecb): `release` converges one rolling draft per line
+  (`internal/cli/cmd_release.go: releaseRun`, one loop over the lines, the bare
+  line among them, and `internal/draftplan/run.go: PlanRun` ordering the writes
+  — every line's upsert before any stray, the single line's bare draft deleted
+  as residue, the footer on every draft, `packages[]` in the verdict with the
+  scalars empty).
+- The preview (t-npye): `preview --pr` attributes the pull's commits over the
+  API and renders one headline and one table per touched line
+  (`internal/cli/cmd_preview.go: previewRun`, one loop over the lines the pull
+  touches, the bare line among them; `preview.Package`), the pending side from
+  one walk.
+- The reusable (t-dc9e): `release.yml` hands the per-line verdicts through as
+  its `packages` output, the scalars `""`, and refuses `app` / `binary` on a
+  packages repository ("The reusables", below, has where and why).
+
+Every `e-7hat` task was done by 2026-09-15: the line is complete, the fleet pins
+a tag that carries it (v3.3.0, the first), and its live fire is
+`glyph-monorepo-livefire` (below — the permanent packages harness, named beside
+`glyph-livefire` in CLAUDE.md).
 
 **A binary older than the packages schema refuses the file.** That is §2's
 strict decoder — an old pinned binary must refuse a grammar it cannot read,
@@ -3685,7 +3695,7 @@ Go ecosystem reads any more: the five tags left there from before the line moved
 to `pubsub/v2.x` (the last `pubsub/v2/v2.2.1`), so a current of v2.2.1, and a
 `^` on #13457 that drafted `pubsub/v2/v2.3.0` — a version published as
 `pubsub/v2.3.0` months earlier and two minors *behind* the `pubsub/v2.5.0` due
-after `v2.4.0`, under a name `go get` never resolves; the published floor could
+after `v2.4.0`, under a name `go get` never resolves. The published floor could
 not catch it because it read the same dead prefix (t-z9d3; measured 2026-10-19
 with the GitHub API: `pubsub/v2.3.0` 2025-10-22, `v2.4.0` 2026-02-04, #13457
 merged 2026-03-11, `v2.5.0` 2026-03-19).
@@ -3859,13 +3869,13 @@ never its message, because the message is exactly what glyph declared it would
 not judge. So an `exclude_authors` commit moves no version and appears in the
 notes of the lines its files touch, and on no line when they touch none (the
 shape rule 3 gives a shared-only `=`) — a bump of root CI in a repository with
-no root package is in no line's notes; a skip-pattern commit appears nowhere and
+no root package is in no line's notes. A skip-pattern commit appears nowhere and
 is placed nowhere, its files never asked for — which is why the presets skip
 only merge commits, whose diff is never read, and claim the `fixup!`/`squash!`
 autosquash artifacts as unlandable instead (§2; skipped, a `--fixup` whose files
 lie on another line than its target's left that line at none, where the
 autosquashed history moves it — t-mfny, measured 2026-09-29, mutation row
-`presets-skip-autosquash-artifacts`); and a message no pattern claims (one an
+`presets-skip-autosquash-artifacts`). A message no pattern claims (one an
 `unlandable` pattern claims included) wedges every line it is unreleased on and
 is refused before attribution would read its files (§3, rule 3). The first cut
 placed everything the fold would not read on every line (measured 2026-09-11 on
@@ -4215,12 +4225,12 @@ git cannot answer for: a shallow clone's **boundary**, whose parents the clone
 does not hold. `DiffTreeFiles` answers the boundary **unreadable** — told from a
 true root by the commit object's own header, which still names the parent git no
 longer reaches, since `.git/shallow` lists a true root inside the depth as well
-(measured; mutation row `gitsource-shallow-boundary-refuses-a-true-root.patch`)
-— and the walk places it by **rules 2–3 over no file**, the rule for a file
-listing GitHub will not give at all (below): a scope naming a package carries
-the commit there, a refusal is withheld and the commit carried nowhere, and one
-warning says which happened and that no file was read to confirm it; lint judges
-its message and warns that its attribution went unchecked
+(measured; mutation row `gitsource-shallow-boundary-refuses-a-true-root.patch`).
+The walk places the boundary by **rules 2–3 over no file**, the rule for a file listing
+GitHub will not give at all (below): a scope naming a package carries the commit
+there, a refusal is withheld and the commit carried nowhere, and one warning
+says which happened and that no file was read to confirm it. Lint judges its
+message and warns that its attribution went unchecked
 (`TestDiffTreeFilesAtAShallowBoundaryIsUnreadable`,
 `TestPackagesWalkPlacesAShallowBoundaryByScopeAndSigil`,
 `TestLintRangePackagesAtAShallowBoundaryIsNotReadAsTheWholeTree`; mutation rows
@@ -4284,24 +4294,24 @@ unknown to local git, answered with one file where the pull's net diff had two).
 
 **The price of attribution is one round trip per squash-arm inner commit placed
 by its files.** So the price of attribution is one round trip per squash-arm
-inner commit that is placed by its files — every one the fold reads and, since
-t-sr1c, every one an `exclude_authors` author wrote, a bot's bump inside a
-human's pull being placed by its diff like any other's; a skip is placed nowhere
-and never asked for — on top of §4's one per merge point and one per pull: a
-squash-merged pull of *k* such commits costs 2 + *k* requests where it cost 2
-(measured 2026-09-10 on glyph-monorepo-livefire, pulls #1 and #2 of one and two
-commits: seven requests, four of them the merge points and the listings; and
-2026-09-26 in the fixture, a pull of one human and one dependabot commit: four
-requests where the first cut paid three). A pull whose merge point an excluded
-author wrote, and whose listing holds excluded authors' commits alone, is not
-expanded (§4, "The author excludes a message, never a merge point"), so the
-routine dependabot squash — authored by `dependabot[bot]`, as GitHub writes it —
-is placed by its landed net diff from local git and no file is asked for: it
-costs §4's two requests, the lookup and the listing that says nobody else
-committed to it, and a bot's direct push the lookup alone. With someone else's
-commit in its listing it is priced as any pull, 2 + *k* (measured 2026-11-15 in
-the fixture: two requests for the bot's own squash, four for one carrying a
-human's fix beside the bump;
+inner commit that is placed by its files, on top of §4's one per merge point and
+one per pull. Those commits are every one the fold reads and, since t-sr1c,
+every one an `exclude_authors` author wrote, a bot's bump inside a human's pull
+being placed by its diff like any other's; a skip is placed nowhere and never
+asked for. A squash-merged pull of *k* such commits costs 2 + *k* requests where
+it cost 2 (measured 2026-09-10 on glyph-monorepo-livefire, pulls #1 and #2 of
+one and two commits: seven requests, four of them the merge points and the
+listings; and 2026-09-26 in the fixture, a pull of one human and one dependabot
+commit: four requests where the first cut paid three). A pull whose merge point
+an excluded author wrote, and whose listing holds excluded authors' commits
+alone, is not expanded (§4, "The author excludes a message, never a merge
+point"), so the routine dependabot squash — authored by `dependabot[bot]`, as
+GitHub writes it — is placed by its landed net diff from local git and no file
+is asked for: it costs §4's two requests, the lookup and the listing that says
+nobody else committed to it, and a bot's direct push the lookup alone. With
+someone else's commit in its listing it is priced as any pull, 2 + *k* (measured
+2026-11-15 in the fixture: two requests for the bot's own squash, four for one
+carrying a human's fix beside the bump;
 `TestSinceTagPackagesExcludedAuthorsSquashIsPricedByWhoCommittedToIt`). Nothing
 else in the walk changes price, and a repository without `[[packages]]` pays
 nothing new because no file is ever asked for. The whole-history cap
@@ -4324,7 +4334,7 @@ listing — no carrier, or a scope naming a package that owns none of the
 *visible* files — is **withheld**: both are claims about files the walk could
 not read (the package past the cap may be exactly the one named), so the commit
 is carried nowhere and the walk's own incompleteness answers, never the gate
-code; measured before the fix, a capped commit under no package exited **3**
+code. Measured before the fix, a capped commit under no package exited **3**
 with the wedge remedy, which would have cut a tag past a commit whose true
 attribution the cap had hidden, and `lint.yml`'s push arm would have swallowed
 it as a merged violation. And the cap counts the **entries** GitHub listed, not
@@ -4432,7 +4442,7 @@ regressed. Lines tagged on two merges of each other's branches — a criss-cross
 so the bases have two best common ancestors and the union starts at the one
 `git merge-base --octopus` picks — walk the other, and a direct push there no
 pattern claims went from v5.0.0's notice and exit 0 to exit 3 on `bump`, `notes`
-and `release --dry-run`, plain and `--json`, and on `preview`; a squash-merged
+and `release --dry-run`, plain and `--json`, and on `preview`. A squash-merged
 pull's inner commit at such a merge point was refused by both (measured
 2026-10-26 on 82aebc5 over a stand-in API, where the fix answers v5.0.0's output
 byte for byte;
@@ -4479,13 +4489,13 @@ cap warning (measured 2026-11-24 on 161efd9 and bc9d00a over a stand-in API;
 `release --dry-run`'s exit 4 again 2026-11-29 on 12405d2). Rejected: keeping the
 refusal and rewording it — what clears it is that the lines' tags share a common
 ancestor past the merge point, which no "cut a tag at or past X" sentence
-states, and glyph would refuse while knowing nothing unreleased is unread; and
-dropping the truncation at a released merge point unconditionally — a commit of
-the range that stood aside for the pull and that the capped listing did not
-return is counted by nothing, the pull having expanded, so the release goes out
-short in silence (measured 2026-11-29 on 12405d2 over a stand-in API, with the
-arm switched off there: exit 0 and `haiku/v0.1.1`, an unreleased `^` commit on
-no line; the shape has not been observed on GitHub).
+states, and glyph would refuse while knowing nothing unreleased is unread.
+Rejected too: dropping the truncation at a released merge point unconditionally
+— a commit of the range that stood aside for the pull and that the capped
+listing did not return is counted by nothing, the pull having expanded, so the
+release goes out short in silence (measured 2026-11-29 on 12405d2 over a
+stand-in API, with the arm switched off there: exit 0 and `haiku/v0.1.1`, an
+unreleased `^` commit on no line; the shape has not been observed on GitHub).
 
 **A commit two pulls list is judged under each sighting's governing identity.**
 A commit two pulls list is judged under each sighting's governing identity — a
@@ -4660,7 +4670,7 @@ glyph-monorepo-livefire's union is 23 of its 42 commits.
 prefixed TAG selects that package alone (the verdict, the notes and the draft
 are that line's, and the other lines are not converged), which is what tag-time
 note rendering needs (`goreleaser.yml` already runs
-`notes --since-tag=below:TAG` from the tagged commit); a bare `--since-tag`
+`notes --since-tag=below:TAG` from the tagged commit). A bare `--since-tag`
 walks every line; a tag on a line no `[[packages]]` entry declares —
 `fish/v1.0.0`, or a bare `v1.0.0` with no root package — is usage (exit 2),
 never a walk of some other line; a tag that is not version-shaped on any line
@@ -4699,11 +4709,11 @@ wrong tree; its row joins attribution's in one refusal, over `--range` in range
 order and over the walk ahead of them — rule 3).
 
 **An unclaimed commit's refusal names the escape per line.** The refusal of a
-commit no pattern claims names the escape per line, as rule 3's does: such a
+commit no pattern claims names the escape per line, as rule 3's does. Such a
 commit wedges every line whose range holds it, so what clears it is a tag on
 each of those lines at or past its governing identity —
 `a haiku/ tag at or past X / a curry/ tag at or past X`, or
-`--since-tag=<prefix>vX.Y.Z` — where the single line's "cut a release tag there"
+`--since-tag=<prefix>vX.Y.Z`. The single line's "cut a release tag there"
 cleared no line: a bare tag is no line's, and one line's tag left the other
 wedged (measured 2026-10-26 on 82aebc5 for a direct push and a squash-merged
 pull's inner commit, and on v5.0.0 for the inner commit — v5.0.0 refused the
@@ -4785,7 +4795,7 @@ it (Preview, below). The preview's footer under packages did not count the one
 set, on either body — measured on b42ca92, each listing previewed on a single
 line too (`TestPreviewPackagesCountsWhatTheFoldReads`): the body of a pull
 touching no line counted the raw listing, 3 for a pull of a shared `=`, a bot
-and a merge commit where the single line says 1; the per-line footer counted
+and a merge commit where the single line says 1. The per-line footer counted
 each table's distinct sigil-and-subject pairs, 2 for a pull the single line
 counts 4, under a haiku table of three rows — two commits sharing a subject were
 one (a row carries no sha; t-rrw0 (1)), and the shared `=` was in no table.
@@ -5316,19 +5326,25 @@ consumes files the walk fetches beside the listing, and the fold reads the
 commit as today.
 
 **The rejected packages alternatives are listed in one place.** Rejected, in one
-place, so the next reader does not re-argue them: intent files (changesets — the
-signal leaves the commits, README says why); pull-level attribution (above); a
-`tag_prefix` knob (above); an `all` scope or a shared-moves-all arm (above);
-per-package `glyph.toml` (above); N walks (above); a `--path` flag selecting a
-package on the command line instead of the file (a verdict must be readable from
-`glyph.toml` alone, §2); cross-package dependency cascades
-(multi-semantic-release bumps a dependent when its dependency moves — glyph
-reads no manifest and would have to start, and a consumer that wants the cascade
-expresses it by touching the dependent, which is a commit the rules already
-carry); the root package carrying a commit with no files (above); an
-undeclared-module state between a declared package's files and nobody's (above);
-containment for the contradiction check, and refusing a `=` whose scope names
-another package (above).
+place, so the next reader does not re-argue them:
+
+- intent files (changesets — the signal leaves the commits, README says why);
+- pull-level attribution (above);
+- a `tag_prefix` knob (above);
+- an `all` scope or a shared-moves-all arm (above);
+- per-package `glyph.toml` (above);
+- N walks (above);
+- a `--path` flag selecting a package on the command line instead of the file (a
+  verdict must be readable from `glyph.toml` alone, §2);
+- cross-package dependency cascades (multi-semantic-release bumps a dependent
+  when its dependency moves — glyph reads no manifest and would have to start,
+  and a consumer that wants the cascade expresses it by touching the dependent,
+  which is a commit the rules already carry);
+- the root package carrying a commit with no files (above);
+- an undeclared-module state between a declared package's files and nobody's
+  (above);
+- containment for the contradiction check, and refusing a `=` whose scope names
+  another package (above).
 
 ## 5. Architecture (Go, house pattern)
 
@@ -5538,20 +5554,18 @@ or refused at 4.** `--footer-file` is a path the caller typed to be READ, and is
 classified by `config.StatReadable`, `StatFile`'s twin over the same stat: a
 regular file, a named pipe or a character device is read — `<(…)` and a piped
 `/dev/stdin` name a pipe, `/dev/null` a character device, and a pipe with no
-writer is the caller's own doing, not a state a repository reaches — while a
-directory, a socket, a broken link, and a path to nothing (missing, through a
-regular file, too long to exist, a loop: `config.PathsOwnFault`) are what was
-observed, the caller's input at 2; a stat or a read the filesystem refused is 4
-(t-f5x9; measured at 86eab14, a mode-000 footer answered 2; measured
-2026-11-08, `ok.md/` and a 300-byte name answered 4 before a path's own fault
-was told from a refused stat, and `<(…)` was refused at 2 as a named pipe while
-`StatFile` was asked — mutation rows
-`footer-file-path-to-nothing-is-the-no-answer-code` and
+writer is the caller's own doing, not a state a repository reaches. A directory,
+a socket, a broken link, and a path to nothing (missing, through a regular file,
+too long to exist, a loop: `config.PathsOwnFault`) are what was observed, the
+caller's input at 2. A stat or a read the filesystem refused is 4 (t-f5x9;
+measured at 86eab14, a mode-000 footer answered 2; measured 2026-11-08, `ok.md/`
+and a 300-byte name answered 4 before a path's own fault was told from a refused
+stat, and `<(…)` was refused at 2 as a named pipe while `StatFile` was asked —
+mutation rows `footer-file-path-to-nothing-is-the-no-answer-code` and
 `footer-file-pipe-refused` hold the two;
 `TestReleaseFooterFileIsClassifiedByWhatWasObserved`,
-`TestReleaseFooterFileReadsAPipe`,
-`TestReleaseFooterFileReadsACharacterDevice`, mutation rows
-`footer-file-read-refusal-is-usage` and
+`TestReleaseFooterFileReadsAPipe`, `TestReleaseFooterFileReadsACharacterDevice`,
+mutation rows `footer-file-read-refusal-is-usage` and
 `footer-file-character-device-refused`).
 
 **Nothing guards a named pipe at a hook's path.** Every reader of the hooks
@@ -5872,16 +5886,19 @@ itself.
 system.** The reason: a closed loop of glyph-against-glyph proves nothing about
 the thing being modelled. `internal/cleanup` ports git's `strbuf_stripspace` and
 `wt_status_locate_end` line for line, and five oracles hold the port to the real
-git: `TestCutLineIsTheOneGitWrites` drives a real `git commit -v` and asserts
-git still writes the exact scissors line the cut matches on,
-`TestApplyMatchesGitStripspace` compares the strip with `git stripspace` under
-five comment prefixes, `TestScissorsUnderACommentPrefixMatchesGit` compares the
-cut under a set prefix with a real commit, `internal/cli`'s
-`TestHookVerdictMatchesWhatGitRecords` commits through a real git and asserts
-the hook's verdict matches what git recorded, and `TestHookCutMatchesGit`
-asserts the hook's text is git's in the 32 of its 48 cells the hook can tell
-apart and pins the other 16, §2.1's editor and `-v` residuals, in the direction
-§2.1 states them.
+git:
+
+- `TestCutLineIsTheOneGitWrites` drives a real `git commit -v` and asserts git
+  still writes the exact scissors line the cut matches on;
+- `TestApplyMatchesGitStripspace` compares the strip with `git stripspace` under
+  five comment prefixes;
+- `TestScissorsUnderACommentPrefixMatchesGit` compares the cut under a set
+  prefix with a real commit;
+- `internal/cli`'s `TestHookVerdictMatchesWhatGitRecords` commits through a real
+  git and asserts the hook's verdict matches what git recorded;
+- `TestHookCutMatchesGit` asserts the hook's text is git's in the 32 of its 48
+  cells the hook can tell apart and pins the other 16, §2.1's editor and `-v`
+  residuals, in the direction §2.1 states them.
 
 **The real-git oracles run with git's global and system config pinned to
 `/dev/null`.** The five oracles all run with
@@ -6429,7 +6446,7 @@ over the binary the install action verified, by full path at a release tag.
 and holds `goreleaser.yml` to running the action rather than a walk of its own.
 When t-4fpn measured the fleet (2026-10-26, against the v6.0.0 asset), six
 repositories that cut tags by hand — cifail, furrow, mergeprobe, pare, prq,
-rundiff — each carried their own copy of the step: every copy resolved the
+rundiff — each carried their own copy of the step. Every copy resolved the
 predecessor with `git describe --tags --abbrev=0 HEAD^`, an ancestry walk to the
 nearest tag that takes a release candidate as the base (v3.3.0-rc.2 for v3.3.0,
 where `below:` walks from v3.2.0; furrow's `--exclude '*-*'` variant matches
@@ -7005,10 +7022,10 @@ where this binary can speak for that release — any other caller is `unknown`,
 never a verdict. GitHub starts a caller against the reusable at the caller's
 `@ref`; the two tables mirror the reusables of the tree this binary was built
 from. They are one object only while the declarations hold still, and they have
-moved: read with the checks' own parsers at every release tag (33 on 2026-09-29,
+moved. Read with the checks' own parsers at every release tag (33 on 2026-09-29,
 and confirmed with an independent YAML parser by the ruling's review),
 `lint.yml` gained `pull-requests: read` at v2.0.0 and `release.yml` stopped
-requiring `app` at v0.8.0 and `install-notes` after v6.1.0 — a repository whose
+requiring `app` at v0.8.0 and `install-notes` after v6.1.0. A repository whose
 release is the notes has nothing to install, and the placeholder footer it had
 to pass to satisfy the input was the first thing a README-only adopter tripped
 on (measured 2026-11-04 on a since-deleted harness; an empty input reaches
@@ -7039,12 +7056,11 @@ below the bound the binary knows the declarations differ but not what they were;
 above its own release it cannot know; a branch moves, a sha names a commit
 doctor cannot map to a release offline, and a release candidate is a tag glyph
 cuts ahead of the release it precedes, not that release (`workflow-glyph-pins`
-already fails all three, and a candidate's line is that check's own sentence);
-and a call into a reusable this binary has no row for — one added after it was
-built — is unjudged too, never skipped (skipped, a `notes.yml@v5.0.0` caller
-passed as "no workflow calls a glyph reusable … observed — not assumed",
-measured by the review; mutation row
-`doctor-caller-checks-skip-a-reusable-they-do-not-know`).
+already fails all three, and a candidate's line is that check's own sentence). A
+call into a reusable this binary has no row for — one added after it was built —
+is unjudged too, never skipped (skipped, a `notes.yml@v5.0.0` caller passed as
+"no workflow calls a glyph reusable … observed — not assumed", measured by the
+review; mutation row `doctor-caller-checks-skip-a-reusable-they-do-not-know`).
 
 **A defect in any judged caller still fails, and the no-`permissions:`-block
 exemption runs before the pin rule.** A defect observed in any judged caller
@@ -7073,7 +7089,7 @@ caller.** Two alternatives lost. A per-tag history table, judging every pin at
 its own release: for every era today's bounds retire no release binary carries
 those facts either — the checks arrived at v2.1.0 and v3.1.0, after every bound
 (glyph v0.4.0 has no doctor at all; v1.0.0's has no caller checks) — and no live
-pin sits there (every live pin was v4.2.0 on 2026-09-29, above every bound); any
+pin sits there (every live pin was v4.2.0 on 2026-09-29, above every bound). Any
 future bound is v4.2.0 or later, and the doctor of a pin from v3.1.0 on judges
 its own reusables exactly, so a history table would serve no caller.
 
