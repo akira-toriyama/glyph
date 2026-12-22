@@ -61,7 +61,7 @@ read over the API and re-read at release time, so the squash can never lose them
 - **An AI has adopted glyph from this README.** On 2026-12-23 Claude Opus 5.6
   adopted glyph v8.1.1 in an empty repository, up to the repository's first
   published release. It read
-  [this README](https://github.com/akira-toriyama/glyph/blob/414c502/README.md)
+  [that day's README](https://github.com/akira-toriyama/glyph/blob/414c502/README.md)
   and glyph's `--help`, and no other document about glyph. A human had approved
   the three decisions in [What a human decides](#what-a-human-decides) before it
   started. [What the adoption writes](#what-the-adoption-writes) lists what
@@ -244,7 +244,9 @@ decisions take effect for the whole repository, and a human makes them.
   `commit-lint.yml` ([Install](#install), "GitHub Actions"),
   `version-preview.yml` and `release.yml` (step 3). In a repository with no
   commits, first push one to the default branch, such as
-  `:tada:= start the repository`: a pull request needs a branch to merge into.
+  `:tada:= start the repository` (`chore=: start the repository` under
+  `--conventional`). A pull request needs a branch to merge into, and a release
+  refuses a commit that no pattern of the preset claims (step 0).
 - **The report of `glyph doctor`** (step 1).
 - **The output of `glyph release --dry-run`**, run on the pull request's branch
   after the push: the next version and its notes, with nothing written. Exit 1
@@ -322,7 +324,7 @@ repository whose history predates the sigil gives it one rather than teaching
 its grammar to accept the old subjects:
 
 - **A young repository** whose every commit is already convention-shaped (a
-  `:tada:=` bootstrap before the `glyph.toml` commit is) needs no tag. With no
+  `:tada:=` bootstrap before a gemoji-preset `glyph.toml` is) needs no tag. With no
   version tag the walk starts from `v0.0.0` and reads the whole history, so
   the first `^` releases `v0.1.0`. That walk asks GitHub about each commit and
   refuses past 200 of them at exit 4, naming the remedy below.
