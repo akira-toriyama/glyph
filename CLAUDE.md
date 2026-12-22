@@ -80,7 +80,7 @@ gate が判定に見えることは無い。
     tag をどう取得するかは、check.sh の `hub_at` のコメントにある）。hub の origin に届かないときは、clone が持つ tag の
     写しで判定し、最後の行がそのことを言う。bite が読むのは **commit 済み**の履歴だけで、commit していない test は
     bite には見えない。
-  - 意図して空けてある 3 つの穴、`-count=1`、`taplo`、触れていない mutation の行を「直さない」。理由は、check.sh の
+  - 意図して空けてある 3 つの穴（`-count=1`、`taplo`、触れていない mutation の行）を「直さない」。理由は、check.sh の
     `go test` の行と、NOT-mirrored の manifest にある。
 - 直しを、もう一度壊して証明するには **`sh scripts/mutations.sh`** を使う。`testdata/mutations/*.patch` はそれぞれ、
   議論して決めた決定を 1 つ壊し、そのとき失敗しなければならない test を ledger が名指す。決定を足すなら、行を足す
@@ -96,9 +96,9 @@ gate が判定に見えることは無い。
     probe の項にある）。
 - 実弾は **`glyph-livefire`** で撃つ。この repo の恒久的な実弾用の harness なので（2026-08-27 にユーザーが承認）、
   そこでは本物の pull request、release、force-push した branch を使ってよい。履歴と tag は消さない。`e2e-v2.yml` と
-  `livefire.yml` が古い tag を凍結した座標として参照し、rollout の runbook もこの repo を canary として名指している。
+  `livefire.yml` が古い tag を凍結した座標として参照し、rollout の runbook も glyph-livefire を canary として名指している。
 - **packages** の実弾は **`glyph-monorepo-livefire`** で撃つ（2026-09-10 に作成。位置づけは glyph-livefire と同じ）。
-  この repo の line、各 workflow がすること、凍結した pull request と merge commit は、その README に並んでいる。
+  この harness の line、各 workflow がすること、凍結した pull request と merge commit は、その README に並んでいる。
   凍結したものは書き換えない。
 - **`glyph-usage-example`** と **`glyph-monorepo-usage-example`** では何も撃たない。どちらも glyph の導入の見本で、
   probe の pull request、e2e の実行、使い捨ての release は、読み手が手本にする記録に残ってしまう。
@@ -162,7 +162,7 @@ gate が判定に見えることは無い。
   **定義**し、それらを `commit-lint.yml` / `version-preview.yml` として**使う**。この区別を無視して、`pr-verdict.yml` を
   上書きしたことがある。
 
-## 何も守っていない編集が 1 つある
+## 何にも守られていない編集が 1 つある
 
 - `go.mod` / `go.sum` を手で変えたら、push の前に `sh scripts/repin-vendorhash.sh` を実行する（nix が要る）。dependabot
   の gomod の pull request は、hub の fleet-repin が pin し直す。古くなった `vendorHash` を捕まえる CI の job は、ここには
