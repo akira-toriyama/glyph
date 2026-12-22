@@ -242,7 +242,9 @@ decisions take effect for the whole repository, and a human makes them.
 
 - **One pull request** with `glyph.toml` (step 0) and three caller workflows:
   `commit-lint.yml` ([Install](#install), "GitHub Actions"),
-  `version-preview.yml` and `release.yml` (step 3).
+  `version-preview.yml` and `release.yml` (step 3). In a repository with no
+  commits, first push one to the default branch, such as
+  `:tada:= start the repository`: a pull request needs a branch to merge into.
 - **The report of `glyph doctor`** (step 1).
 - **The output of `glyph release --dry-run`**, run on the pull request's branch
   after the push: the next version and its notes, with nothing written. Exit 1
