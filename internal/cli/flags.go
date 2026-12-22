@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"slices"
 	"strings"
 
 	"github.com/akira-toriyama/glyph/v8/internal/core"
@@ -184,7 +185,8 @@ func sinceTagArgs(cmd *cobra.Command, args []string) error {
 // A command carrying --range gets one more stray: the range typed bare, as git
 // itself takes it (`lint origin/main..HEAD`). It is refused, not read — a
 // second way in for the same input would need its own exclusions with --pr,
-// --message and --stdin — so the refusal hands back the form to retype.
+// --message and --stdin — so the refusal hands back the form to retype. Past a
+// flag that already names the input, that form would only be refused again.
 func noArgs(cmd *cobra.Command, args []string) error {
 	if len(args) == 0 {
 		return nil
@@ -192,7 +194,8 @@ func noArgs(cmd *cobra.Command, args []string) error {
 	if cmd.HasSubCommands() {
 		return core.Usagef("unknown command %q for %q — run '%s --help' for the command list", args[0], cmd.CommandPath(), cmd.CommandPath())
 	}
-	if rng := cmd.Flags().Lookup("range"); rng != nil && !rng.Changed && strings.Contains(args[0], "..") {
+	sourced := slices.ContainsFunc([]string{"range", "pr", "since-tag", "message", "stdin"}, cmd.Flags().Changed)
+	if cmd.Flags().Lookup("range") != nil && !sourced && strings.Contains(args[0], "..") {
 		return core.Usagef("%s takes no arguments (got %q) — a revision range goes to its flag: --range=%s", cmd.CommandPath(), args[0], args[0])
 	}
 	valued := false

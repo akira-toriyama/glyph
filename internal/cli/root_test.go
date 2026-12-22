@@ -127,9 +127,9 @@ func TestUnknownCommandIsUsage(t *testing.T) {
 // given a flag that takes a value it is almost always that value holding
 // spaces, left unquoted; with no flag, or only bool flags, nothing could have
 // been left unquoted, so the refusal names no such cause. A bare range on a
-// command that carries --range is answered with the flag spelled out, also when
-// another flag that takes a value was given; once --range is given, or where
-// there is none, the word is a stray like any other.
+// command that carries --range is answered with the flag spelled out, also past
+// a flag that names no input; once one names it, or where there is no --range,
+// the word is a stray like any other.
 func TestStrayPositionalNamesItsRemedy(t *testing.T) {
 	for name, tc := range map[string]struct {
 		args []string
@@ -148,6 +148,10 @@ func TestStrayPositionalNamesItsRemedy(t *testing.T) {
 		"notes, a bare range":    {[]string{"notes", "a..b"}, `glyph notes takes no arguments (got "a..b") — a revision range goes to its flag: --range=a..b`},
 		"range past a value":     {[]string{"bump", "--current", "v1.0.0", "a..b"}, `glyph bump takes no arguments (got "a..b") — a revision range goes to its flag: --range=a..b`},
 		"range past --range":     {[]string{"lint", "--range", "a..b", "c..d"}, `glyph lint takes no arguments (got "c..d") — quote a flag value that holds spaces`},
+		"range past --pr":        {[]string{"notes", "--pr", "5", "a..b"}, `glyph notes takes no arguments (got "a..b") — quote a flag value that holds spaces`},
+		"range past --since-tag": {[]string{"bump", "--since-tag=v1.0.0", "a..b"}, `glyph bump takes no arguments (got "a..b") — quote a flag value that holds spaces`},
+		"range past --stdin":     {[]string{"lint", "--stdin", "a..b"}, `glyph lint takes no arguments (got "a..b")`},
+		"dots in a message":      {[]string{"lint", "--message", ":bug:~", "wait...", "what"}, `glyph lint takes no arguments (got "wait...") — quote a flag value that holds spaces`},
 		"range, no --range flag": {[]string{"init", "a..b"}, `glyph init takes no arguments (got "a..b")`},
 	} {
 		t.Run(name, func(t *testing.T) {
