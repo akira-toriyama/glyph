@@ -1,0 +1,14 @@
+diff --git a/internal/cli/flags.go b/internal/cli/flags.go
+index 0f1e2e0..79da6ff 100644
+--- a/internal/cli/flags.go
++++ b/internal/cli/flags.go
+@@ -192,9 +192,6 @@ func noArgs(cmd *cobra.Command, args []string) error {
+ 	if cmd.HasSubCommands() {
+ 		return core.Usagef("unknown command %q for %q — run '%s --help' for the command list", args[0], cmd.CommandPath(), cmd.CommandPath())
+ 	}
+-	if rng := cmd.Flags().Lookup("range"); rng != nil && !rng.Changed && strings.Contains(args[0], "..") {
+-		return core.Usagef("%s takes no arguments (got %q) — a revision range goes to its flag: --range=%s", cmd.CommandPath(), args[0], args[0])
+-	}
+ 	valued := false
+ 	cmd.Flags().Visit(func(f *pflag.Flag) {
+ 		if f.Value.Type() != "bool" {
