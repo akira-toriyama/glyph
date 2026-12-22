@@ -161,20 +161,22 @@ needs. Only a resolved canonical commit may expand a pull.
 on the released branch did this land as" — decided from **local git alone**,
 because GitHub reports no merge method. Three shapes: the merge button leaves
 commits on the branch verbatim (a listed sha the repository holds *and* that is
-an ancestor of HEAD landed as itself); a rebase rewrote them all but preserved
+an ancestor of HEAD landed as itself). A rebase rewrote them all but preserved
 their messages and order and named the last as `merge_commit_sha`, so the N
 first-parent commits ending there align positionally — an alignment **verified
-message by message and abandoned whole** if any differs; a squash left no
-footprint at all, and the pull alone governs, unless the listed sha is one another
-pull landed, which the walk asks next over the API — for what the footprint left,
-and for a sha in the range under its own sha, which a merge commit's second parent
-brings in whatever an earlier squash or rebase of it released (`walk.placeStacked`,
-DESIGN §4, "The walk's two questions are followed by a third: did another pull
-land this sha?"). This is what lets the walk's
+message by message and abandoned whole** if any differs. A squash left no
+footprint at all, and the pull alone governs, unless the listed sha is one
+another pull landed. The walk asks that next over the API — for what the
+footprint left, and for a sha in the range under its own sha, which a merge
+commit's second parent brings in whatever an earlier squash or rebase of it
+released (`walk.placeStacked`, DESIGN §4, "The walk's two questions are followed
+by a third: did another pull land this sha?"). This is what lets the walk's
 *range* (a git fact) govern a listing that knows nothing about it; without it a
 tag cut inside a landed pull's footprint folds already-shipped commits into the
-next release (DESIGN §4 has the incident). `internal/walk/expand.go:
-mainFootprint`, `internal/gitsource/gitsource.go: Have, isAncestor,
+next release (DESIGN §4 has the incident).
+`internal/walk/expand.go:
+mainFootprint`,
+`internal/gitsource/gitsource.go: Have, isAncestor,
 firstParentLog`
 
 **landed** — a listed commit's on-branch identity, or empty when it landed under
