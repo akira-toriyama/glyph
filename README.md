@@ -40,7 +40,7 @@ read over the API and re-read at release time, so the squash can never lose them
 | `glyph lint` | commit-convention gate over `--range`, one `--message`, `--stdin`, or a PR title via `--pr` (unjudged when the PR holds exactly one commit besides merge commits, whose own subject the squash lands — DESIGN §6): does one of the repository's patterns claim the message, and does it yield a sigil? A PR title may carry `?` where its sigil goes; `--pr` judges it as the highest sigil among the PR's commits |
 | `glyph bump` | the next version — or **"no release"** — from `--range`, `--pr`, or the release-time walk `--since-tag`; a commit no pattern claims refuses the whole range. Under `--since-tag` a commit GitHub has not indexed yet (API lag) that no pattern claims counts none and is reported, on stderr and in `--json`'s `unknown`; it does not refuse the range. The published floor is `release`'s check only; `bump` does not read it |
 | `glyph notes` | the release-notes body: `[[note.sections]]` order, one line per commit through the `note.line` template — over `--since-tag`, closed by the range's compare link when the walk has a tag base (DESIGN §4) |
-| `glyph release` | upserts one rolling **draft** release (tag, target, and a body closed by the range's compare link when the walk has a tag base; `--footer-file` appends a per-repo Markdown footer); publishing — and therefore the tag — stays a human act |
+| `glyph release` | upserts one rolling **draft** release (tag, target, and a body closed by the range's compare link when the walk has a tag base; `--footer-file` appends a per-repo Markdown footer); a human or an AI publishes the draft, and GitHub creates the tag then; glyph never publishes |
 | `glyph preview` | the whole merge-preview comment for a PR: what merging it does to the version, with the evidence; `--notes` folds the release-notes preview in. `--json`'s `title` is `{text, sigil, rewrite}`: the PR's title, the highest sigil among its commits, and, when the title's sigil should change, the title to write; `preview` writes nothing itself |
 | `glyph doctor` | read-only checks that the repository still matches what glyph assumes; each failing check prints the command or edit that fixes it |
 | `glyph hook install` | local `commit-msg` and `pre-push` hooks that run the same lint the CI gate runs |
@@ -304,8 +304,8 @@ working: a title retitled after the last push is then recomputed by the next
 push, not at once.
 
 `release.yml` keeps a rolling draft release maintained on every push to
-`main`. Publishing the draft is the release: the tag is created by that human
-act, never by CI.
+`main`. Publishing the draft is the release: a human or an AI publishes it,
+and GitHub creates the tag then. glyph never publishes.
 
 ```yaml
 # .github/workflows/release.yml
@@ -405,8 +405,8 @@ what `packages` strips); the draft's URL is deliberately not among them
 
 The build step the reusable does run — `./package.sh` in `app` mode,
 `./build.sh` in `binary` mode — is told the tag it builds for as
-`RELEASE_TAG`. The draft's tag exists as a git ref only once a human
-publishes, so a `git describe` inside that script names the *previous*
+`RELEASE_TAG`. The draft's tag exists as a git ref only once a human or an AI
+publishes the draft, so a `git describe` inside that script names the *previous*
 release (measured 2026-09-25 on facet's v7.0.2 draft: the app inside printed
 7.0.1-48-g729d4a7); a script that stamps a version reads
 `${RELEASE_TAG:-$(git describe --tags --dirty)}` and keeps the fallback for a
@@ -809,8 +809,8 @@ draft in a repository that declares packages but no root package is the
 single line's residue and is deleted with a notice on the first packages
 run — `release --dry-run` names it without deleting it, so move any
 hand-written prose it carried into the line's own draft first. GitHub's
-Latest badge lands on whichever line a human published last; glyph never
-sets `make_latest`. A tag that selects one line converges that line alone.
+Latest badge lands on whichever line a human or an AI published last; glyph
+never sets `make_latest`. A tag that selects one line converges that line alone.
 
 `preview --pr` posts one headline per line the pull touches — `**haiku** —
 🔼 Merging this PR raises **minor** — the next release becomes
