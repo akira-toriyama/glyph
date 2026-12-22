@@ -227,14 +227,79 @@ actions are pinned to is not its question.
 
 ## Getting started in your repository
 
+An AI, such as Claude Code, can prepare the adoption up to a pull request. Three
+decisions take effect for the whole repository, and a human makes them.
+
+### What the AI prepares
+
+- **One pull request** with `glyph.toml` (step 0) and three caller workflows:
+  `commit-lint.yml` ([Install](#install), "GitHub Actions"),
+  `version-preview.yml` and `release.yml` (step 3).
+- **The report of `glyph doctor`** (step 1).
+- **The output of `glyph release --dry-run`**, run on the pull request's branch
+  after the push: the next version and its notes, with nothing written. Exit 1
+  says that no release is due yet. Before the push, GitHub does not know the
+  commits, and a range that holds only such commits exits 4.
+
+### What a human decides
+
+The merge starts the first release run, so it comes last:
+
+1. **The push of a baseline tag**, only in a repository with deep history
+   (step 0). The AI can create the tag in its own clone, and `--dry-run` reads
+   it there before the push.
+2. **The change of the merge settings** (step 1).
+3. **The merge of the pull request.**
+
+Publishing a draft is not one of these decisions: a human or an AI does it for
+each release (step 5).
+
+### What the adoption writes
+
+| what runs | what it writes |
+|---|---|
+| `glyph init` (step 0) | a new `glyph.toml`; where one exists, it exits 2 and writes nothing, unless you pass `--force` |
+| the push of the baseline tag (step 0) | one tag, only in a repository with deep history |
+| `glyph doctor` (step 1) | nothing in the repository; it only reads |
+| the merge-settings call (step 1) | five repository settings, which apply to everyone who merges a pull request there; note the values that `glyph doctor` prints before the change, in case you want to set them back |
+| `glyph hook install` (step 2) | the `commit-msg` and `pre-push` hooks of one clone; where glyph did not write the existing hook, it exits 2 and writes nothing, unless you pass `--force` |
+| the pull request (step 3) | three workflow files |
+| `commit-lint.yml`, on each pull request | nothing; its permissions only read |
+| `version-preview.yml`, on each pull request (step 4) | one comment, which later runs edit, and the sigil in the title, one character |
+| `release.yml`, on each push to `main` (step 5) | one draft release, with the artefact attached if the caller names one; it creates no tag and publishes nothing, and it can rewrite or delete drafts written by hand (below) |
+
+### Drafts from before the first release
+
+`glyph release` treats every draft tagged `vX.Y.Z` (`haiku/vX.Y.Z` for a
+package) or `Unreleased` as its own, whoever wrote it: it keeps one, replaces
+its tag, title and body, and deletes the others. When no release is due, it
+deletes them all, unless `glyph.toml` sets `draft_on_none = true`. Before the
+adoption pull request is merged, list the drafts:
+
+```sh
+gh release list --limit 1000 --json tagName,isDraft --jq '.[] | select(.isDraft) | .tagName'
+```
+
+Publish each hand-written draft with such a tag, or give it a tag of another
+form, which glyph leaves alone:
+
+```sh
+gh release edit v3.0.0 --tag next-notes
+```
+
+`glyph release --dry-run` says how many drafts a release would delete, but not
+which ones.
+
+### The steps
+
 **0. Write the config everything reads:**
 
 ```sh
 glyph init --gemoji     # or --conventional; edit the file freely afterwards
 ```
 
-It prints `wrote <path>/glyph.toml (gemoji preset)`. Over an existing file it
-exits 2 and writes nothing: edit that file, or pass `--force` to replace it.
+It prints `wrote <path>/glyph.toml (gemoji preset)`. To change an existing
+`glyph.toml`, edit it, or pass `--force` to replace it with the preset.
 
 The release walk reads every commit since the highest version tag — the ones
 made before `glyph.toml` existed included — under today's `glyph.toml`, and
@@ -258,9 +323,9 @@ its grammar to accept the old subjects:
   so the number must be the highest one: `v0.0.0` on a repository with no
   version tags (a first `^` above it releases `v0.1.0`), and above the highest
   existing tag where there are some (`v2.3.1` behind a `v2.3.0`; a lower tag
-  is never the base). Push the tag (`git push origin v0.0.0`) — the walk runs
-  in CI from the checkout's tags, and the draft's compare link needs both
-  ends on GitHub.
+  is never the base). Once a human agrees, push the tag
+  (`git push origin v0.0.0`) — the walk runs in CI from the checkout's tags,
+  and the draft's compare link needs both ends on GitHub.
 
 **1. Check the repository matches the model:**
 
@@ -292,7 +357,8 @@ pass `--repo owner/name`.
 
 The walk assumes squash merges that land `COMMIT_OR_PR_TITLE` with
 `COMMIT_MESSAGES`, and doctor recommends squash-only — merge commits and
-rebase merges off. One call sets all five (each `fix:` line names its own):
+rebase merges off. Once a human agrees, one call sets all five (each `fix:`
+line names its own):
 
 ```sh
 gh api -X PATCH repos/OWNER/NAME -F allow_squash_merge=true \
