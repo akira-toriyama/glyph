@@ -58,6 +58,14 @@ read over the API and re-read at release time, so the squash can never lose them
   convention or suggest a rewording. To let such messages pass silently, end the
   patterns in your `glyph.toml` with one that claims every message as `=`
   ([DESIGN §2](docs/DESIGN.md#2-commit-format), "Lint has no taste").
+- **An AI has adopted glyph from this README.** On 2026-12-23 Claude Opus 5.6
+  adopted glyph v8.1.1 in an empty repository, up to the repository's first
+  published release. It read
+  [this README](https://github.com/akira-toriyama/glyph/blob/414c502/README.md)
+  and glyph's `--help`, and no other document about glyph. A human had approved
+  the three decisions in [What a human decides](#what-a-human-decides) before it
+  started. [What the adoption writes](#what-the-adoption-writes) lists what
+  changes in your repository.
 - **Two repositories show glyph in use.** The README of each lists its commits,
   pull requests and releases under "The glyph example".
   - [glyph-usage-example](https://github.com/akira-toriyama/glyph-usage-example)
