@@ -249,7 +249,7 @@ The merge starts the first release run, so it comes last:
    (step 0). The AI can create the tag in its own clone, and `--dry-run` reads
    it there before the push.
 2. **The change of the merge settings** (step 1).
-3. **The merge of the pull request.**
+3. **The merge of the pull request**, once the existing drafts are checked (below).
 
 Publishing a draft is not one of these decisions: a human or an AI does it for
 each release (step 5).
@@ -266,15 +266,16 @@ each release (step 5).
 | the pull request (step 3) | three workflow files |
 | `commit-lint.yml`, on each pull request | nothing; its permissions only read |
 | `version-preview.yml`, on each pull request (step 4) | one comment, which later runs edit, and the sigil in the title, one character |
-| `release.yml`, on each push to `main` (step 5) | one draft release, with the artefact attached if the caller names one; it creates no tag and publishes nothing, and it can rewrite or delete drafts written by hand (below) |
+| `release.yml`, on each push to `main` (step 5) | one draft release per version line, with the artefact attached if the caller names one; it creates no tag and publishes nothing, and it can rewrite or delete drafts written by hand (below) |
 
 ### Drafts from before the first release
 
 `glyph release` treats every draft tagged `vX.Y.Z` (`haiku/vX.Y.Z` for a
-package) or `Unreleased` as its own, whoever wrote it: it keeps one, replaces
+package) or `Unreleased` as its own, whoever wrote it: it keeps one per version line, replaces
 its tag, title and body, and deletes the others. When no release is due, it
 deletes them all, unless `glyph.toml` sets `draft_on_none = true`. Before the
-adoption pull request is merged, list the drafts:
+adoption pull request is merged, list the drafts with an account that has push
+access (GitHub shows drafts to no other):
 
 ```sh
 gh release list --limit 1000 --json tagName,isDraft --jq '.[] | select(.isDraft) | .tagName'
