@@ -24,8 +24,8 @@ preview — it runs anywhere, not just on rolling-draft repos). See
 Squash-and-merge erases history you need. GitHub's
 `squash_merge_commit_title = COMMIT_OR_PR_TITLE` rewrites the squash subject to
 the **PR title** on any PR of two or more commits besides merge commits (DESIGN
-§6), so the per-commit types are erased from
-`main`. A release typed from the subjects on `main` can then get the wrong
+§6), so the per-commit types are erased from the subjects on
+`main`. A release typed from those subjects can then get the wrong
 version: a PR titled `chore: cleanup` that contained a feature silently ships
 no minor bump.
 

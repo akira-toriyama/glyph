@@ -56,8 +56,8 @@ from inside a block.
 ## 1. Problem
 
 A squash of two or more commits besides merge commits erases the per-commit
-types from `main`: under `COMMIT_OR_PR_TITLE` it lands the PR title (§6), and
-under `PR_BODY` its body drops the per-commit list too (§7). README "Why it
+types from the subjects on `main`: `COMMIT_OR_PR_TITLE` lands the PR title (§6),
+and under `PR_BODY` the body drops the per-commit list too (§7). README "Why it
 exists" says what that does to a release. The walk's first hop, resolving the
 squash commit to its pull request, is prior art: release tools did it before
 glyph (the t-q5e1 task body, a 2026-07-17 survey).
