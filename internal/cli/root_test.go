@@ -126,7 +126,10 @@ func TestUnknownCommandIsUsage(t *testing.T) {
 // subcommand of THAT command, answered with its own command list. On a leaf
 // given a flag that takes a value it is almost always that value holding
 // spaces, left unquoted; with no flag, or only bool flags, nothing could have
-// been left unquoted, so the refusal names no such cause.
+// been left unquoted, so the refusal names no such cause. A bare range on a
+// command that carries --range is answered with the flag spelled out, also past
+// a flag that names no input; once one names it, or where there is no --range,
+// the word is a stray like any other.
 func TestStrayPositionalNamesItsRemedy(t *testing.T) {
 	for name, tc := range map[string]struct {
 		args []string
@@ -140,6 +143,16 @@ func TestStrayPositionalNamesItsRemedy(t *testing.T) {
 		"a leaf, no flag":        {[]string{"init", "gemoji"}, `glyph init takes no arguments (got "gemoji")`},
 		"a leaf, only bool flag": {[]string{"version", "--json", "foo"}, `glyph version takes no arguments (got "foo")`},
 		"a bool value detached":  {[]string{"version", "--json", "false"}, `glyph version takes no arguments (got "false") — a bool flag takes its value attached: --<flag>=false`},
+		"lint, a bare range":     {[]string{"lint", "a..b"}, `glyph lint takes no arguments (got "a..b") — a revision range goes to its flag: --range=a..b`},
+		"bump, a bare range":     {[]string{"bump", "a..b"}, `glyph bump takes no arguments (got "a..b") — a revision range goes to its flag: --range=a..b`},
+		"notes, a bare range":    {[]string{"notes", "a..b"}, `glyph notes takes no arguments (got "a..b") — a revision range goes to its flag: --range=a..b`},
+		"range past a value":     {[]string{"bump", "--current", "v1.0.0", "a..b"}, `glyph bump takes no arguments (got "a..b") — a revision range goes to its flag: --range=a..b`},
+		"range past --range":     {[]string{"lint", "--range", "a..b", "c..d"}, `glyph lint takes no arguments (got "c..d") — quote a flag value that holds spaces`},
+		"range past --pr":        {[]string{"notes", "--pr", "5", "a..b"}, `glyph notes takes no arguments (got "a..b") — quote a flag value that holds spaces`},
+		"range past --since-tag": {[]string{"bump", "--since-tag=v1.0.0", "a..b"}, `glyph bump takes no arguments (got "a..b") — quote a flag value that holds spaces`},
+		"range past --stdin":     {[]string{"lint", "--stdin", "a..b"}, `glyph lint takes no arguments (got "a..b")`},
+		"dots in a message":      {[]string{"lint", "--message", ":bug:~", "wait...", "what"}, `glyph lint takes no arguments (got "wait...") — quote a flag value that holds spaces`},
+		"range, no --range flag": {[]string{"init", "a..b"}, `glyph init takes no arguments (got "a..b")`},
 	} {
 		t.Run(name, func(t *testing.T) {
 			code, stdout, stderr := runGlyph(t, tc.args...)
@@ -168,6 +181,7 @@ func TestHelpRefusesWhatItCannotResolve(t *testing.T) {
 	}{
 		"an unknown topic":          {[]string{"help", "nosuch"}, `unknown command "nosuch" for "glyph" — run 'glyph --help' for the command list`},
 		"a word past a leaf":        {[]string{"help", "lint", "extra"}, `glyph lint takes no arguments (got "extra")`},
+		"a range past a leaf":       {[]string{"help", "lint", "a..b"}, `glyph lint takes no arguments (got "a..b") — a revision range goes to its flag: --range=a..b`},
 		"an unknown sub of a group": {[]string{"help", "hook", "nosuch"}, `unknown command "nosuch" for "glyph hook" — run 'glyph hook --help' for the command list`},
 		"an unknown shell":          {[]string{"help", "completion", "zshh"}, `unknown command "zshh" for "glyph completion" — run 'glyph completion --help' for the command list`},
 		"a kind install refuses":    {[]string{"help", "hook", "install", "nosuch"}, `glyph writes no "nosuch" hook; the kinds are commit-msg, pre-push`},

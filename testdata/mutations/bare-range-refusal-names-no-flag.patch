@@ -1,0 +1,13 @@
+diff --git a/internal/cli/flags.go b/internal/cli/flags.go
+index 5a4d460..0e48e97 100644
+--- a/internal/cli/flags.go
++++ b/internal/cli/flags.go
+@@ -196,7 +196,7 @@ func noArgs(cmd *cobra.Command, args []string) error {
+ 	}
+ 	sourced := slices.ContainsFunc([]string{"range", "pr", "since-tag", "message", "stdin"}, cmd.Flags().Changed)
+ 	if cmd.Flags().Lookup("range") != nil && !sourced && strings.Contains(args[0], "..") {
+-		return core.Usagef("%s takes no arguments (got %q) — a revision range goes to its flag: --range=%s", cmd.CommandPath(), args[0], args[0])
++		return core.Usagef("%s takes no arguments (got %q)", cmd.CommandPath(), args[0])
+ 	}
+ 	valued := false
+ 	cmd.Flags().Visit(func(f *pflag.Flag) {
