@@ -52,8 +52,8 @@ read over the API and re-read at release time, so the squash can never lose them
   [DESIGN §4.1](docs/DESIGN.md#41-packages--independently-versioned-lines-in-one-repository),
   "The fleet's longest tagged walk is dotfiles'", estimates that cost for one
   repository.
-- **A refusal is not form validation.** glyph refuses a message that no pattern
-  claims because it cannot justify the version it would then give. It quotes the
+- **A refusal is not input validation.** glyph gives no version that it cannot
+  justify, so it refuses a message that no pattern claims. The refusal quotes the
   form in your `glyph.toml`, but it does not diagnose a message far from the
   convention or suggest a rewording. To let such messages pass silently, end the
   patterns in your `glyph.toml` with one that claims every message as `=`
