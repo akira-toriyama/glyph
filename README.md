@@ -32,6 +32,69 @@ no minor bump.
 glyph derives the bump and notes from the **individual commits inside the PR**,
 read over the API and re-read at release time, so the squash can never lose them.
 
+## What to expect from glyph
+
+### How to use glyph
+
+- **One tool and one file.** The local hooks, the CI lint, the merge preview and
+  the release all read a commit's sigil by the same `glyph.toml`. You maintain
+  that file, at most three caller workflows, and one glyph release tag, which
+  each caller pins.
+- **Squash-merge your pull requests.** `glyph doctor` recommends allowing squash
+  merges only. That is a recommendation, not a limit: glyph also reads the
+  commits of a pull request that landed by a merge commit or a rebase.
+- **Write a sigil on every commit of a pull request.** A step that moves no
+  version takes `=`: under the gemoji preset the lint accepts
+  `:construction:= wip` and refuses `wip` at exit 3.
+- **Publish the draft often.** Release runs and merge previews ask the GitHub API
+  about each commit since the last version tag, so the longer a draft waits, the
+  more requests each run makes.
+  [DESIGN §4.1](docs/DESIGN.md#41-packages--independently-versioned-lines-in-one-repository),
+  "The fleet's longest tagged walk is dotfiles'", estimates that cost for one
+  repository.
+- **A refusal is not form validation.** glyph refuses a message that no pattern
+  claims because it cannot justify the version it would then give. It quotes the
+  form in your `glyph.toml`, but it does not diagnose a message far from the
+  convention or suggest a rewording. To let such messages pass silently, end the
+  patterns in your `glyph.toml` with one that claims every message as `=`
+  ([DESIGN §2](docs/DESIGN.md#2-commit-format), "Lint has no taste").
+- **Two repositories show glyph in use.** The README of each lists its commits,
+  pull requests and releases under "The glyph example".
+  - [glyph-usage-example](https://github.com/akira-toriyama/glyph-usage-example)
+    has one version. Its
+    [pull request #5](https://github.com/akira-toriyama/glyph-usage-example/pull/5)
+    holds four commits, and its merge-preview comment says that they raise the
+    minor version.
+  - [glyph-monorepo-usage-example](https://github.com/akira-toriyama/glyph-monorepo-usage-example)
+    gives each of its Go modules a version of its own with `[[packages]]`. Its
+    [pull request #8](https://github.com/akira-toriyama/glyph-monorepo-usage-example/pull/8)
+    holds five commits, and its merge-preview comment gives the next version of
+    each of the two modules they move.
+
+### What glyph supports
+
+- the commands in [What it does](#what-it-does)
+- the commit grammars in [Commit format](#commit-format)
+- several versions in one repository, in
+  [Packages](#packages--several-version-lines-in-one-repository)
+
+### What glyph does not support
+
+- **A host other than GitHub.** glyph reaches GitHub Enterprise through
+  `$GITHUB_API_URL`. The inputs that read local git alone, such as `--range`,
+  work in any git repository.
+- **Writing a `CHANGELOG.md`.** The release notes are the body of the GitHub
+  release.
+- **Rewriting the version inside a file**, such as `package.json` or
+  `Cargo.toml`.
+- **A commit convention without a sigil**, such as plain Conventional Commits.
+  No preset ships one. Patterns in your own `glyph.toml` can read it, and your
+  repository then owns three costs: a mistyped type (`feta:`) can silently move
+  no version, a `BREAKING CHANGE:` line inside a body paragraph counts as major,
+  and with no `%` a 0.x repository cannot say 1.0
+  ([DESIGN §2](docs/DESIGN.md#2-commit-format), "Plain Conventional Commits is
+  deliberately absent").
+
 ## What it does
 
 | command | answer |
