@@ -11,8 +11,8 @@ The § numbers are addresses, not a reading order: code comments, tests, the
 reusable workflows and the harness repositories cite them, so a section is
 never renumbered. Route by topic.
 
-- **§1 Problem** — what a squash erases, and where glyph stands among the
-  release tools.
+- **§1 Problem** — what a squash erases, and what glyph reads instead: the
+  commits inside the pull.
 - **§2 Commit format** — the `glyph.toml` grammar: patterns, the sigil
   alphabet, the two presets, `skip` / `warn` / `unlandable`,
   `exclude_authors`, lint's refusal, how a value renders as prose, load
@@ -55,12 +55,12 @@ from inside a block.
 
 ## 1. Problem
 
-The problem statement — a squash under `COMMIT_OR_PR_TITLE` of two or more
-commits besides merge commits lands the PR title (§6) and erases the per-commit types every commit-text release tool
-reads — and the field comparison that places glyph against release-drafter,
-release-please, semantic-release and the rest (which tools are fooled, which
-hop is prior art, the two differentiators) live in README "Why it exists";
-the cited detail is the t-q5e1 task body (a 2026-07-17 survey).
+A squash of two or more commits besides merge commits erases the per-commit
+types from the subjects on `main`: `COMMIT_OR_PR_TITLE` lands the PR title (§6),
+and under `PR_BODY` the body drops the per-commit list too (§7). README "Why it
+exists" says what that does to a release. The walk's first hop, resolving the
+squash commit to its pull request, is prior art: release tools did it before
+glyph (the t-q5e1 task body, a 2026-07-17 survey).
 
 **glyph derives the bump and the notes from the individual commits inside the
 pull.** In v1 gitmoji was the type driver; since v2 the driver is the
@@ -76,8 +76,8 @@ In v1 the leading `:code:` *was* the type; in v2 the sigil beside it is.
 
 **The bump is computed from the PR's individual commits at merge time, not from
 `main`'s post-squash history.** That computation is the second inversion from
-the prior house convention, the one thing a post-squash history reader
-structurally cannot do, and the reason a self-built tool is justified.
+the prior house convention, and a reader of the post-squash history
+structurally cannot do it.
 
 **The only permitted external dependencies are cobra, with its pflag, go-toml
 and the YAML parser.** Only permitted external dependencies: cobra (the CLI

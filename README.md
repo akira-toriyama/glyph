@@ -24,36 +24,13 @@ preview — it runs anywhere, not just on rolling-draft repos). See
 Squash-and-merge erases history you need. GitHub's
 `squash_merge_commit_title = COMMIT_OR_PR_TITLE` rewrites the squash subject to
 the **PR title** on any PR of two or more commits besides merge commits (DESIGN
-§6), so the per-commit types are erased from
-`main`. Every tool that types a release from **commit text** (git-cliff,
-semantic-release, release-please, cocogitto) is fooled by this — a PR titled
-`chore: cleanup` that contained a feature silently ships no minor bump.
+§6), so the per-commit types are erased from the subjects on
+`main`. A release typed from those subjects can then get the wrong
+version: a PR titled `chore: cleanup` that contained a feature silently ships
+no minor bump.
 
 glyph derives the bump and notes from the **individual commits inside the PR**,
 read over the API and re-read at release time, so the squash can never lose them.
-
-**What is actually new here is that second hop.** The rest of the field either
-routes around commit text or stops one step short of it:
-
-| tool | how it dodges the squash | where it stops |
-|---|---|---|
-| release-drafter | never reads commit text — types from PR **labels** + paths | resolves each commit to its PR, but the PR fragment has no `commits` — it never re-expands one |
-| release-please | reads the merged PR over the API — but its **body**, a human-written override | recommends squash *specifically to discard* intra-PR types |
-| semantic-release | asks you to constrain the **PR title** instead | maintainers hold that pre-squash commits are disposable by design |
-| python-semantic-release | un-squashes by parsing the squash **body text** | breaks exactly when GitHub drops that text |
-| changesets / knope | moves the signal out of commits into **intent files** | squash-safety is a side effect, not a goal |
-| tagpr | types from **PR labels** | resolves PRs, never their commits |
-
-So the squash-commit → PR hop is prior art. Reading **that PR's own commits** to
-type the release is the part nothing else does — and it is why glyph exists.
-
-Two things glyph does **not** claim as novel: pattern-driven commit parsing
-(git-cliff's `commit_parsers` are the direct ancestor of `[[patterns]]`), and
-deferring the tag until a human publishes (any draft-based tool does that).
-What it does add beyond the second hop: a verdict that can be **no release at
-all** — including refusing a range holding a commit no pattern claims, never
-folding it as a silent none — and a walk that needs **no published release as
-a baseline**.
 
 ## What it does
 
@@ -63,7 +40,7 @@ a baseline**.
 | `glyph lint` | commit-convention gate over `--range`, one `--message`, `--stdin`, or a PR title via `--pr` (unjudged when the PR holds exactly one commit besides merge commits, whose own subject the squash lands — DESIGN §6): does one of the repository's patterns claim the message, and does it yield a sigil? A PR title may carry `?` where its sigil goes; `--pr` judges it as the highest sigil among the PR's commits |
 | `glyph bump` | the next version — or **"no release"** — from `--range`, `--pr`, or the release-time walk `--since-tag`; a commit no pattern claims refuses the whole range. Under `--since-tag` a commit GitHub has not indexed yet (API lag) that no pattern claims counts none and is reported, on stderr and in `--json`'s `unknown`; it does not refuse the range. The published floor is `release`'s check only; `bump` does not read it |
 | `glyph notes` | the release-notes body: `[[note.sections]]` order, one line per commit through the `note.line` template — over `--since-tag`, closed by the range's compare link when the walk has a tag base (DESIGN §4) |
-| `glyph release` | upserts one rolling **draft** release (tag, target, and a body closed by the range's compare link when the walk has a tag base; `--footer-file` appends a per-repo Markdown footer); publishing — and therefore the tag — stays a human act |
+| `glyph release` | upserts one rolling **draft** release (tag, target, and a body closed by the range's compare link when the walk has a tag base; `--footer-file` appends a per-repo Markdown footer); a human or an AI publishes the draft, and GitHub creates the tag then; glyph never publishes |
 | `glyph preview` | the whole merge-preview comment for a PR: what merging it does to the version, with the evidence; `--notes` folds the release-notes preview in. `--json`'s `title` is `{text, sigil, rewrite}`: the PR's title, the highest sigil among its commits, and, when the title's sigil should change, the title to write; `preview` writes nothing itself |
 | `glyph doctor` | read-only checks that the repository still matches what glyph assumes; each failing check prints the command or edit that fixes it |
 | `glyph hook install` | local `commit-msg` and `pre-push` hooks that run the same lint the CI gate runs |
@@ -327,8 +304,8 @@ working: a title retitled after the last push is then recomputed by the next
 push, not at once.
 
 `release.yml` keeps a rolling draft release maintained on every push to
-`main`. Publishing the draft is the release: the tag is created by that human
-act, never by CI.
+`main`. Publishing the draft is the release: a human or an AI publishes it,
+and GitHub creates the tag then. glyph never publishes.
 
 ```yaml
 # .github/workflows/release.yml
@@ -428,8 +405,8 @@ what `packages` strips); the draft's URL is deliberately not among them
 
 The build step the reusable does run — `./package.sh` in `app` mode,
 `./build.sh` in `binary` mode — is told the tag it builds for as
-`RELEASE_TAG`. The draft's tag exists as a git ref only once a human
-publishes, so a `git describe` inside that script names the *previous*
+`RELEASE_TAG`. The draft's tag exists as a git ref only once a human or an AI
+publishes the draft, so a `git describe` inside that script names the *previous*
 release (measured 2026-09-25 on facet's v7.0.2 draft: the app inside printed
 7.0.1-48-g729d4a7); a script that stamps a version reads
 `${RELEASE_TAG:-$(git describe --tags --dirty)}` and keeps the fallback for a
@@ -832,8 +809,8 @@ draft in a repository that declares packages but no root package is the
 single line's residue and is deleted with a notice on the first packages
 run — `release --dry-run` names it without deleting it, so move any
 hand-written prose it carried into the line's own draft first. GitHub's
-Latest badge lands on whichever line a human published last; glyph never
-sets `make_latest`. A tag that selects one line converges that line alone.
+Latest badge lands on whichever line a human or an AI published last; glyph
+never sets `make_latest`. A tag that selects one line converges that line alone.
 
 `preview --pr` posts one headline per line the pull touches — `**haiku** —
 🔼 Merging this PR raises **minor** — the next release becomes
