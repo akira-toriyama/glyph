@@ -129,7 +129,7 @@ func TestPreEpicDoneAsksForARefreshOnlyWhenGlyphMovedOn(t *testing.T) {
 // TestPreEpicDoneSaysWhenItCouldNotCheck pins the fail-open half: a check that
 // cannot run lets the close go ahead and says so in one line on stderr. A silent
 // pass reads as a verdict. It is what the v11 key `repos` would give on furrow
-// v12, where that set is empty when an epic closes (projects t-2fwd).
+// v12, where that set is empty once an epic's tasks are all done (projects t-2fwd).
 func TestPreEpicDoneSaysWhenItCouldNotCheck(t *testing.T) {
 	for _, tc := range []struct {
 		name  string

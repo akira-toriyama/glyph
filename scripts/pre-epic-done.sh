@@ -32,7 +32,7 @@
 #
 # An epic whose member_repos do not include akira-toriyama/glyph passes
 # untouched. The script does not read `repos`: furrow computes that set from the
-# unfinished tasks alone, so it is empty by the time an epic closes.
+# unfinished tasks alone, so an epic whose tasks are all done has none.
 #
 # Fail-open: a missing furrow, gh or jq, an epic furrow cannot show, an epic with
 # no member_repos (furrow before v12), a refresh member with no lane (furrow
