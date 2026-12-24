@@ -107,14 +107,13 @@
 # claim is about a COMMIT, and a claim about "HEAD plus whatever is in my editor"
 # is not one anybody can act on later.
 #
-# GOTOOLCHAIN is deliberately left UNSET — exactly as build.yml leaves it. go.mod
-# carries a `toolchain` line, so Go resolves that toolchain (fetching it once if
-# absent) and the run is pinned by go.mod rather than by whichever SDK happens to
-# be installed on this machine. Forcing GOTOOLCHAIN=local here would check against
-# a *different* Go than CI uses, quietly breaking the "green here == green CI"
-# contract this script exists to provide: a stdlib vulnerability patched in the
-# pinned toolchain but present in the installed one shows up as a local govulncheck
-# failure CI never sees (and the reverse can hide a real one). Only a repo with NO
+# GOTOOLCHAIN is set below to the version go.mod's `toolchain` line names, the one
+# setup-go installs in CI. Left unset it is `auto`, which reads that line as a
+# FLOOR: an older installed Go fetches the named toolchain, and a newer one runs
+# itself. So the devShell's go1.27.4 checked a go.mod naming go1.26.12, and
+# govulncheck went red on standard library vulnerabilities CI's scan does not
+# have (measured 2026-12-24); the reverse can hide a real one. GOTOOLCHAIN=local
+# is no better, since it is whichever Go is installed. Only a repo with NO
 # `toolchain` line — floor-only, resolving to whatever is installed by design —
 # should pin GOTOOLCHAIN=local.
 set -eu
@@ -207,6 +206,23 @@ if [ -n "$(git status --porcelain)" ]; then
     exit 2
   fi
 fi
+
+# Every gate below runs under the Go this names (the header says why it is set).
+# GOROOT is cleared with it: a version manager exports its own Go's, `go` replaces
+# that only when it switches toolchains, and an installed Go that already is
+# go.mod's has nothing to switch to — so it compiles with the other root's tools
+# and every package dies with `compile: version "go1.27.5" does not match go tool
+# version "go1.26.12"` (measured 2026-12-24, under mise).
+toolchain="$(sed -n 's/^toolchain[[:space:]]\{1,\}\(go[^[:space:]]*\).*/\1/p' go.mod)"
+if [ -z "$toolchain" ]; then
+  echo "✗ go.mod has no \`toolchain\` line, so nothing says which Go this run should share with CI." >&2
+  echo "  Add one with \`go get toolchain@<version>\`." >&2
+  exit 1
+fi
+unset GOROOT
+export GOTOOLCHAIN="$toolchain"
+echo "→ the Go every gate runs under (go.mod's toolchain)"
+go version
 
 # What the hub's gates are, read up front: a run that cannot read them will not
 # reach its ✓ line, and that takes a second to find out here and twenty minutes
@@ -410,11 +426,12 @@ echo "→ bite (do this branch's new tests fail without it?)"
 # tool version "go1.26.4"`. The gate then reports `cannot build bitescan` and no
 # verdict at all, and the run never reaches its ✓ line (t-wmwb).
 #
-# `unset GOROOT` clears the error and is the WRONG fix: it leaves this gate running
-# under nixpkgs' go while CI runs go.mod's, trading a loud failure for a silent
-# "green here != green CI" — the defect the header above exists to refuse. Make
-# go-bite's premise true instead. Every other gate here resolves the `toolchain`
-# line through GOTOOLCHAIN=auto, so `go env GOROOT` already names that toolchain's
+# `unset GOROOT` clears the error and is the WRONG fix for this gate, whatever it
+# does for the rest at the top: go-bite's GOTOOLCHAIN=local overrides the one
+# exported there, so the gate runs under nixpkgs' go while CI runs go.mod's, trading
+# a loud failure for a silent "green here != green CI" — the defect the header
+# above exists to refuse. Make go-bite's premise true instead. Every other gate here
+# runs under that exported GOTOOLCHAIN, so `go env GOROOT` already names its
 # root; handing it over as GOROOT plus PATH is what setup-go does in CI. On a
 # machine whose go IS go.mod's toolchain this resolves to that same go, so it costs
 # nothing outside the devshell.
@@ -519,12 +536,13 @@ go build -o "$WORK/glyph" ./cmd/glyph
 # the source, then `-mode binary` over the built binary, which catches stdlib
 # vulnerabilities reachable in the shipped artifact that source mode can miss.
 # A govulncheck from PATH or the devShell is whatever version was installed,
-# a different scanner from CI's. GOTOOLCHAIN=auto lets the scanner build under
-# an installed Go older than x/vuln's own `go` line; the scans still resolve
-# go.mod's toolchain, as every gate here does.
+# a different scanner from CI's. `+auto` lets go fetch a newer toolchain to build
+# the scanner when x/vuln's own `go` line passes go.mod's toolchain; the scan runs
+# `go` again in this module, and that resolves go.mod's toolchain as every gate
+# here does. A bare `auto` would scan with a newer installed Go's standard library.
 echo "→ govulncheck (source + -mode binary)"
-GOTOOLCHAIN=auto go run golang.org/x/vuln/cmd/govulncheck@latest ./...
-GOTOOLCHAIN=auto go run golang.org/x/vuln/cmd/govulncheck@latest -mode binary "$WORK/glyph"
+GOTOOLCHAIN="$toolchain+auto" go run golang.org/x/vuln/cmd/govulncheck@latest ./...
+GOTOOLCHAIN="$toolchain+auto" go run golang.org/x/vuln/cmd/govulncheck@latest -mode binary "$WORK/glyph"
 ran govulncheck
 
 sh scripts/smoke.sh "$WORK/glyph"

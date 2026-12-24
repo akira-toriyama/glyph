@@ -1,0 +1,15 @@
+diff --git a/scripts/check.sh b/scripts/check.sh
+index 9e05a55..c771f7d 100755
+--- a/scripts/check.sh
++++ b/scripts/check.sh
+@@ -541,8 +541,8 @@ go build -o "$WORK/glyph" ./cmd/glyph
+ # `go` again in this module, and that resolves go.mod's toolchain as every gate
+ # here does. A bare `auto` would scan with a newer installed Go's standard library.
+ echo "→ govulncheck (source + -mode binary)"
+-GOTOOLCHAIN="$toolchain+auto" go run golang.org/x/vuln/cmd/govulncheck@latest ./...
+-GOTOOLCHAIN="$toolchain+auto" go run golang.org/x/vuln/cmd/govulncheck@latest -mode binary "$WORK/glyph"
++GOTOOLCHAIN=auto go run golang.org/x/vuln/cmd/govulncheck@latest ./...
++GOTOOLCHAIN=auto go run golang.org/x/vuln/cmd/govulncheck@latest -mode binary "$WORK/glyph"
+ ran govulncheck
+ 
+ sh scripts/smoke.sh "$WORK/glyph"
