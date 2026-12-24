@@ -32,8 +32,8 @@ type preEpicDoneBoard struct {
 }
 
 // runPreEpicDone runs scripts/pre-epic-done.sh for e-1 against stubbed furrow
-// and gh, and returns its exit code and stdout.
-func runPreEpicDone(t *testing.T, b preEpicDoneBoard) (int, string) {
+// and gh, and returns its exit code, stdout and stderr.
+func runPreEpicDone(t *testing.T, b preEpicDoneBoard) (int, string, string) {
 	t.Helper()
 	dir := t.TempDir()
 	if err := os.MkdirAll(filepath.Join(dir, "data"), 0o755); err != nil {
@@ -57,29 +57,32 @@ func runPreEpicDone(t *testing.T, b preEpicDoneBoard) (int, string) {
 	}
 	cmd := exec.Command("sh", script, "e-1")
 	cmd.Env = append(os.Environ(), "FURROW="+stub, "GH="+stub)
-	var out bytes.Buffer
-	cmd.Stdout = &out
+	var out, errOut bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &out, &errOut
 	err = cmd.Run()
 	var exit *exec.ExitError
 	switch {
 	case err == nil:
-		return 0, out.String()
+		return 0, out.String(), errOut.String()
 	case errors.As(err, &exit):
-		return exit.ExitCode(), out.String()
+		return exit.ExitCode(), out.String(), errOut.String()
 	}
 	t.Fatalf("running %s: %v", script, err)
-	return 0, ""
+	return 0, "", ""
 }
 
+// The epics carry the shape furrow v12 prints when an epic is about to close:
+// `repos` is what its unfinished tasks name, empty once they are all done, and
+// `member_repos` is what all its tasks name.
 const (
-	glyphEpic     = `{"id":"e-1","repos":["akira-toriyama/glyph"],"tasks":[{"id":"t-a","lane":"done","labels":["docs"]}]}`
+	glyphEpic     = `{"id":"e-1","repos":[],"member_repos":["akira-toriyama/glyph"],"tasks":[{"id":"t-a","lane":"done","labels":["docs"]}]}`
 	lastRefresh   = `[{"id":"t-r","lane":"done","labels":["examples-refresh"],"closed":"2026-12-15T06:00:00Z"}]`
 	olderRefresh  = `[{"id":"t-o","lane":"done","labels":["examples-refresh"],"closed":"2026-11-01T00:00:00Z"}]`
 	minorAfter    = `[{"tag_name":"v8.1.0","draft":false,"prerelease":false,"published_at":"2026-12-20T00:00:00Z"},{"tag_name":"v8.0.1","draft":false,"prerelease":false,"published_at":"2026-12-10T00:00:00Z"}]`
 	patchAfter    = `[{"tag_name":"v8.0.2","draft":false,"prerelease":false,"published_at":"2026-12-20T00:00:00Z"},{"tag_name":"v8.0.0","draft":false,"prerelease":false,"published_at":"2026-12-01T00:00:00Z"}]`
 	draftMinor    = `[{"tag_name":"v8.1.0","draft":true,"prerelease":false,"published_at":null}]`
-	refreshMember = `{"id":"e-1","repos":["akira-toriyama/glyph"],"tasks":[{"id":"t-x","lane":"%s","labels":["examples-refresh"],"repos":["akira-toriyama/glyph"]}]}`
-	foreignMember = `{"id":"e-1","repos":["akira-toriyama/glyph","akira-toriyama/furrow"],"tasks":[{"id":"t-f","lane":"done","labels":["examples-refresh"],"repos":["akira-toriyama/furrow-usage-example"]}]}`
+	refreshMember = `{"id":"e-1","repos":[],"member_repos":["akira-toriyama/glyph"],"tasks":[{"id":"t-x","lane":"%s","labels":["examples-refresh"],"repos":["akira-toriyama/glyph"]}]}`
+	foreignMember = `{"id":"e-1","repos":[],"member_repos":["akira-toriyama/furrow-usage-example","akira-toriyama/glyph"],"tasks":[{"id":"t-f","lane":"done","labels":["examples-refresh"],"repos":["akira-toriyama/furrow-usage-example"]}]}`
 )
 
 // TestPreEpicDoneAsksForARefreshOnlyWhenGlyphMovedOn pins the decision of
@@ -103,15 +106,10 @@ func TestPreEpicDoneAsksForARefreshOnlyWhenGlyphMovedOn(t *testing.T) {
 		{"a refresh in bin settles the epic", preEpicDoneBoard{epic: strings.Replace(refreshMember, "%s", "bin", 1), done: olderRefresh, releases: minorAfter}, 0, ""},
 		{"an open refresh holds the close", preEpicDoneBoard{epic: strings.Replace(refreshMember, "%s", "ready", 1), done: olderRefresh, releases: patchAfter}, 1, "t-x (ready)"},
 		{"another repo's refresh does not settle the epic", preEpicDoneBoard{epic: foreignMember, done: olderRefresh, releases: minorAfter}, 1, "glyph has published v8.1.0"},
-		{"another repo's epic passes", preEpicDoneBoard{epic: `{"id":"e-1","repos":["akira-toriyama/furrow"],"tasks":[]}`, done: olderRefresh, releases: minorAfter}, 0, ""},
-		// Fail-open: a check that cannot run is not a verdict.
-		{"no epic passes", preEpicDoneBoard{done: olderRefresh, releases: minorAfter}, 0, ""},
-		{"a refresh with no lane, the v10 shape, passes", preEpicDoneBoard{epic: strings.Replace(refreshMember, `"lane":"%s"`, `"status":"ready"`, 1), done: olderRefresh, releases: minorAfter}, 0, ""},
-		{"no refresh to measure from passes", preEpicDoneBoard{epic: glyphEpic, releases: minorAfter}, 0, ""},
-		{"no release list passes", preEpicDoneBoard{epic: glyphEpic, done: olderRefresh}, 0, ""},
+		{"another repo's epic passes", preEpicDoneBoard{epic: `{"id":"e-1","repos":[],"member_repos":["akira-toriyama/furrow"],"tasks":[{"id":"t-b","lane":"done","labels":[],"repos":["akira-toriyama/furrow"]}]}`, done: olderRefresh, releases: minorAfter}, 0, ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			code, out := runPreEpicDone(t, tc.board)
+			code, out, errOut := runPreEpicDone(t, tc.board)
 			if code != tc.wantExit {
 				t.Fatalf("exit %d, want %d; stdout:\n%s", code, tc.wantExit, out)
 			}
@@ -120,6 +118,36 @@ func TestPreEpicDoneAsksForARefreshOnlyWhenGlyphMovedOn(t *testing.T) {
 			}
 			if tc.wantExit == 0 && out != "" {
 				t.Errorf("a pass printed to stdout, which claude-epic-guard would show as a reason:\n%s", out)
+			}
+			if errOut != "" {
+				t.Errorf("a verdict printed to stderr, where only a check that could not run speaks:\n%s", errOut)
+			}
+		})
+	}
+}
+
+// TestPreEpicDoneSaysWhenItCouldNotCheck pins the fail-open half: a check that
+// cannot run lets the close go ahead and says so in one line on stderr. A silent
+// pass reads as a verdict. It is what the v11 key `repos` would give on furrow
+// v12, where that set is empty when an epic closes (projects t-2fwd).
+func TestPreEpicDoneSaysWhenItCouldNotCheck(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		board preEpicDoneBoard
+	}{
+		{"no epic", preEpicDoneBoard{done: olderRefresh, releases: minorAfter}},
+		{"no member_repos, the v11 shape", preEpicDoneBoard{epic: strings.Replace(glyphEpic, `"repos":[],"member_repos":`, `"repos":`, 1), done: olderRefresh, releases: minorAfter}},
+		{"a refresh with no lane, the v10 shape", preEpicDoneBoard{epic: strings.Replace(refreshMember, `"lane":"%s"`, `"status":"ready"`, 1), done: olderRefresh, releases: minorAfter}},
+		{"no refresh to measure from", preEpicDoneBoard{epic: glyphEpic, releases: minorAfter}},
+		{"no release list", preEpicDoneBoard{epic: glyphEpic, done: olderRefresh}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			code, out, errOut := runPreEpicDone(t, tc.board)
+			if code != 0 || out != "" {
+				t.Fatalf("exit %d, want 0 with an empty stdout; stdout:\n%s", code, out)
+			}
+			if strings.Count(errOut, "\n") != 1 || !strings.Contains(errOut, "the examples were not checked") {
+				t.Errorf("stderr is not the one line that says the check did not run:\n%s", errOut)
 			}
 		})
 	}

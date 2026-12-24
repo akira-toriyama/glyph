@@ -9,9 +9,11 @@
 # now (user instruction 2026-12-11, projects t-58cx). The refresh itself is
 # docs/examples-refresh.md; this script only decides whether one is due.
 #
-# Who runs it: claude-epic-guard (dotfiles), when a Claude Code session runs
-# `furrow epic done <epic>` on the board and the epic's repos include a clone
-# that holds this file. A human can run it by hand from this repository's root.
+# Who runs it: claude-epic-guard (dotfiles), when a Claude Code session closes
+# the epic on the board, by `furrow epic done <epic>` or by a move to a closed
+# lane (`furrow epic move <epic> dropped`), and the epic's member_repos include a
+# clone that holds this file. A human can run it by hand from this repository's
+# root.
 #
 # The decision reads the epic E and glyph's refresh tasks — the tasks that carry
 # BOTH the label examples-refresh and the repo akira-toriyama/glyph — so it can
@@ -28,14 +30,16 @@
 # So an epic is asked for at most one refresh, and only when glyph shipped a
 # minor or a major since the last one.
 #
-# An epic whose repos do not include akira-toriyama/glyph passes untouched.
+# An epic whose member_repos do not include akira-toriyama/glyph passes
+# untouched. The script does not read `repos`: furrow computes that set from the
+# unfinished tasks alone, so it is empty by the time an epic closes.
 #
-# Fail-open: a missing furrow, gh or jq, an epic furrow cannot show, a refresh
-# member with no lane (furrow before v11 calls the key `status`), a board with
-# no done refresh task to start from, or a release list gh cannot read
-# -> exit 0 with one line on stderr. A broken check must not look like a
-# verdict, for the reason glyph's own commit-msg hook blocks only on exit 3
-# (DESIGN §7, commit-msg-hook-fires).
+# Fail-open: a missing furrow, gh or jq, an epic furrow cannot show, an epic with
+# no member_repos (furrow before v12), a refresh member with no lane (furrow
+# before v11 calls the key `status`), a board with no done refresh task to start
+# from, or a release list gh cannot read -> exit 0 with one line on stderr. A
+# broken check must not look like a verdict, for the reason glyph's own
+# commit-msg hook blocks only on exit 3 (DESIGN §7, commit-msg-hook-fires).
 #
 # Exit: 0 pass, 1 hold (stdout says why and what to run). The FURROW and GH
 # variables name the binaries, for the test (internal/workflows/preepicdone_test.go).
@@ -62,7 +66,8 @@ command -v "$FURROW" >/dev/null 2>&1 || skip "furrow is not on PATH"
 epic=$("$FURROW" epic show "$EPIC" --json --no-body 2>/dev/null) || skip "furrow epic show $EPIC failed"
 printf '%s' "$epic" | jq -e . >/dev/null 2>&1 || skip "furrow epic show $EPIC printed no JSON"
 
-printf '%s' "$epic" | jq -e --arg r "$REPO" '(.repos // []) | index($r) != null' >/dev/null 2>&1 || exit 0
+printf '%s' "$epic" | jq -e '.member_repos | type == "array"' >/dev/null 2>&1 || skip "$EPIC has no member_repos, which furrow prints from v12 on"
+printf '%s' "$epic" | jq -e --arg r "$REPO" '.member_repos | index($r) != null' >/dev/null 2>&1 || exit 0
 
 # 1 and 2: a refresh task already in the epic.
 member=$(printf '%s' "$epic" | jq -r --arg l "$LABEL" --arg repo "$REPO" '
