@@ -100,8 +100,8 @@ func TestCheckScriptDeclaresNoSilentSkip(t *testing.T) {
 	}
 }
 
-// TestCheckScriptRunsBiteUnderGoModsToolchain guards the one gate here that runs
-// under a Go the script chooses rather than the one every other gate resolves.
+// TestCheckScriptRunsBiteUnderGoModsToolchain guards the one gate here that the
+// script's exported GOTOOLCHAIN does not reach.
 //
 // go-bite exports GOTOOLCHAIN=local, correctly: in CI, setup-go has already
 // installed the toolchain go.mod names. Locally nothing has. `nix develop` supplies

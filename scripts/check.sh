@@ -426,8 +426,8 @@ echo "→ bite (do this branch's new tests fail without it?)"
 # tool version "go1.26.4"`. The gate then reports `cannot build bitescan` and no
 # verdict at all, and the run never reaches its ✓ line (t-wmwb).
 #
-# `unset GOROOT` clears the error and is the WRONG fix for this gate, whatever it
-# does for the rest at the top: go-bite's GOTOOLCHAIN=local overrides the one
+# The `unset GOROOT` at the top clears that error, and alone it is the WRONG fix for
+# this gate: go-bite's GOTOOLCHAIN=local overrides the one
 # exported there, so the gate runs under nixpkgs' go while CI runs go.mod's, trading
 # a loud failure for a silent "green here != green CI" — the defect the header
 # above exists to refuse. Make go-bite's premise true instead. Every other gate here
