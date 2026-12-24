@@ -1,0 +1,12 @@
+diff --git a/scripts/check.sh b/scripts/check.sh
+index 9e05a55..5073243 100755
+--- a/scripts/check.sh
++++ b/scripts/check.sh
+@@ -220,7 +220,6 @@ if [ -z "$toolchain" ]; then
+   exit 1
+ fi
+ unset GOROOT
+-export GOTOOLCHAIN="$toolchain"
+ echo "→ the Go every gate runs under (go.mod's toolchain)"
+ go version
+ 

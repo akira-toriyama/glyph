@@ -50,9 +50,10 @@
         };
 
         devShells.default = pkgs.mkShell {
-          # pkgs.go is only the driver: GOTOOLCHAIN stays auto, so it fetches and
-          # runs go.mod's `toolchain`, the Go CI and the release build with. Not
-          # a pinned go_1_xx — nixpkgs removes EOL versions.
+          # GOTOOLCHAIN stays auto here: a pkgs.go older than go.mod's `toolchain`,
+          # the Go CI and the release build with, fetches and runs that one, and a
+          # newer pkgs.go runs itself. scripts/check.sh sets GOTOOLCHAIN to run
+          # under CI's. Not a pinned go_1_xx — nixpkgs removes EOL versions.
           packages = [ pkgs.go pkgs.golangci-lint pkgs.goreleaser ];
         };
       });

@@ -100,8 +100,8 @@ func TestCheckScriptDeclaresNoSilentSkip(t *testing.T) {
 	}
 }
 
-// TestCheckScriptRunsBiteUnderGoModsToolchain guards the one gate here that runs
-// under a Go the script chooses rather than the one every other gate resolves.
+// TestCheckScriptRunsBiteUnderGoModsToolchain guards the one gate here that the
+// script's exported GOTOOLCHAIN does not reach.
 //
 // go-bite exports GOTOOLCHAIN=local, correctly: in CI, setup-go has already
 // installed the toolchain go.mod names. Locally nothing has. `nix develop` supplies
@@ -137,7 +137,7 @@ func TestCheckScriptRunsBiteUnderGoModsToolchain(t *testing.T) {
 
 	if !derived {
 		t.Error("scripts/check.sh no longer derives a GOROOT from `go env GOROOT`. That call is how the " +
-			"script learns which toolchain go.mod's `toolchain` line resolved to under GOTOOLCHAIN=auto — " +
+			"script learns the root of the toolchain it runs every gate under, go.mod's — " +
 			"the same one setup-go installs in CI. Without it the bite gate has no way to run under CI's Go.")
 	}
 	for _, handOver := range []string{`GOROOT="$BITE_GOROOT"`, `PATH="$BITE_GOROOT/bin:$PATH"`} {
@@ -153,6 +153,54 @@ func TestCheckScriptRunsBiteUnderGoModsToolchain(t *testing.T) {
 				handOver, invocation)
 		}
 	}
+}
+
+// TestCheckScriptRunsEveryGateUnderGoModsToolchain: go.mod's `toolchain` line is a
+// floor to GOTOOLCHAIN=auto, so a newer installed Go runs itself where setup-go
+// gives CI the version the line names. The devShell's go1.27.4 over a go.mod
+// naming go1.26.12 ended check.sh at govulncheck, on standard library
+// vulnerabilities CI's scan does not have (measured 2026-12-24; t-pv76).
+func TestCheckScriptRunsEveryGateUnderGoModsToolchain(t *testing.T) {
+	t.Run("whatever Go the shell brings", func(t *testing.T) {
+		f := newCheckFixture(t)
+		f.env = append(f.env, "GOTOOLCHAIN=auto", "GOROOT=/another/go")
+
+		f.runGreen()
+
+		scans := 0
+		for _, call := range recordedCalls(t, f.goLog) {
+			toolchain, goroot, argv := call[0], call[1], call[2:]
+			want := fixtureToolchain
+			if slices.ContainsFunc(argv, func(a string) bool { return strings.Contains(a, "govulncheck@") }) {
+				// The scanner may need a newer Go to build than go.mod's; +auto fetches it.
+				scans++
+				want += "+auto"
+			}
+			if toolchain != want {
+				t.Errorf("`go %s` ran under GOTOOLCHAIN=%s, want %s: with anything looser an installed Go newer "+
+					"than go.mod's `toolchain` runs the gate, and CI runs that toolchain", strings.Join(argv, " "), toolchain, want)
+			}
+			if goroot != "unset" {
+				t.Errorf("`go %s` ran under GOROOT=%s, want it unset: go replaces a GOROOT only when it switches "+
+					"toolchains, so an installed Go that already is go.mod's compiles with another root's tools",
+					strings.Join(argv, " "), goroot)
+			}
+		}
+		if scans != 2 {
+			t.Errorf("govulncheck ran %d times, want 2 (source and -mode binary): this test tells a scan by "+
+				"govulncheck@ in go's arguments, and holds the rest to the exact toolchain", scans)
+		}
+	})
+
+	t.Run("a go.mod that names none", func(t *testing.T) {
+		f := newCheckFixture(t)
+		f.commitToRepo("go.mod", "module example.com/x\n\ngo 1.2.0\n", "drop the toolchain")
+
+		f.refused(f.run(), "go.mod has no `toolchain` line")
+		if calls := recordedCalls(t, f.goLog); calls != nil {
+			t.Errorf("go ran with nothing to say which Go CI runs: %v", calls)
+		}
+	})
 }
 
 // executableStatements drops comment lines and joins backslash continuations, so a
@@ -191,12 +239,16 @@ type checkFixture struct {
 	repo, hub, origin                     string
 	biteRecord, floorRecord, policyRecord string
 	ledgerRecord                          string
-	lintLog, distLog, goldenLog           string
+	lintLog, distLog, goldenLog, goLog    string
 	stubs                                 string
 	env                                   []string
 }
 
 const (
+	// fixtureToolchain is the fixture's go.mod toolchain, a version this repo's
+	// go.mod never names, so a run under it read the line and copied nothing.
+	fixtureToolchain = "go9.8.7"
+
 	// floorArgs is how go-ci.yml hands its LINT_FLOOR to the action.
 	floorArgs    = "--enable=${{ env.LINT_FLOOR }}"
 	coverReports = `printf 'example.com/x/x.go:1:\tF\t100.0%%\ntotal:\t(statements)\t87.3%%\n'`
@@ -373,6 +425,7 @@ func newCheckFixture(t *testing.T) *checkFixture {
 		lintLog:      filepath.Join(root, "golangci-lint.log"),
 		distLog:      filepath.Join(root, "dist-gate.log"),
 		goldenLog:    filepath.Join(root, "golden-gate.log"),
+		goLog:        filepath.Join(root, "go.log"),
 		stubs:        filepath.Join(root, "bin"),
 	}
 	for _, d := range []string{f.repo, f.origin, f.stubs} {
@@ -394,6 +447,7 @@ func newCheckFixture(t *testing.T) *checkFixture {
 	for _, gate := range []string{"fuzz-smoke", "smoke"} {
 		testutil.WriteFile(t, f.repo, "scripts/"+gate+".sh", "exit 0\n")
 	}
+	testutil.WriteFile(t, f.repo, "go.mod", "module example.com/x\n\ngo 1.2.0\n\ntoolchain "+fixtureToolchain+"\n")
 	testutil.WriteFile(t, f.repo, "scripts/mutations.sh", ledgerRuns(ledgerTouchedRows))
 	testutil.WriteFile(t, f.repo, "scripts/dist-gate.sh", recordArgv(f.distLog))
 	testutil.WriteFile(t, f.repo, "scripts/golden-gate.sh", recordArgv(f.goldenLog))
@@ -425,10 +479,13 @@ fi
 }
 
 // stubGo answers `go env GOROOT` and `go tool cover` with cover, and exits 0 for
-// every gate the script runs through go.
+// every gate the script runs through go. Each call is recorded behind the
+// GOTOOLCHAIN and GOROOT it ran under.
 func (f *checkFixture) stubGo(cover string) {
 	f.t.Helper()
-	writeStub(f.t, f.stubs, "go", `case "$1" in
+	writeStub(f.t, f.stubs, "go", `set -- "${GOTOOLCHAIN-unset}" "${GOROOT-unset}" "$@"
+`+recordArgv(f.goLog)+`shift 2
+case "$1" in
   env) echo `+shq(filepath.Join(f.stubs, "goroot"))+` ;;
   tool) `+cover+` ;;
 esac
