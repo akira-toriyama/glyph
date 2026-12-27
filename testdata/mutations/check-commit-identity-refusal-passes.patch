@@ -1,0 +1,13 @@
+diff --git a/scripts/check.sh b/scripts/check.sh
+index d0ce678..74411dc 100755
+--- a/scripts/check.sh
++++ b/scripts/check.sh
+@@ -378,7 +378,7 @@ ran repo-policy
+ # ahead of origin/main there is no pull request for CI to judge either.
+ echo "→ commit-identity (whose addresses do this branch's commits carry?)"
+ if [ -n "$(git rev-list origin/main..HEAD)" ]; then
+-  bash "$COMMIT_IDENTITY" . origin/main..HEAD
++  bash "$COMMIT_IDENTITY" . origin/main..HEAD || true
+ else
+   echo "  (no commits ahead of origin/main — no address to judge)"
+ fi

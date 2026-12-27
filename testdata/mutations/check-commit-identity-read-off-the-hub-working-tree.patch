@@ -1,0 +1,13 @@
+diff --git a/scripts/check.sh b/scripts/check.sh
+index d0ce678..b6176cb 100755
+--- a/scripts/check.sh
++++ b/scripts/check.sh
+@@ -289,7 +289,7 @@ GO_CI="$HUB_AT/.github/workflows/go-ci.yml"
+ steps_known go-ci.yml "$GO_CI_STEPS"
+ hub_at repo-policy.yml repo-policy.yml
+ REPO_POLICY="$HUB_AT/scripts/repo-policy-check.sh"
+-COMMIT_IDENTITY="$HUB_AT/scripts/commit-identity-check.sh"
++COMMIT_IDENTITY="$HUB/scripts/commit-identity-check.sh"
+ steps_known repo-policy.yml "$REPO_POLICY_STEPS"
+ 
+ # The convention gate the fleet runs on every pull request (commit-lint.yml calls
