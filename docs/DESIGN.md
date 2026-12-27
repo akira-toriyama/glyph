@@ -2146,8 +2146,12 @@ after that. A token that REST refuses fails the walk at the first commit, and
 every batch is read with a token that has read a pull list over REST. The price
 is that request, and one more when the first commit is a merge point, because
 no batch lists its pull. Those two are the REST requests among dotfiles' 21.
-`notes` over that range printed 22,791 bytes with the rule, the size it printed
-without it. Over glyph-livefire's `v2.0.0..main`, 105 commits, `bump --json`
+With the rule, at f722ee8, `bump` over that range answered v0.3.0, and `notes`
+printed the notes below the hand marker of the v0.3.0 release dotfiles
+published, which glyph v8.1.1 wrote without the read-ahead (dotfiles run
+52084714390). Every byte was the same except the host in the compare link,
+which `notes` reads from the address of the API it is given. Over
+glyph-livefire's `v2.0.0..main`, 105 commits, `bump --json`
 and `notes` printed the same bytes on stdout and on stderr from `main`'s binary
 and from this one, at 168 requests and 10 (both measured 2026-12-27 through a
 recording stand-in for the API).
