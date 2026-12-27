@@ -1,8 +1,8 @@
 diff --git a/scripts/fuzz-smoke.sh b/scripts/fuzz-smoke.sh
-index 7d2bedb..f7faf2f 100644
+index d2b604f..5f528d4 100644
 --- a/scripts/fuzz-smoke.sh
 +++ b/scripts/fuzz-smoke.sh
-@@ -24,7 +24,7 @@ cd "$(dirname "$0")/.."
+@@ -32,7 +32,7 @@ cd "$(dirname "$0")/.."
  pkgs=$(go list ./...)
  found=0
  for pkg in $pkgs; do
@@ -10,4 +10,4 @@ index 7d2bedb..f7faf2f 100644
 +  listing=$(go test -list '^Fuzz' "$pkg" || true)
    targets=$(printf '%s\n' "$listing" | grep '^Fuzz' || true)
    for f in $targets; do
-     go test "$pkg" -run '^$' -fuzz "^${f}\$" -fuzztime 200000x
+     go test "$pkg" -run '^$' -fuzz "^${f}\$" -fuzztime 200000x -fuzzminimizetime 1x

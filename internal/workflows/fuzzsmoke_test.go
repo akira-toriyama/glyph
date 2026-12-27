@@ -106,8 +106,9 @@ func TestFuzzSmokeFailsWhenDiscoveryFails(t *testing.T) {
 // TestFuzzSmokeRunsEveryTargetAndSaysHowMany drives the script over a stub go,
 // because a real -fuzztime 200000x run per target costs more than what it would
 // add: the call shape is the claim. Every discovered target gets exactly one run at
-// the count bound, a package with no tests is no failure, and the last line says
-// how many ran, the number a reader has to set against the targets they committed.
+// the count bound that shrinks no input, a package with no tests is no failure, and
+// the last line says how many ran, the number a reader has to set against the
+// targets they committed.
 func TestFuzzSmokeRunsEveryTargetAndSaysHowMany(t *testing.T) {
 	sh := requireTool(t, "sh")
 	dir := t.TempDir()
@@ -129,7 +130,7 @@ esac
 	}
 
 	fuzzRun := func(pkg, target string) []string {
-		return []string{"test", pkg, "-run", "^$", "-fuzz", "^" + target + "$", "-fuzztime", "200000x"}
+		return []string{"test", pkg, "-run", "^$", "-fuzz", "^" + target + "$", "-fuzztime", "200000x", "-fuzzminimizetime", "1x"}
 	}
 	want := [][]string{fuzzRun("example.com/a", "FuzzOne"), fuzzRun("example.com/a", "FuzzTwo"), fuzzRun("example.com/c", "FuzzThree")}
 	if got := recordedCalls(t, log); !slices.EqualFunc(got, want, slices.Equal[[]string]) {
