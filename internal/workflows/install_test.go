@@ -32,6 +32,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -131,18 +132,24 @@ func releaseTarball(t *testing.T, marker, stamp, salt string) []byte {
 }
 
 // releaseHost serves a release's assets by path, answers status for the paths
-// it is told to fail, and counts every request.
+// it is told to fail, closes the connection halfway through the body for the
+// first cut requests of a path, and counts every request.
 type releaseHost struct {
 	files  map[string][]byte
 	status map[string]int
 
 	mu       sync.Mutex
+	cut      map[string]int
 	requests int
 }
 
 func (h *releaseHost) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	h.mu.Lock()
 	h.requests++
+	cut := h.cut[r.URL.Path] > 0
+	if cut {
+		h.cut[r.URL.Path]--
+	}
 	h.mu.Unlock()
 	if code := h.status[r.URL.Path]; code != 0 {
 		http.Error(w, http.StatusText(code), code)
@@ -152,6 +159,11 @@ func (h *releaseHost) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		http.NotFound(w, r)
 		return
+	}
+	if cut {
+		// Fewer bytes than declared: the server closes the connection after them.
+		w.Header().Set("Content-Length", strconv.Itoa(len(b)))
+		b = b[:len(b)/2]
 	}
 	_, _ = w.Write(b)
 }
@@ -203,6 +215,7 @@ func TestInstallActionInstallsOnlyWhatItVerified(t *testing.T) {
 		stamp                string // what the binary reports as its version; "" is the version input
 		runnerOS, runnerArch string // "" names the host
 		tarball, checksums   int    // the HTTP status each download answers; 0 serves it
+		cutShort             int    // tarball downloads that drop halfway before one completes
 		tampered             bool   // the tarball served is not the one checksums.txt hashes
 		unlisted             bool   // checksums.txt has no line for the asset
 		ghFails              int    // gh calls that fail before one verifies
@@ -234,6 +247,12 @@ func TestInstallActionInstallsOnlyWhatItVerified(t *testing.T) {
 			annotation: "::error::glyph install: https://github.com" + releasePath(installVersion) +
 				"checksums.txt answered HTTP 404",
 			why: "the checksums download reads its status as the tarball's does, for the same misdiagnosis",
+		},
+		{
+			name: "a tarball cut short once is downloaded again and installs", cutShort: 1, ghCalls: 1, installed: true,
+			why: "curl retries a dropped connection only under --retry-all-errors. Without it a healthy curl fails " +
+				"the step (18), and curl 8.14.1 exits 0 on half a tarball, which the checksum check then refuses " +
+				"as if it were tampered with (measured 2026-12-27, macOS 27.3.1)",
 		},
 		{
 			name: "a tarball checksums.txt does not vouch for is refused", tampered: true, exit: 1, ghCalls: anyCalls,
@@ -380,6 +399,7 @@ func TestInstallActionInstallsOnlyWhatItVerified(t *testing.T) {
 					releasePath(version) + asset:           c.tarball,
 					releasePath(version) + "checksums.txt": c.checksums,
 				},
+				cut: map[string]int{releasePath(version) + asset: c.cutShort},
 			}
 			srv := httptest.NewServer(host)
 			t.Cleanup(srv.Close)

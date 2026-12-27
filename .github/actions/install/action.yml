@@ -66,7 +66,7 @@ runs:
 
         # Refused before anything is fetched: the value goes into the download
         # URL, where `latest`, a v-less 1.0.0 or a typo is a 404 on a URL nobody
-        # published, reported as a curl failure. A pre-release suffix passes —
+        # published, reported as a failed download. A pre-release suffix passes —
         # the reusables install release candidates by design (.goreleaser.yaml
         # marks them prerelease). %q keeps a newline in the input from opening a
         # second workflow command.
@@ -99,18 +99,19 @@ runs:
         # --retry 3 (~7s) was outlived by a real GitHub minor outage — a fleet
         # verdict job died on 504×4 downloading this binary (t-yj1b) — and this
         # window matches the 1s→4s→16s schedule glyph's own API calls retry on.
-        # --retry-connrefused folds connection-refused into the transient set:
-        # an outage resets connections as often as it answers 5xx.
+        # --retry-all-errors retries every failed transfer — refused, reset or
+        # cut short: an outage drops connections as often as it answers 5xx.
         #
-        # The HTTP status is read here, not left to curl's -f: curl 8.14.1, which
-        # macOS 27 ships, exits 0 on a 404 under -f when --retry is given
-        # (curl#17554, fixed in 8.15.0), and the step then dies at the checksum
-        # check, as if the tarball were the wrong one. 22 is the code -f exits
-        # with on an HTTP error. A transfer that got no answer ends the step at
-        # the assignment, with curl's own exit code and message.
+        # curl 8.14.1, which macOS 27 ships, exits 0 under --retry on any failure
+        # it does not retry (curl#17554, fixed in 8.15.0), and the step then dies
+        # at the checksum check, as if the tarball were the wrong one. With every
+        # failed transfer retried, one that never succeeds ends the step at the
+        # assignment, with curl's own exit code and message. The HTTP status is
+        # read here because -f would make a 404 one more failure to retry, for the
+        # whole ~31s. 22 is the code -f exits with on an HTTP error.
         fetch() {
           local status
-          status="$(curl -sSL --retry 5 --retry-connrefused -w '%{http_code}' -o "$1" "$2")"
+          status="$(curl -sSL --retry 5 --retry-all-errors -w '%{http_code}' -o "$1" "$2")"
           if [ "$status" != 200 ]; then
             echo "::error::glyph install: $2 answered HTTP $status"
             return 22

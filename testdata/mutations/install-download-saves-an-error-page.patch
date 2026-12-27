@@ -1,11 +1,11 @@
 diff --git a/.github/actions/install/action.yml b/.github/actions/install/action.yml
-index f2c0518..60a5fdc 100644
+index 661082a..8a7cf8e 100644
 --- a/.github/actions/install/action.yml
 +++ b/.github/actions/install/action.yml
-@@ -111,10 +111,6 @@ runs:
+@@ -112,10 +112,6 @@ runs:
          fetch() {
            local status
-           status="$(curl -sSL --retry 5 --retry-connrefused -w '%{http_code}' -o "$1" "$2")"
+           status="$(curl -sSL --retry 5 --retry-all-errors -w '%{http_code}' -o "$1" "$2")"
 -          if [ "$status" != 200 ]; then
 -            echo "::error::glyph install: $2 answered HTTP $status"
 -            return 22

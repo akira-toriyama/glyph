@@ -69,7 +69,7 @@ func TestPrereleaseTagsStayOffLatestAndOffTheTap(t *testing.T) {
 // TestInstallActionRetriesSpanARealOutage pins the retry widths in the install
 // composite action (bcd93e3): `--retry 3` (~7s) measurably lost to a real
 // GitHub outage — a verdict job died on 504x4 downloading the binary (t-yj1b)
-// — so every curl carries `--retry 5 --retry-connrefused` and the attestation
+// — so every curl carries `--retry 5 --retry-all-errors` and the attestation
 // gate retries 5 times on a growing sleep. This action is the entry point of
 // every fleet repo's lint/pr-verdict/release, so a shrunk width is invisible
 // until an outage turns the whole fleet red at once.
@@ -78,9 +78,9 @@ func TestInstallActionRetriesSpanARealOutage(t *testing.T) {
 
 	// Every curl the step runs carries the widened retry, so a download added
 	// beside fetch() is held to it too.
-	curls, wide := strings.Count(body, "curl -"), strings.Count(body, "--retry 5 --retry-connrefused")
+	curls, wide := strings.Count(body, "curl -"), strings.Count(body, "--retry 5 --retry-all-errors")
 	if curls == 0 || wide != curls {
-		t.Errorf("install action carries `--retry 5 --retry-connrefused` on %d of its %d curl(s), want all of "+
+		t.Errorf("install action carries `--retry 5 --retry-all-errors` on %d of its %d curl(s), want all of "+
 			"at least one; --retry 3's ~7s window measurably lost to a real outage (t-yj1b)", wide, curls)
 	}
 
