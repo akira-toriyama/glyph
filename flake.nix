@@ -29,6 +29,7 @@
           inherit version;
           src = ./.;
           # go.sum sha256: 6e5f7c4099ddac5c5ad895135cc9c3addb91bf032adcba3a265fe0b145a9887a
+          # vendor/modules.txt sha256: 3f949d4f524bbb8b89c2fb08ecf1c20cf1b7eb9065578dee8de70baa9e889b76
           vendorHash = "sha256-PqHkG+A0l4Ii1/kEXKsv+SVIJ0/5FxPz1gfB+NejGaY=";
           ldflags = [
             "-s" "-w"
