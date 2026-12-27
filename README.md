@@ -329,7 +329,7 @@ its grammar to accept the old subjects:
   version tag the walk starts from `v0.0.0` and reads the whole history, so
   the first `^` releases `v0.1.0`. That walk asks GitHub about each commit and
   refuses past 200 of them at exit 4, naming the remedy below.
-- **A repository whose first commit GitHub wrote** needs one more pattern.
+- **A repository whose first commit GitHub wrote** takes one more pattern, not a tag.
   GitHub gives the subject `Initial commit` to the first commit of a repository
   created from a template, or created with a README or a license, and no
   pattern of either preset claims it. Add this to `glyph.toml`, and the walk
