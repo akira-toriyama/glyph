@@ -1,0 +1,12 @@
+diff --git a/scripts/check.sh b/scripts/check.sh
+index 6383bd1..4b87e10 100755
+--- a/scripts/check.sh
++++ b/scripts/check.sh
+@@ -534,7 +534,6 @@ fi
+ # script at the tag, with bash, as the action runs it. hub_at made that copy at the
+ # start; the call here only points HUB_AT back at it, past repo-policy.yml's pin.
+ echo "→ deadcode (does a binary reach every function?)"
+-hub_at go-ci.yml build.yml
+ bash "$HUB_AT/actions/go-deadcode/go-deadcode.sh"
+ ran deadcode
+ 

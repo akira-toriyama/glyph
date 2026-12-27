@@ -238,7 +238,7 @@ type checkFixture struct {
 	t                                     *testing.T
 	repo, hub, origin                     string
 	biteRecord, floorRecord, policyRecord string
-	ledgerRecord                          string
+	ledgerRecord, deadRecord              string
 	lintLog, distLog, goldenLog, goLog    string
 	stubs                                 string
 	env                                   []string
@@ -318,6 +318,18 @@ echo "README.ja.md: translation file — the fleet stores no translations"
 exit 1
 `
 
+// hubGoDeadcode is go-deadcode.sh reduced to the revision of the hub it came from,
+// and to a finding when DEADCODE_FINDS is set.
+func hubGoDeadcode(revision string) string {
+	return `#!/usr/bin/env bash
+echo "revision=` + revision + `" >"$DEADCODE_RECORD"
+if [ -n "${DEADCODE_FINDS:-}" ]; then
+  echo "::error title=go-deadcode::no binary reaches F"
+  exit 1
+fi
+`
+}
+
 // hubGoBite is go-bite.sh reduced to what the gate is handed: the revision of
 // the hub it came from, and whether it runs under bash proper. `sh` is dash on
 // CI's Linux and bash in POSIX mode on macOS, so BASH_VERSION alone cannot tell.
@@ -382,7 +394,7 @@ func hubGoCIWithFloorStep(floor, args, floorStep string) string {
 	return b.String()
 }
 
-// tagHub commits revision's go-bite.sh, repo-policy-check.sh and goCI to the
+// tagHub commits revision's go-bite.sh, go-deadcode.sh, repo-policy-check.sh and goCI to the
 // hub's origin and puts tag on that commit, annotated as the real v2 is. On a
 // tag the clone has already fetched, that is the hub moving it under the clone.
 func (f *checkFixture) tagHub(tag, revision, goCI string) {
@@ -393,6 +405,7 @@ func (f *checkFixture) tagHub(tag, revision, goCI string) {
 func (f *checkFixture) tagHubWithRepoPolicy(tag, revision, goCI, repoPolicy string) {
 	f.t.Helper()
 	testutil.WriteFile(f.t, f.origin, "actions/go-bite/go-bite.sh", hubGoBite(revision))
+	testutil.WriteFile(f.t, f.origin, "actions/go-deadcode/go-deadcode.sh", hubGoDeadcode(revision))
 	testutil.WriteFile(f.t, f.origin, "scripts/repo-policy-check.sh", repoPolicy)
 	testutil.WriteFile(f.t, f.origin, ".github/workflows/go-ci.yml", goCI)
 	testutil.Git(f.t, f.origin, "akira-toriyama", "add", "-A")
@@ -408,7 +421,7 @@ func (f *checkFixture) hubRefs() string {
 }
 
 // newCheckFixture leaves HEAD on main with origin/main at it, and the hub's
-// clone at v2 with a working tree holding another revision of both hub files.
+// clone at v2 with a working tree holding another revision of each hub file.
 func newCheckFixture(t *testing.T) *checkFixture {
 	t.Helper()
 	testutil.RequireGit(t)
@@ -422,6 +435,7 @@ func newCheckFixture(t *testing.T) *checkFixture {
 		floorRecord:  filepath.Join(root, "floor.record"),
 		policyRecord: filepath.Join(root, "policy.record"),
 		ledgerRecord: filepath.Join(root, "ledger.record"),
+		deadRecord:   filepath.Join(root, "deadcode.record"),
 		lintLog:      filepath.Join(root, "golangci-lint.log"),
 		distLog:      filepath.Join(root, "dist-gate.log"),
 		goldenLog:    filepath.Join(root, "golden-gate.log"),
@@ -438,6 +452,7 @@ func newCheckFixture(t *testing.T) *checkFixture {
 	f.tagHub("v2", "v2", hubGoCI("errcheck,misspell", floorArgs))
 	testutil.Git(t, root, "akira-toriyama", "clone", "-q", f.origin, f.hub)
 	testutil.WriteFile(t, f.hub, "actions/go-bite/go-bite.sh", hubGoBite("the clone's working tree"))
+	testutil.WriteFile(t, f.hub, "actions/go-deadcode/go-deadcode.sh", hubGoDeadcode("the clone's working tree"))
 	testutil.WriteFile(t, f.hub, "scripts/repo-policy-check.sh", hubRepoPolicy("the clone's working tree"))
 	testutil.WriteFile(t, f.hub, ".github/workflows/go-ci.yml", hubGoCI("only-in-the-working-tree", floorArgs))
 
@@ -474,6 +489,7 @@ fi
 		"FLOOR_RECORD=" + f.floorRecord,
 		"POLICY_RECORD=" + f.policyRecord,
 		"LEDGER_RECORD=" + f.ledgerRecord,
+		"DEADCODE_RECORD=" + f.deadRecord,
 	}
 	return f
 }
@@ -550,6 +566,10 @@ func (f *checkFixture) floorSaw() map[string]string { return f.recorded(f.floorR
 // policySaw reads back what the hub's repo-policy-check.sh recorded; empty when
 // it never ran.
 func (f *checkFixture) policySaw() map[string]string { return f.recorded(f.policyRecord) }
+
+// deadcodeSaw reads back what the hub's go-deadcode.sh recorded; empty when it
+// never ran.
+func (f *checkFixture) deadcodeSaw() map[string]string { return f.recorded(f.deadRecord) }
 
 // ledgerSaw reads back what scripts/mutations.sh recorded; empty when it never ran.
 func (f *checkFixture) ledgerSaw() map[string]string { return f.recorded(f.ledgerRecord) }
@@ -927,6 +947,39 @@ func TestCheckScriptRunsRepoPolicyAtThePin(t *testing.T) {
 
 		if got := f.policySaw()["revision"]; got != "v3" {
 			t.Errorf("repo-policy-check.sh came from %q, want v3, the tag repo-policy.yml pins it at — build.yml pins go-bite and go-ci at v2", got)
+		}
+	})
+}
+
+// TestCheckScriptRunsDeadcodeAtThePin: build.yml's `deadcode: true` makes the hub's
+// go-deadcode.sh the last step of go-ci.yml, so check.sh runs the same script, read
+// at the tag build.yml pins go-ci.yml at (t-5dcz).
+func TestCheckScriptRunsDeadcodeAtThePin(t *testing.T) {
+	// repo-policy.yml's pin is the one check.sh reads last before the gates run.
+	t.Run("the tag build.yml pins, not repo-policy.yml's", func(t *testing.T) {
+		f := newCheckFixture(t)
+		f.tagHub("v3", "v3", hubGoCI("errcheck,misspell", floorArgs))
+		caller := filepath.Join(".github", "workflows", "repo-policy.yml")
+		f.commitToRepo(caller, strings.Replace(repoFile(t, caller), "repo-policy.yml@v2", "repo-policy.yml@v3", 1), "pin repo-policy at v3")
+
+		f.runGreen()
+
+		if got := f.deadcodeSaw()["revision"]; got != "v2" {
+			t.Errorf("go-deadcode.sh came from %q, want v2, the tag build.yml pins go-ci.yml at (empty: it never ran)", got)
+		}
+	})
+
+	t.Run("a finding ends the run", func(t *testing.T) {
+		f := newCheckFixture(t)
+		f.env = append(f.env, "DEADCODE_FINDS=1")
+
+		run := f.run()
+
+		if run.exit != 1 || checkVerdict.MatchString(run.stdout) {
+			t.Fatalf("check.sh exited %d, want 1 and no ✓ line: CI's job fails at this step\n%s", run.exit, run)
+		}
+		if !strings.Contains(run.stdout, "no binary reaches F") {
+			t.Errorf("the run does not carry the gate's own finding\n%s", run)
 		}
 	})
 }

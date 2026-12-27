@@ -76,7 +76,7 @@ gate が判定に見えることは無い。
   - 同時に実行するときは、それぞれに自分の `GOLANGCI_LINT_CACHE` だけでなく、自分の `TMPDIR` も要る。golangci-lint の
     実行の lock は `TMPDIR` にあるので、それを共有する 2 つの実行は、片方が `parallel golangci-lint is running` で
     失敗する。
-  - 3 つの gate（bite、lint の下限、repo-policy）では、呼び出し側が pin している tag の hub を読む（hub をどこで見つけ、
+  - 4 つの gate（bite、lint の下限、deadcode、repo-policy）では、呼び出し側が pin している tag の hub を読む（hub をどこで見つけ、
     tag をどう取得するかは、check.sh の `hub_at` のコメントにある）。hub の origin に届かないときは、clone が持つ tag の
     写しで判定し、最後の行がそのことを言う。bite が読むのは **commit 済み**の履歴だけで、commit していない test は
     bite には見えない。
