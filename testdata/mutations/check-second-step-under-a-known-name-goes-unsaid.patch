@@ -1,0 +1,13 @@
+diff --git a/scripts/check.sh b/scripts/check.sh
+index 09ad3f7..4bf1656 100755
+--- a/scripts/check.sh
++++ b/scripts/check.sh
+@@ -236,7 +236,7 @@ steps_known() {
+     echo "  ✗ no step read out of the hub's $1 at $hub_pin, so nothing says which of them this run mirrors — re-derive hub_steps from that file." >&2
+     exit 1
+   fi
+-  new_steps="$(awk 'NR == FNR { known[$0]++; next } known[$0]-- <= 0' "$WORK/steps.known" "$WORK/steps.hub")"
++  new_steps="$(grep -vxF -f "$WORK/steps.known" "$WORK/steps.hub" || true)"
+   if [ -n "$new_steps" ]; then
+     echo "  ✗ the hub's $1 at $hub_pin runs a step in CI that this script does not know:" >&2
+     printf '%s\n' "$new_steps" | sed 's/^/      /' >&2

@@ -149,10 +149,11 @@ RAN=''
 ran() { RAN="$RAN $1 "; }
 
 # The steps of go-ci.yml and repo-policy.yml, as hub_steps prints them: each is a
-# gate in MIRRORS or sets the job up. Both files are the hub's, so either can gain a
-# step at the tag its caller pins with no commit here, and what a green run here
-# claims was false each time it happened: the vendorHash stamps, the commit identity
-# check and the dead code gate (2026-12-12 to 2026-12-27; t-qga8, t-5dcz).
+# gate in MIRRORS or in NOT_MIRRORED, or sets the job up. Both files are the hub's,
+# so either can gain a step at the tag its caller pins with no commit here, and what
+# a green run here claims was false each time it happened: the vendorHash stamps, the
+# commit identity check and the dead code gate (2026-12-12 to 2026-12-27; t-qga8,
+# t-5dcz). go-bite.yml and go-vuln.yml have no list, having gained no step so far.
 GO_CI_STEPS="if: inputs.gotoolchain != ''
 uses: actions/checkout
 uses: actions/setup-go
@@ -226,7 +227,8 @@ hub_steps() {
 }
 
 # steps_known <reusable> <steps> ends the run on a step of the reusable, in the copy
-# hub_at made last, that is not one of <steps>.
+# hub_at made last, that is not one of <steps>. A line of <steps> stands for one step,
+# so that a second one under a known name is seen too.
 steps_known() {
   printf '%s\n' "$2" >"$WORK/steps.known"
   hub_steps "$HUB_AT/.github/workflows/$1" >"$WORK/steps.hub"
@@ -234,13 +236,14 @@ steps_known() {
     echo "  ✗ no step read out of the hub's $1 at $hub_pin, so nothing says which of them this run mirrors — re-derive hub_steps from that file." >&2
     exit 1
   fi
-  new_steps="$(grep -vxF -f "$WORK/steps.known" "$WORK/steps.hub" || true)"
+  new_steps="$(awk 'NR == FNR { known[$0]++; next } known[$0]-- <= 0' "$WORK/steps.known" "$WORK/steps.hub")"
   if [ -n "$new_steps" ]; then
     echo "  ✗ the hub's $1 at $hub_pin runs a step in CI that this script does not know:" >&2
     printf '%s\n' "$new_steps" | sed 's/^/      /' >&2
-    echo "    Mirror it (the MIRRORED block, MIRRORS and a gate that ends in \`ran\`), or name it" >&2
-    echo "    in the NOT MIRRORED block with the reason and in NOT_MIRRORED. Then add the line" >&2
-    echo "    above to the steps of $1 that this script lists beside MIRRORS." >&2
+    echo "    If it is a gate, mirror it (the MIRRORED block, MIRRORS and a gate that ends in" >&2
+    echo "    \`ran\`), or name it in the NOT MIRRORED block with the reason and in NOT_MIRRORED." >&2
+    echo "    Then, or at once if it only sets the job up, add the line above to the steps of $1" >&2
+    echo "    that this script lists beside MIRRORS, a second time if it is there already." >&2
     exit 1
   fi
 }

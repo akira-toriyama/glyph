@@ -1127,6 +1127,7 @@ func TestCheckScriptKnowsEveryStepOfTheHubsReusables(t *testing.T) {
 	for _, tc := range []struct{ name, rel, content, carries string }{
 		{name: "a new step in go-ci.yml", rel: "go-ci.yml", content: goCI + newStep, carries: "      A new gate\n"},
 		{name: "a new step in repo-policy.yml", rel: "repo-policy.yml", content: hubRepoPolicyJob + newStep, carries: "      A new gate\n"},
+		{name: "a second step under a known name", rel: "go-ci.yml", content: goCI + "\n      - name: golangci-lint (again)\n        run: exit 1\n", carries: "      golangci-lint\n"},
 		{name: "a new step with no name", rel: "go-ci.yml", content: goCI + "\n      - run: go run ./gate\n", carries: "      run: go run ./gate\n"},
 		{name: "a file whose steps it cannot read", rel: "repo-policy.yml", content: "jobs: {}\n", carries: "no step read out of the hub's repo-policy.yml at v2"},
 	} {
