@@ -1006,3 +1006,5 @@ Maintaining glyph: see [`CLAUDE.md`](CLAUDE.md).
 ## License
 
 MIT © akira-toriyama
+
+<!-- a measurement, not for merge -->
