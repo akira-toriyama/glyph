@@ -1,0 +1,13 @@
+diff --git a/scripts/check.sh b/scripts/check.sh
+index d0ce678..bc44fb1 100755
+--- a/scripts/check.sh
++++ b/scripts/check.sh
+@@ -377,7 +377,7 @@ ran repo-policy
+ # pull request may carry. The script exits 2 on an empty range, and with nothing
+ # ahead of origin/main there is no pull request for CI to judge either.
+ echo "→ commit-identity (whose addresses do this branch's commits carry?)"
+-if [ -n "$(git rev-list origin/main..HEAD)" ]; then
++if true; then
+   bash "$COMMIT_IDENTITY" . origin/main..HEAD
+ else
+   echo "  (no commits ahead of origin/main — no address to judge)"

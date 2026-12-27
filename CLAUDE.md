@@ -76,10 +76,10 @@ gate が判定に見えることは無い。
   - 同時に実行するときは、それぞれに自分の `GOLANGCI_LINT_CACHE` だけでなく、自分の `TMPDIR` も要る。golangci-lint の
     実行の lock は `TMPDIR` にあるので、それを共有する 2 つの実行は、片方が `parallel golangci-lint is running` で
     失敗する。
-  - 4 つの gate（bite、lint の下限、deadcode、repo-policy）では、呼び出し側が pin している tag の hub を読む（hub をどこで見つけ、
-    tag をどう取得するかは、check.sh の `hub_at` のコメントにある）。hub の origin に届かないときは、clone が持つ tag の
-    写しで判定し、最後の行がそのことを言う。bite が読むのは **commit 済み**の履歴だけで、commit していない test は
-    bite には見えない。
+  - 5 つの gate（bite、lint の下限、deadcode、repo-policy、commit-identity）では、呼び出し側が pin している tag の
+    hub を読む（hub をどこで見つけ、tag をどう取得するかは、check.sh の `hub_at` のコメントにある）。hub の origin に
+    届かないときは、clone が持つ tag の写しで判定し、最後の行がそのことを言う。bite が読むのは **commit 済み**の履歴
+    だけで、commit していない test は bite には見えない。
   - 意図して空けてある 3 つの穴（`-count=1`、`taplo`、触れていない mutation の行）を「直さない」。理由は、check.sh の
     `go test` の行と、NOT-mirrored の manifest にある。
 - 直しを、もう一度壊して証明するには **`sh scripts/mutations.sh`** を使う。`testdata/mutations/*.patch` はそれぞれ、
@@ -161,9 +161,3 @@ gate が判定に見えることは無い。
 - caller に、reusable と同じファイル名を付けてはならない。glyph は `lint.yml` / `release.yml` / `pr-verdict.yml` を
   **定義**し、それらを `commit-lint.yml` / `version-preview.yml` として**使う**。この区別を無視して、`pr-verdict.yml` を
   上書きしたことがある。
-
-## 何にも守られていない編集が 1 つある
-
-- `go.mod` / `go.sum` を手で変えたら、push の前に `sh scripts/repin-vendorhash.sh` を実行する（nix が要る）。dependabot
-  の gomod の pull request は、hub の fleet-repin が pin し直す。古くなった `vendorHash` を捕まえる CI の job は、ここには
-  無い。
