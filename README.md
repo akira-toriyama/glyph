@@ -329,6 +329,23 @@ its grammar to accept the old subjects:
   version tag the walk starts from `v0.0.0` and reads the whole history, so
   the first `^` releases `v0.1.0`. That walk asks GitHub about each commit and
   refuses past 200 of them at exit 4, naming the remedy below.
+- **A repository whose first commit GitHub wrote** takes one more pattern, not a tag.
+  GitHub gives the subject `Initial commit` to the first commit of a repository
+  created from a template, or created with a README or a license, and no
+  pattern of either preset claims it. Add this to `glyph.toml`, and the walk
+  leaves that commit out:
+
+  ```toml
+  [[patterns]]
+  pattern = '^Initial commit$'
+  skip = true
+  ```
+
+  In a template repository, add it to the template's own `glyph.toml`, so that
+  every repository created from it has it. A `v0.0.0` tag on the first commit
+  (next bullet) works too, but each new repository then needs its own tag, and
+  the release run that starts as soon as the repository is created fails before
+  anyone can push one.
 - **A repository with deep history** tags the **last commit before the
   convention** — the parent of the first commit written with a sigil. The
   walk reads `tag..HEAD`, which leaves the tagged commit out, so a tag on the
