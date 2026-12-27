@@ -176,3 +176,6 @@ func IsInterrupted(err error) bool {
 	ce := AsError(err)
 	return ce != nil && ce.Code == CodeInterrupted
 }
+
+// Unreached is called by nothing: it proves that the dead code gate goes red.
+func Unreached() string { return "no binary reaches this" }
