@@ -1,0 +1,13 @@
+diff --git a/scripts/check.sh b/scripts/check.sh
+index 6383bd1..b37dce2 100755
+--- a/scripts/check.sh
++++ b/scripts/check.sh
+@@ -535,7 +535,7 @@ fi
+ # start; the call here only points HUB_AT back at it, past repo-policy.yml's pin.
+ echo "→ deadcode (does a binary reach every function?)"
+ hub_at go-ci.yml build.yml
+-bash "$HUB_AT/actions/go-deadcode/go-deadcode.sh"
++bash "$HUB/actions/go-deadcode/go-deadcode.sh"
+ ran deadcode
+ 
+ echo "→ build binary for live checks"

@@ -29,6 +29,8 @@
 #   lint-floor      build.yml `ci` → go-ci.yml   the 'lint floor' step's own run:
 #                                                block, read from go-ci.yml at the
 #                                                tag and run as the runner runs it
+#   deadcode        build.yml `ci` → go-ci.yml   the hub's go-deadcode.sh at the tag,
+#                                                over this tree
 #   govulncheck     govulncheck.yml `scan` → go-vuln.yml source + `-mode binary`
 #   bite            build.yml `bite`             the hub's go-bite.sh at the tag, on
 #                                                the merge commit CI tests
@@ -136,7 +138,7 @@ reraise_on_signals cleanup
 # MIRRORS is the reconciliation set: the run refuses its ✓ line unless every name
 # here was recorded by `ran`. Keeping it as data rather than as a comment is what
 # makes "a gate silently stopped running" a failure instead of a nicer-looking log.
-MIRRORS='commit-lint dist-gate golden-gate repo-policy module-hygiene build vet race-test golangci-lint lint-floor govulncheck bite mutations fuzz-smoke release-history smoke'
+MIRRORS='commit-lint dist-gate golden-gate repo-policy module-hygiene build vet race-test golangci-lint lint-floor deadcode govulncheck bite mutations fuzz-smoke release-history smoke'
 NOT_MIRRORED='commit-lint title, untouched mutation rows, zizmor, actionlint, taplo, version-preview, task-lane, review-gate, vale, textlint, goreleaser, codeql'
 RAN=''
 ran() { RAN="$RAN $1 "; }
@@ -527,6 +529,14 @@ else
   echo "  claim a green CI. \`nix develop\` supplies it (flake.nix's devShell), or install it." >&2
   exit 1
 fi
+
+# go-ci.yml's last step, which build.yml turns on with `deadcode: true`: the hub's
+# script at the tag, with bash, as the action runs it. hub_at made that copy at the
+# start; the call here only points HUB_AT back at it, past repo-policy.yml's pin.
+echo "→ deadcode (does a binary reach every function?)"
+hub_at go-ci.yml build.yml
+bash "$HUB_AT/actions/go-deadcode/go-deadcode.sh"
+ran deadcode
 
 echo "→ build binary for live checks"
 go build -o "$WORK/glyph" ./cmd/glyph
