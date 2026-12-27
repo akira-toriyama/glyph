@@ -10,6 +10,14 @@
 # flake on this), whereas a count bound never creates that deadline. Real hangs
 # are still caught by the engine's per-input 10s limit.
 #
+# -fuzzminimizetime 1x keeps the workers fuzzing. By default a worker shrinks each
+# input that reaches new code for up to 60s, and those runs count toward the
+# bound. The workers all find the same input first, so all of them shrink it and
+# none fuzzes: FuzzReduceInvariants took 68s on ubuntu-latest, and 14 of its 23
+# progress lines read 0/sec (t-2pt4). The price is that a failing input is saved
+# as long as it was found. To shrink one, move it to
+# $(go env GOCACHE)/fuzz/<package>/<target>/ and fuzz without the flag.
+#
 # Discovery failing is this script failing, or a go.mod go cannot parse and a
 # test file that does not build read as "no targets" and exit 0 having fuzzed
 # nothing. `set -e` stops on an assignment's failure and sees nothing inside
@@ -27,7 +35,7 @@ for pkg in $pkgs; do
   listing=$(go test -list '^Fuzz' "$pkg")
   targets=$(printf '%s\n' "$listing" | grep '^Fuzz' || true)
   for f in $targets; do
-    go test "$pkg" -run '^$' -fuzz "^${f}\$" -fuzztime 200000x
+    go test "$pkg" -run '^$' -fuzz "^${f}\$" -fuzztime 200000x -fuzzminimizetime 1x
     found=$((found + 1))
   done
 done
