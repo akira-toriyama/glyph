@@ -2051,6 +2051,17 @@ and 727 and 24 requests (measured the same day).
 `TestSinceTagReadsAheadWithACredential` holds the two readings to one answer on
 a small range.
 
+Under a workflow's own token the result is the same. Over glyph-livefire's
+`v2.0.0..main`, 105 commits, `bump --json` and `notes` printed the same bytes
+with the read-ahead and without it. GitHub's `rate_limit` rose by 107 and 106
+REST requests for the two walks without it, and by 1 REST request and 1 to 2
+GraphQL points for each walk with it (glyph-livefire#310, run 52112248055,
+re-run while no other run was in progress, 2026-12-27). A job that held
+`contents: read` alone printed the same verdict and no batch failed, so on a
+public repository the read-ahead needs no permission the walk did not have.
+`e2e-v2.yml` at the same commit is green, with no failed batch in its log (run
+52112245958).
+
 **The walk still asks one question at a time.** The announcement asks nothing
 and answers nothing. Each question is answered when the walk reaches it, from a
 batch or by its own request. So a failure is read at the commit the walk is on,
@@ -2059,8 +2070,8 @@ the whole range is walked" below), and a walk that stops early has paid only
 for the batches it reached. An answer is handed out once: a question asked
 again is a request (`TestReadAheadHandsAnAnswerOutOnce`).
 
-**A batch answers only the shapes measured equal to REST's.** The two APIs were
-compared field by field: the pull's number, `merged_at` and `merge_commit_sha`,
+**A batch answers only the shapes measured equal over both APIs.** The two APIs
+were compared field by field: the pull's number, `merged_at` and `merge_commit_sha`,
 and each listed commit's sha, author name, `author.login`, parents and message.
 Over dotfiles' range that is 393 commits and 322 listings of 540 commits. Over
 glyph-livefire's `main` it is all 252 commits and its 126 merged pulls of 171
@@ -2083,6 +2094,19 @@ goes out as (mutation rows
 `read-ahead-reads-an-unknown-commit-as-a-direct-push`,
 `read-ahead-picks-among-two-associated-pulls`,
 `read-ahead-truncates-a-listing-past-a-page`).
+
+**For about five seconds after a merge, either API can answer the merge commit
+with no pull.** Three pull requests were merged by squash, and each merge
+commit was asked about over both APIs at once, twenty times each, for 17 s or
+more (measured 2026-12-27 on glyph-livefire#307, #308 and #309). Over both APIs
+some answers held no pull, and an answer that named the pull was followed by
+one that did not. The last answer with no pull came 3.5, 4.8 and 4.7 s after
+the merge over REST, and 5.2, 4.6 and 4.4 s after it over GraphQL. Every later
+answer named the pull. The harness's `release` job reached its glyph step 37 s
+after the first of those merges. So an empty answer in those seconds is the lag
+that the walk's direct-push warning names, over either API. Three samples do
+not show GraphQL settling later than REST, and they do not prove that it never
+does.
 
 **A batch that fails costs requests, never an answer.** A batch GitHub fails is
 warned about once, and the rest of the run asks a request per question
