@@ -1,11 +1,11 @@
 diff --git a/.github/actions/install/action.yml b/.github/actions/install/action.yml
-index 46b4007..f78e59a 100644
+index f2c0518..d22b383 100644
 --- a/.github/actions/install/action.yml
 +++ b/.github/actions/install/action.yml
-@@ -94,35 +94,6 @@ runs:
-         # an outage resets connections as often as it answers 5xx.
-         curl -fsSL --retry 5 --retry-connrefused -o "$RUNNER_TEMP/$file" "$base/$file"
-         curl -fsSL --retry 5 --retry-connrefused -o "$RUNNER_TEMP/glyph-checksums.txt" "$base/checksums.txt"
+@@ -118,35 +118,6 @@ runs:
+         }
+         fetch "$RUNNER_TEMP/$file" "$base/$file"
+         fetch "$RUNNER_TEMP/glyph-checksums.txt" "$base/checksums.txt"
 -        # An empty grep (checksum line missing) yields empty stdin, which the
 -        # `-c` check fails — so a missing entry fails the step, by design.
 -        ( cd "$RUNNER_TEMP" && grep -F "  $file" glyph-checksums.txt | sha_check )
@@ -38,7 +38,7 @@ index 46b4007..f78e59a 100644
          # The binary must say it is the release it was fetched as before it
          # goes onto PATH: an -X stamp that missed ships a binary reporting
          # "dev", and the checks above prove only who built the tarball, not
-@@ -153,3 +124,31 @@ runs:
+@@ -177,3 +148,31 @@ runs:
          # own step cannot see its GITHUB_PATH write.
          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
          echo "installed glyph $got"

@@ -9,7 +9,7 @@ package workflows
 // the `shell: bash` invocation against:
 //   - an httptest server for the release download host, reached by the REAL
 //     curl through a shim that rewrites only the URL's origin. A hand-written
-//     curl stub would be a model of curl, and the flags under test (-f, -o,
+//     curl stub would be a model of curl, and the flags under test (-w, -o,
 //     --retry) would mean whatever the model says;
 //   - the host's real tar and checksum tool (RUNNER_OS / RUNNER_ARCH name the
 //     host, so the script picks the tool the host has);
@@ -221,15 +221,19 @@ func TestInstallActionInstallsOnlyWhatItVerified(t *testing.T) {
 		},
 		{
 			name: "a missing tarball fails at its own download", tarball: http.StatusNotFound, exit: 22,
-			why: "-f makes curl fail at the HTTP status (22). Without it curl exits 0 and saves the error page " +
-				"as the tarball (measured 2026-09-29: a missing release asset fetched without -f writes the " +
-				"9-byte body `Not Found`), and the step dies a stage later inside the checksum check, where the " +
-				"failure reads as a tampered binary or a missing checksum line — in every fleet repo at once when " +
-				"an outage outlives the retries",
+			annotation: "::error::glyph install: https://github.com" + releasePath(installVersion) +
+				releaseAsset(installVersion, runtime.GOOS, runtime.GOARCH) + " answered HTTP 404",
+			why: "a download fails at its HTTP status (22) and names it. curl's own exit code does not do: " +
+				"without -f it is 0 and the error page is saved as the tarball (measured 2026-09-29), and with -f " +
+				"curl 8.14.1 still exits 0 on a 404 under --retry (measured 2026-12-27, macOS 27.3.1). The step " +
+				"then dies a stage later inside the checksum check, where the failure reads as a tampered binary " +
+				"or a missing checksum line — in every fleet repo at once when an outage outlives the retries",
 		},
 		{
 			name: "a missing checksums.txt fails at its own download", checksums: http.StatusNotFound, exit: 22,
-			why: "the checksums download carries the same -f as the tarball's, for the same misdiagnosis",
+			annotation: "::error::glyph install: https://github.com" + releasePath(installVersion) +
+				"checksums.txt answered HTTP 404",
+			why: "the checksums download reads its status as the tarball's does, for the same misdiagnosis",
 		},
 		{
 			name: "a tarball checksums.txt does not vouch for is refused", tampered: true, exit: 1, ghCalls: anyCalls,
@@ -264,7 +268,7 @@ func TestInstallActionInstallsOnlyWhatItVerified(t *testing.T) {
 			name: "latest is refused before any download", version: "latest", exit: 1, offline: true,
 			annotation: "::error::glyph install: version latest is not a release tag (vX.Y.Z, or vX.Y.Z-<pre-release>)",
 			why: "the version goes into the download URL, where `latest` is a 404 on a URL nobody published — " +
-				"reported as a curl failure (exit 22) instead of as the input it is",
+				"reported as a failed download (exit 22) instead of as the input it is",
 		},
 		{
 			name: "a version without its v is refused before any download", version: "9.8.7", exit: 1, offline: true,

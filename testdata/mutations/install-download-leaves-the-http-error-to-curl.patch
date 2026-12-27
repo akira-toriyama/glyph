@@ -1,0 +1,18 @@
+diff --git a/.github/actions/install/action.yml b/.github/actions/install/action.yml
+index f2c0518..2251ed3 100644
+--- a/.github/actions/install/action.yml
++++ b/.github/actions/install/action.yml
+@@ -109,12 +109,7 @@ runs:
+         # with on an HTTP error. A transfer that got no answer ends the step at
+         # the assignment, with curl's own exit code and message.
+         fetch() {
+-          local status
+-          status="$(curl -sSL --retry 5 --retry-connrefused -w '%{http_code}' -o "$1" "$2")"
+-          if [ "$status" != 200 ]; then
+-            echo "::error::glyph install: $2 answered HTTP $status"
+-            return 22
+-          fi
++          curl -fsSL --retry 5 --retry-connrefused -o "$1" "$2"
+         }
+         fetch "$RUNNER_TEMP/$file" "$base/$file"
+         fetch "$RUNNER_TEMP/glyph-checksums.txt" "$base/checksums.txt"

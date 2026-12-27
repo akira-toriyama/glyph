@@ -101,8 +101,23 @@ runs:
         # window matches the 1s→4s→16s schedule glyph's own API calls retry on.
         # --retry-connrefused folds connection-refused into the transient set:
         # an outage resets connections as often as it answers 5xx.
-        curl -fsSL --retry 5 --retry-connrefused -o "$RUNNER_TEMP/$file" "$base/$file"
-        curl -fsSL --retry 5 --retry-connrefused -o "$RUNNER_TEMP/glyph-checksums.txt" "$base/checksums.txt"
+        #
+        # The HTTP status is read here, not left to curl's -f: curl 8.14.1, which
+        # macOS 27 ships, exits 0 on a 404 under -f when --retry is given
+        # (curl#17554, fixed in 8.15.0), and the step then dies at the checksum
+        # check, as if the tarball were the wrong one. 22 is the code -f exits
+        # with on an HTTP error. A transfer that got no answer ends the step at
+        # the assignment, with curl's own exit code and message.
+        fetch() {
+          local status
+          status="$(curl -sSL --retry 5 --retry-connrefused -w '%{http_code}' -o "$1" "$2")"
+          if [ "$status" != 200 ]; then
+            echo "::error::glyph install: $2 answered HTTP $status"
+            return 22
+          fi
+        }
+        fetch "$RUNNER_TEMP/$file" "$base/$file"
+        fetch "$RUNNER_TEMP/glyph-checksums.txt" "$base/checksums.txt"
         # An empty grep (checksum line missing) yields empty stdin, which the
         # `-c` check fails — so a missing entry fails the step, by design.
         ( cd "$RUNNER_TEMP" && grep -F "  $file" glyph-checksums.txt | sha_check )
