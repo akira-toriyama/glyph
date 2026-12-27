@@ -517,8 +517,8 @@ func TestLiveFireReadAheadAnswersWhatRESTAnswers(t *testing.T) {
 		t.Fatalf("listing the sandbox's commits: %v", err)
 	}
 	var shas []string
-	for i := len(page) - 1; i >= 0; i-- {
-		shas = append(shas, page[i].SHA)
+	for _, c := range slices.Backward(page) {
+		shas = append(shas, c.SHA)
 	}
 	ahead := NewReadAhead(c, func(format string, a ...any) { t.Errorf("the read-ahead warned: "+format, a...) })
 	ahead.Expect(owner, name, shas)
