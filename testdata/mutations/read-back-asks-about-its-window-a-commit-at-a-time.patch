@@ -1,0 +1,11 @@
+diff --git a/internal/walk/expand.go b/internal/walk/expand.go
+index 84b0102..de6af06 100644
+--- a/internal/walk/expand.go
++++ b/internal/walk/expand.go
+@@ -980,5 +980,5 @@ func (w *walk) readBack(ctx context.Context, number int, listing []gitsource.Raw
+ 		}
+ 	}
+-	w.Pulls.Expect(w.owner, w.repo, ask)
++	_ = ask
+ 	for _, raw := range missed {
+ 		if err := w.readBackPull(ctx, raw); err != nil {

@@ -32,7 +32,7 @@ missing entry, because it is the one place a reader trusts not to be stale.
 
 **Contents**
 
-1. [The release walk](#1-the-release-walk) — walk, walk base, step base, auto, below:, range, fold, participate, merge point, merge commit, canonical commit, footprint, landed, stand aside, covered pull, lost pull, expansion, provenance, fallback path, API lag, shallow checkout, truncated listing, incomplete walk, Facts, dropped, shortfall, wedge, wedge escape, package, root package, line, bare line, locked line, free line, attribution, carrier, shared-only, withheld refusal, governing commit
+1. [The release walk](#1-the-release-walk) — walk, walk base, step base, auto, below:, range, fold, participate, merge point, merge commit, canonical commit, footprint, landed, stand aside, covered pull, lost pull, expansion, provenance, fallback path, API lag, shallow checkout, truncated listing, read-ahead, batch, incomplete walk, Facts, dropped, shortfall, wedge, wedge escape, package, root package, line, bare line, locked line, free line, attribution, carrier, shared-only, withheld refusal, governing commit
 2. [Verdicts and the rolling draft](#2-verdicts-and-the-rolling-draft) — verdict, level, source, reason, target, action, rolling draft, glyph-managed draft, hand region, compare link, residual draft, stale draft, residue, published floor, pending, incomplete banner
 3. [Convention and lint](#3-convention-and-lint) — pattern, title mark, unlandable, dictionary, sigil, promote, 0.x clamp, bump lattice, section, excluded author, cleanup, cleanup mode, edited, cut line
 4. [The render boundary](#4-the-render-boundary) — inline context, phantom span, neutralize, fence, flatten, line builder, pipe escape, over-escaping is the safe direction
@@ -295,6 +295,18 @@ is released on every line or counted under its own sha (DESIGN §4.1, "A capped
 listing at a released merge point truncates only over an unrepresented,
 unreleased commit").
 `internal/github/github.go: PullCommitsCap`, `Facts.truncated`
+
+**read-ahead** — how a walk that holds a token gets its answers from GitHub. The
+walk announces the commits it is about to ask about, and the reader fetches the
+answers for a **batch** of up to a hundred of them in a few GraphQL requests. A
+walk without a token sends one REST request per question. It is not the
+read-back: the read-back is a question the walk asks, about the commits a pull
+forked over behind the base, and the read-ahead is only how answers reach the
+walk. No verdict depends on it. A batch answers the shapes measured equal over
+both APIs. Every other question goes out as its own REST request, and so do the
+repository's first question and every question after a batch that failed
+(DESIGN §4, "The walk reads ahead").
+`internal/github/ahead.go: ReadAhead`, `internal/walk/walk.go: Pulls.Expect`
 
 **incomplete walk** — a walk that came back knowing it had **not** read the whole
 range. The distinction it exists to make: downstream, a range that genuinely

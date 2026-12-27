@@ -1,0 +1,11 @@
+diff --git a/internal/walk/expand.go b/internal/walk/expand.go
+index 84b0102..f596cee 100644
+--- a/internal/walk/expand.go
++++ b/internal/walk/expand.go
+@@ -151,5 +151,5 @@ func (w Walker) walkSince(ctx context.Context, cfg *config.Config, owner, repo,
+ 		shas[i] = raw.SHA
+ 	}
+-	w.Pulls.Expect(owner, repo, shas)
++	_ = shas
+ 	wk := newWalk(w, cfg, owner, repo, revRange, raws, shallow, ranges)
+ 	for _, raw := range raws {

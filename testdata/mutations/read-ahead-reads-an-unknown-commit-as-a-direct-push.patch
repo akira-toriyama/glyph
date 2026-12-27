@@ -1,0 +1,10 @@
+diff --git a/internal/github/ahead.go b/internal/github/ahead.go
+index 3e5c683..fb5cce5 100644
+--- a/internal/github/ahead.go
++++ b/internal/github/ahead.go
+@@ -272,4 +272,5 @@ func (c *Client) commitPullsAhead(ctx context.Context, owner, repo string, shas
+ 		o := objects[fmt.Sprintf("c%d", i)]
+ 		if o == nil || o.Associated == nil {
++			answered[sha] = []PullRef{}
+ 			continue
+ 		}

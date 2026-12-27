@@ -1,0 +1,11 @@
+diff --git a/internal/github/ahead.go b/internal/github/ahead.go
+index 611b701..16379f0 100644
+--- a/internal/github/ahead.go
++++ b/internal/github/ahead.go
+@@ -127,5 +127,5 @@ func (a *ReadAhead) CommitPulls(ctx context.Context, owner, repo, sha string) ([
+ 		return a.c.CommitPulls(ctx, owner, repo, sha)
+ 	}
+-	if !a.readable {
++	if !a.readable && a.c.token == "" {
+ 		pulls, err := a.c.CommitPulls(ctx, owner, repo, sha)
+ 		a.readable = err == nil

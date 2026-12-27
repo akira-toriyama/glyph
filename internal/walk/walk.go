@@ -51,13 +51,22 @@ type Git interface {
 
 // Pulls is GitHub as the walk asks it: which merged pull a merge point
 // belongs to, a pull's own commits, and the files of a commit no branch
-// holds. *github.Client is the one implementation that ships, and the one
+// holds. *github.ReadAhead is the one implementation that ships, and the one
 // that can say "GitHub does not know this sha": the walk's lag fallback and
 // its unread file listing branch on github.IsCommitUnknown, which only
 // github's own error type satisfies, so an implementation answered from
 // memory (the tests' fakePulls) reaches neither arm. Every other error is
 // handed down as received.
+//
+// Expect is the walk saying which commits it will ask CommitPulls about next,
+// in order: its range before the first visit (walkSince), and each window it
+// reads back (readBack). It asks nothing and changes no answer — the walk
+// still asks every question, one at a time, and reads the error of each where
+// it asks (Outranks) — so an implementation may ignore it. The one that ships
+// fetches the announced answers many per request (DESIGN §4, "The walk reads
+// ahead").
 type Pulls interface {
+	Expect(owner, repo string, shas []string)
 	CommitPulls(ctx context.Context, owner, repo, sha string) ([]github.PullRef, error)
 	PullCommits(ctx context.Context, owner, repo string, number int) ([]github.Commit, error)
 	CommitFiles(ctx context.Context, owner, repo, sha string) (files []string, capped bool, err error)

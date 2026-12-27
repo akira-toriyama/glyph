@@ -1,0 +1,11 @@
+diff --git a/internal/github/ahead.go b/internal/github/ahead.go
+index 3e5c683..680554f 100644
+--- a/internal/github/ahead.go
++++ b/internal/github/ahead.go
+@@ -301,5 +301,5 @@ func (c *Client) pullCommitsAhead(ctx context.Context, owner, repo string, numbe
+ 	}
+ 	// A listing with a next page is not the pull: PullCommits pages it.
+-	paged := func(p *aheadPull) bool { return p == nil || p.Commits.PageInfo.HasNextPage }
++	paged := func(p *aheadPull) bool { return p == nil }
+ 	var oids []string
+ 	seen := map[string]bool{}

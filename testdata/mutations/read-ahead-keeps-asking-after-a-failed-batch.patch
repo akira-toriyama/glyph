@@ -1,0 +1,10 @@
+diff --git a/internal/github/ahead.go b/internal/github/ahead.go
+index 3e5c683..26a87cb 100644
+--- a/internal/github/ahead.go
++++ b/internal/github/ahead.go
+@@ -195,5 +195,4 @@ func (a *ReadAhead) batch(ctx context.Context, i int) {
+ // interrupt is not said: the request that follows carries it out as itself.
+ func (a *ReadAhead) fail(ctx context.Context, commits int, err error) {
+-	a.off = true
+ 	if core.IsInterrupted(err) || ctx.Err() != nil {
+ 		return

@@ -48,10 +48,11 @@ read over the API and re-read at release time, so the squash can never lose them
   `:construction:= wip` and refuses `wip` at exit 3.
 - **Publish the draft often.** Release runs and merge previews ask the GitHub API
   about each commit since the last version tag, so the longer a draft waits, the
-  more requests each run makes.
+  more each run asks. A run that holds a token asks about a hundred commits in
+  one request. A run without one sends a request for each commit.
   [DESIGN §4.1](docs/DESIGN.md#41-packages--independently-versioned-lines-in-one-repository),
-  "The fleet's longest tagged walk is dotfiles'", estimates that cost for one
-  repository.
+  "dotfiles' tagged walk reached the rate limit on 2026-12-27", has that cost
+  measured for one repository.
 - **A refusal is not input validation.** glyph gives no version that it cannot
   justify, so it refuses a message that no pattern claims. The refusal quotes the
   form in your `glyph.toml`, but it does not diagnose a message far from the
