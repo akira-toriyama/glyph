@@ -2022,6 +2022,97 @@ self-healing. Every verdict command runs **inside a git checkout** of the
 repository being released — the walk base, the version base, and the draft's
 target sha all come from local git; tags are never fetched over the API.
 
+**The walk reads ahead: a run that holds a token fetches the answers to its two
+questions a hundred commits at a time, and REST stays the reader of record.**
+(t-6bmn, 2026-12-27; mutation rows
+`walk-asks-about-its-range-a-commit-at-a-time`,
+`read-back-asks-about-its-window-a-commit-at-a-time`) The walk announces the
+commits it is about to ask about: its range before the first visit, and each
+window it reads back behind the base (`walk.Pulls.Expect`). The reader that
+ships (`github.ReadAhead`) fetches the answers for a **batch** of up to a
+hundred announced commits over GraphQL: one request for the batch's
+`associatedPullRequests`, one for the listings of the pulls those commits
+merged, and one per hundred listed commits for their parents. Each request
+costs one point (GraphQL's own `rateLimit { cost }`, 2026-12-27) of the 1,000
+points an hour GitHub documents for a workflow's token. That budget is separate
+from the token's 1,000 REST requests an hour.
+
+The reason is what one request per question costs: a request per commit of the
+range and one more per merged pull in it, on every push to `main` and every
+push to a pull request, over a range that shrinks only at a release. dotfiles'
+walk over `v0.2.0..v0.3.0`, 390 commits, took 715 requests and 274 s: 393
+`commits/{sha}/pulls` and 322 `pulls/{N}/commits` (measured 2026-12-27 through
+a recording stand-in for the API). On that day dotfiles' workflows reached the
+token's limit repeatedly, and the required checks that share the token failed
+with the walk. Read ahead, the same walk takes 19 requests and 30 s. `bump`,
+`notes`, `release --dry-run` and `preview --pr` over that range print the same
+bytes on stdout and on stderr both ways, at 715 and 19, 715 and 19, 716 and 20,
+and 727 and 24 requests (measured the same day).
+`TestSinceTagReadsAheadWithACredential` holds the two readings to one answer on
+a small range.
+
+**The walk still asks one question at a time.** The announcement asks nothing
+and answers nothing. Each question is answered when the walk reaches it, from a
+batch or by its own request. So a failure is read at the commit the walk is on,
+a refusal already found still outranks it ("The walk's refusal goes out once
+the whole range is walked" below), and a walk that stops early has paid only
+for the batches it reached. An answer is handed out once: a question asked
+again is a request (`TestReadAheadHandsAnAnswerOutOnce`).
+
+**A batch answers only the shapes measured equal to REST's.** The two APIs were
+compared field by field: the pull's number, `merged_at` and `merge_commit_sha`,
+and each listed commit's sha, author name, `author.login`, parents and message.
+Over dotfiles' range that is 393 commits and 322 listings of 540 commits. Over
+glyph-livefire's `main` it is all 252 commits and its 126 merged pulls of 171
+commits. Neither showed a difference (2026-12-27), and
+`TestLiveFireReadAheadAnswersWhatRESTAnswers` asks the real API both ways.
+Every one of those commits had no pull or exactly one, merged. So a batch
+answers those two shapes and leaves each of these to its own REST request:
+
+- a sha GitHub does not hold, which GraphQL answers `null` and REST answers
+  with the 422 the lag arm reads;
+- a second associated pull, because the order is GitHub's and decides which
+  pull claims a commit, and no measured commit had two;
+- an unmerged pull;
+- a listing past one page of 100 commits;
+- a listed commit with more than ten parents;
+- a listed commit GraphQL does not return.
+
+`TestReadAheadAnswersWhatTheClientAnswers` names each shape and the request it
+goes out as (mutation rows
+`read-ahead-reads-an-unknown-commit-as-a-direct-push`,
+`read-ahead-picks-among-two-associated-pulls`,
+`read-ahead-truncates-a-listing-past-a-page`).
+
+**A batch that fails costs requests, never an answer.** A batch GitHub fails is
+warned about once, and the rest of the run asks a request per question
+(`TestReadAheadFailedBatchCostsRequestsNotAnswers`, mutation rows
+`read-ahead-keeps-asking-after-a-failed-batch`,
+`read-ahead-trusts-data-beside-an-error`). A failure is a status, or an
+`errors` entry beside the data: GraphQL answers 200 with the fields it could
+resolve and an `errors` entry for each it could not (measured 2026-12-27 with a
+pull number that does not exist), and GitHub documents the same 200 for a
+request past the rate limit (docs.github.com, "Rate limits and node limits for
+the GraphQL API"). So no field beside an error is read. Rejected: failing the
+walk at 4. The answer is one request away, and GraphQL was taken on for its
+cost alone, so its failure is no reason for a release to fail.
+
+Nothing is read ahead without a token: GraphQL's anonymous rate limit is 0, a
+403 naming the limit (measured 2026-12-27), where REST reads a public
+repository anonymously (`TestReadAheadNeedsACredential`, mutation row
+`read-ahead-asks-graphql-without-a-credential`). A single question is not read
+ahead either, because it is one request both ways.
+
+**Rejected: keeping answers between runs, and reading parents inside the
+listing.** A cache of resolved pulls — an Actions cache, a file on a branch —
+is a second source of truth to invalidate, where "Nothing is persisted" above
+lets any run heal the one before it. Parents asked inside the listing query
+are priced by the page the listing could return: 101 points for a hundred
+pulls. Asked by sha afterwards, the same hundred pulls cost 2 points and one
+more per hundred commits they list (GraphQL's own `rateLimit { cost }`,
+2026-12-27). The files of a commit no branch holds (§4.1) stay a request each:
+GraphQL lists no commit's files.
+
 **The walk base is a release HEAD contains.** (t-n5tw, ratified 2026-09-29;
 mutation rows `walk-base-reads-a-tag-head-does-not-contain`,
 `merged-tags-lists-every-tag`) Every resolution that reads a base out of the
@@ -4627,7 +4718,9 @@ exit 0) and for the union's, whose length is the **oldest** base's range. So one
 line whose last tag is old prices every bare walk, and every `release`, by
 everything behind that tag: a lookup per merge point, a listing per resolved
 pull, and under packages a file read per squash-arm inner commit placed by its
-files — about two requests per commit where the commits are squash-merged pulls.
+files — about two requests per commit where the commits are squash-merged pulls
+and the run holds no token, and about five per hundred commits where it holds
+one (19 for dotfiles' 390; §4, "The walk reads ahead"), the file reads apart.
 Measured the same day: on the stand-in API a line tagged 251 commits back took a
 bare `bump --since-tag` to 251 lookups for one commit on any line, and
 google-cloud-go's union over the lines a 2026-09-13 survey declared started at
@@ -4648,9 +4741,9 @@ walks that line's range alone (1 lookup for the fresh line beside the 251,
 measured the same day), and `preview` resolves over the touched lines only
 (t-60dc, below).
 
-**The fleet's longest tagged walk is dotfiles', and it has not hit the rate
-limit.** The fleet's exposure, measured 2026-09-29: the longest tagged walk is
-dotfiles', 192 commits past v0.2.0 (cut 2026-07-20) — 192 lookups, its 4
+**dotfiles' tagged walk reached the rate limit on 2026-12-27.** Measured
+2026-09-29, it was the fleet's longest tagged walk: 192 commits past v0.2.0
+(cut 2026-07-20) — 192 lookups, its 4
 dependabot commits among them (§4, "The author excludes a message, never a merge
 point"), plus up to 148 listings for its pull-shaped subjects and 4 for the
 dependabot commits, about 345 requests per release run (an estimate from local
@@ -4658,10 +4751,14 @@ git, recounted 2026-11-15 from the same figures). That job runs on
 `github.token`, and every preview on a dotfiles pull walks the same range for
 its pending side, all against the repository's 1,000 requests an hour (the
 `GITHUB_TOKEN` limit GitHub documents): about three verdict runs in one hour
-reach it. It has not been hit — dotfiles' last eight release runs and six
-preview runs are green, and canon's latest failed release (run 36527828384) was
-a 403 on a `PATCH`, not the rate limit — but it grows, 37 commits in the last 30
-days. A line whose draft is never published adds every commit to every walk,
+reach it. When that was measured the limit had not been hit — dotfiles' last
+eight release runs and six preview runs were green, and canon's latest failed
+release (run 36527828384) was a 403 on a `PATCH`, not the rate limit — and the
+range was growing, 37 commits in the 30 days before. On 2026-12-27 the range
+was 390 commits, one walk took 715 requests (measured), and dotfiles' workflows
+reached the limit. The walk reads ahead for that cost: 19 requests over the
+same range (§4, "The walk reads ahead"). A line whose draft is never published
+adds every commit to every walk,
 which is t-354v's untagged-arm cost, delayed; the remedy is publishing.
 glyph-monorepo-livefire's union is 23 of its 42 commits.
 
@@ -5396,7 +5493,7 @@ internal/notes           group by section; note.line rendered by hand over confi
 internal/preview         merge-preview comment body — pure; no git, no API, no clock
 internal/walk            the release walk (§4, §4.1): the base past a tag, the squash→pull expansion and its footprints, the facts of what it could not read, which lines each commit joins — git and GitHub reached through the ports it declares
 internal/gitsource       every git subprocess the binary runs — log, tags, ancestry, diff-tree files, shallow probe, remotes, config, HEAD's trees (exec.CommandContext)
-internal/github          commits/{sha}/pulls, commits/{sha} files, pulls/{N} and its commits, release CRUD, repo object
+internal/github          commits/{sha}/pulls, commits/{sha} files, pulls/{N} and its commits, the read-ahead that fetches the first and the last of those a batch per GraphQL request, release CRUD, repo object
 internal/doctor          repository-precondition checks; independent, read-only (§7)
 internal/hook            commit-msg and pre-push hook contents, what an installed one is (Read: absent / current / stale / foreign) + overwrite policy (no rules of its own)
 internal/cli             cobra adapter; Execute() int owns the exit-code funnel; composes the walk's ports and carries out the release's write list by kind; the pre-push verdict (prepush.go); doctor's inputs — every subprocess and request doctor needs (§7)

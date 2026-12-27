@@ -145,6 +145,12 @@ func (w Walker) walkSince(ctx context.Context, cfg *config.Config, owner, repo, 
 	if shallow {
 		w.Report.Warnf("%s", ShallowWarning)
 	}
+	// Every commit of the range is asked about, in this order (visit).
+	shas := make([]string, len(raws))
+	for i, raw := range raws {
+		shas[i] = raw.SHA
+	}
+	w.Pulls.Expect(owner, repo, shas)
 	wk := newWalk(w, cfg, owner, repo, revRange, raws, shallow, ranges)
 	for _, raw := range raws {
 		if err := wk.visit(ctx, raw); err != nil {
@@ -967,6 +973,13 @@ func (w *walk) readBack(ctx context.Context, number int, listing []gitsource.Raw
 		w.Report.Warnf("pull request #%d forked %d commits behind %s — reading back which of them another pull request landed would ask GitHub about each (the cap is %d), so the listing is read whole: a commit another pull request already landed on the released branch may be counted as this pull's own. A pull still open narrows the window by rebasing its branch onto the released branch; a merged pull's window only grows", number, len(missed), w.readBackTop, w.readBackCap)
 		return nil
 	}
+	ask := make([]string, 0, len(missed))
+	for _, raw := range missed {
+		if !w.readBackDone[raw.SHA] {
+			ask = append(ask, raw.SHA)
+		}
+	}
+	w.Pulls.Expect(w.owner, w.repo, ask)
 	for _, raw := range missed {
 		if err := w.readBackPull(ctx, raw); err != nil {
 			return err

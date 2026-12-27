@@ -67,6 +67,15 @@ type fakePulls struct {
 	pulls    map[string][]github.PullRef
 	listings map[int][]github.Commit
 	asked    []string
+	// expected is every announcement the walk made, in order (Expect), and
+	// expectedAt how many questions had been asked before each.
+	expected   [][]string
+	expectedAt []int
+}
+
+func (p *fakePulls) Expect(_, _ string, shas []string) {
+	p.expected = append(p.expected, shas)
+	p.expectedAt = append(p.expectedAt, len(p.asked))
 }
 
 func (p *fakePulls) CommitPulls(_ context.Context, _, _, sha string) ([]github.PullRef, error) {
@@ -137,6 +146,12 @@ func TestSinceReadsThroughItsPorts(t *testing.T) {
 	}
 	if len(pulls.asked) != 4 {
 		t.Errorf("requests = %q, want the root's, the squash's and the bot push's resolution and one listing", pulls.asked)
+	}
+	// The range is announced whole, oldest first, before the first question:
+	// what lets the reader that ships fetch the answers many per request.
+	log := strings.Fields(testutil.Git(t, dir, "akira-toriyama", "rev-list", "--reverse", "HEAD"))
+	if len(pulls.expected) != 1 || strings.Join(pulls.expected[0], " ") != strings.Join(log, " ") || pulls.expectedAt[0] != 0 {
+		t.Errorf("announced %q after %v questions, want the range %q once, before any", pulls.expected, pulls.expectedAt, log)
 	}
 	if len(rep.lines) != 2 || !strings.HasPrefix(rep.lines[0], "warning: no version tag in HEAD's history — walking the repository's whole history") ||
 		!strings.HasSuffix(rep.lines[1], "has no merged pull request (a direct push, or the API lagging) — reading its own message") {

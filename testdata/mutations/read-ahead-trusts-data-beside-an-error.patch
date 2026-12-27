@@ -1,0 +1,11 @@
+diff --git a/internal/github/ahead.go b/internal/github/ahead.go
+index 3e5c683..f7f3f1b 100644
+--- a/internal/github/ahead.go
++++ b/internal/github/ahead.go
+@@ -421,5 +421,5 @@ func graphqlObjects[T any](ctx context.Context, c *Client, owner, repo, fields s
+ 		return nil, core.APIf("github: decoding POST %s: %v", req.URL.Path, err)
+ 	}
+-	if len(answer.Errors) > 0 {
++	if len(answer.Errors) > 0 && answer.Data.Repository == nil {
+ 		return nil, core.APIf("github: POST %s: %s", req.URL.Path, clamp(answer.Errors[0].Message))
+ 	}

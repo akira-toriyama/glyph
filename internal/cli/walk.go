@@ -20,7 +20,7 @@ import (
 // used: a method the walk adds to a port fails this file, never a caller.
 var (
 	_ walk.Git   = gitsource.Checkout{}
-	_ walk.Pulls = (*github.Client)(nil)
+	_ walk.Pulls = (*github.ReadAhead)(nil)
 )
 
 // reporter is walk.Reporter over the diagnostic stream.
@@ -43,10 +43,13 @@ func localWalker() walk.Walker {
 }
 
 // apiWalker is the walk with GitHub behind it: the release walk and the
-// files preview reads of a pull's commits.
+// files preview reads of a pull's commits. The client is wrapped in its
+// read-ahead, one per walker, so the commits a walk announces are fetched many
+// per request and a batch that fails is warned about on the diagnostic
+// stream.
 func apiWalker(gh *github.Client) walk.Walker {
 	w := localWalker()
-	w.Pulls = gh
+	w.Pulls = github.NewReadAhead(gh, warnf)
 	return w
 }
 
