@@ -15,7 +15,7 @@
 # bound. The workers all find the same input first, so all of them shrink it and
 # none fuzzes: FuzzReduceInvariants took 68s on ubuntu-latest, and 14 of its 23
 # progress lines read 0/sec (t-2pt4). The price is that a failing input is saved
-# as long as it was found. To shrink one, move it to
+# at the length it was found. To shrink one, move it to
 # $(go env GOCACHE)/fuzz/<package>/<target>/ and fuzz without the flag.
 #
 # Discovery failing is this script failing, or a go.mod go cannot parse and a
