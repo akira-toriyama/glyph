@@ -19,7 +19,12 @@
 #   repo-policy     repo-policy.yml `repo-policy` the hub's repo-policy-check.sh at
 #                                                the tag the caller pins, over
 #                                                this tree
+#   commit-identity repo-policy.yml `repo-policy` the hub's commit-identity-check.sh
+#                                                at that tag, over the commits ahead
+#                                                of origin/main
 #   module-hygiene  build.yml `ci` → go-ci.yml   `go mod tidy -diff`, verify
+#   vendorhash      build.yml `ci` → go-ci.yml   `scripts/repin-vendorhash.sh --check`,
+#                                                which needs no nix
 #   build           build.yml `ci` → go-ci.yml   `go build ./...`
 #   vet             build.yml `ci` → go-ci.yml   `go vet ./...`
 #   race-test       build.yml `ci` → go-ci.yml   `go test -race ./...`
@@ -138,10 +143,31 @@ reraise_on_signals cleanup
 # MIRRORS is the reconciliation set: the run refuses its ✓ line unless every name
 # here was recorded by `ran`. Keeping it as data rather than as a comment is what
 # makes "a gate silently stopped running" a failure instead of a nicer-looking log.
-MIRRORS='commit-lint dist-gate golden-gate repo-policy module-hygiene build vet race-test golangci-lint lint-floor deadcode govulncheck bite mutations fuzz-smoke release-history smoke'
+MIRRORS='commit-lint dist-gate golden-gate repo-policy commit-identity module-hygiene vendorhash build vet race-test golangci-lint lint-floor deadcode govulncheck bite mutations fuzz-smoke release-history smoke'
 NOT_MIRRORED='commit-lint title, untouched mutation rows, zizmor, actionlint, taplo, version-preview, task-lane, review-gate, vale, textlint, goreleaser, codeql'
 RAN=''
 ran() { RAN="$RAN $1 "; }
+
+# The steps of go-ci.yml and repo-policy.yml, as hub_steps prints them: each is a
+# gate in MIRRORS or sets the job up. Both files are the hub's, so either can gain a
+# step at the tag its caller pins with no commit here, and what a green run here
+# claims was false each time it happened: the vendorHash stamps, the commit identity
+# check and the dead code gate (2026-12-12 to 2026-12-27; t-qga8, t-5dcz).
+GO_CI_STEPS="if: inputs.gotoolchain != ''
+uses: actions/checkout
+uses: actions/setup-go
+module hygiene
+vendorHash stamps
+run: go build ./...
+run: go vet ./...
+test
+golangci-lint
+lint floor
+dead code"
+REPO_POLICY_STEPS='uses: actions/checkout
+Fetch the check scripts
+Repo policy check
+Commit identity check'
 
 # The fleet's gates live in the hub (akira-toriyama/.github), beside this repo in
 # the house layout. --git-common-dir resolves to the PRIMARY checkout even from a
@@ -193,6 +219,32 @@ hub_at() {
   git -C "$hub_pin_repo" archive "refs/tags/$hub_pin" | tar -xf - -C "$HUB_AT"
 }
 
+# hub_steps <workflow> prints one line per step: its name up to the first
+# parenthesis, or the first key of a step with no name, an action without its pin.
+hub_steps() {
+  sed -nE 's/^ +- ([a-z-]+:.*)$/\1/p' "$1" | sed -E 's/^name: //; s/ \(.*//; /^uses: /s/@.*//'
+}
+
+# steps_known <reusable> <steps> ends the run on a step of the reusable, in the copy
+# hub_at made last, that is not one of <steps>.
+steps_known() {
+  printf '%s\n' "$2" >"$WORK/steps.known"
+  hub_steps "$HUB_AT/.github/workflows/$1" >"$WORK/steps.hub"
+  if [ ! -s "$WORK/steps.hub" ]; then
+    echo "  ✗ no step read out of the hub's $1 at $hub_pin, so nothing says which of them this run mirrors — re-derive hub_steps from that file." >&2
+    exit 1
+  fi
+  new_steps="$(grep -vxF -f "$WORK/steps.known" "$WORK/steps.hub" || true)"
+  if [ -n "$new_steps" ]; then
+    echo "  ✗ the hub's $1 at $hub_pin runs a step in CI that this script does not know:" >&2
+    printf '%s\n' "$new_steps" | sed 's/^/      /' >&2
+    echo "    Mirror it (the MIRRORED block, MIRRORS and a gate that ends in \`ran\`), or name it" >&2
+    echo "    in the NOT MIRRORED block with the reason and in NOT_MIRRORED. Then add the line" >&2
+    echo "    above to the steps of $1 that this script lists beside MIRRORS." >&2
+    exit 1
+  fi
+}
+
 # A claim about a dirty tree is a claim about nothing reproducible, so the default
 # is to refuse. The escape hatch exists because the edit/verify loop needs it, and
 # it changes the final line rather than staying quiet — the whole failure this
@@ -234,8 +286,11 @@ hub_at go-bite.yml build.yml
 BITE="$HUB_AT/actions/go-bite/go-bite.sh"
 hub_at go-ci.yml build.yml
 GO_CI="$HUB_AT/.github/workflows/go-ci.yml"
+steps_known go-ci.yml "$GO_CI_STEPS"
 hub_at repo-policy.yml repo-policy.yml
 REPO_POLICY="$HUB_AT/scripts/repo-policy-check.sh"
+COMMIT_IDENTITY="$HUB_AT/scripts/commit-identity-check.sh"
+steps_known repo-policy.yml "$REPO_POLICY_STEPS"
 
 # The convention gate the fleet runs on every pull request (commit-lint.yml calls
 # glyph's own lint.yml). Mirrored here because the alternative — push, wait, read
@@ -318,6 +373,17 @@ echo "→ repo-policy (the hub's house policy over this tree)"
 bash "$REPO_POLICY"
 ran repo-policy
 
+# The last step of repo-policy.yml's job: which email addresses the commits of the
+# pull request may carry. The script exits 2 on an empty range, and with nothing
+# ahead of origin/main there is no pull request for CI to judge either.
+echo "→ commit-identity (whose addresses do this branch's commits carry?)"
+if [ -n "$(git rev-list origin/main..HEAD)" ]; then
+  bash "$COMMIT_IDENTITY" . origin/main..HEAD
+else
+  echo "  (no commits ahead of origin/main — no address to judge)"
+fi
+ran commit-identity
+
 # Module hygiene: fail if go.mod/go.sum are not tidy, and verify the downloaded
 # dependencies match go.sum. `-diff` prints the needed changes and exits non-zero
 # without touching the files (Go 1.23+), so this is a pure gate under `set -e`.
@@ -325,6 +391,12 @@ echo "→ go mod tidy -diff && go mod verify"
 go mod tidy -diff
 go mod verify
 ran module-hygiene
+
+# The stamps in flake.nix say which go.sum and which imports its vendorHash was
+# derived from. The re-pin itself needs nix; this comparison needs only go.
+echo "→ vendorhash (was flake.nix re-pinned for this go.sum and these imports?)"
+sh scripts/repin-vendorhash.sh --check
+ran vendorhash
 
 echo "→ go build"
 go build ./...

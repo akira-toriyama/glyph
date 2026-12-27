@@ -46,3 +46,11 @@ Restore the row verbatim with `git show 86e7826:CLAUDE.md`.
 | Deleted rule/description | Kind | Why deleted | Original incident / revival condition |
 |---|---|---|---|
 | Never delete the two archived harnesses the rule named, and never give their names to new repositories, because DESIGN.md, tests and the mutation ledger cite their pulls and runs (Verification) | superseded | the user ruled on 2026-12-10 (e-yz7b) to delete four harnesses, these two among them; t-16dz rewrote their citations as dated facts, and the Verification rule on which repositories DESIGN.md, code, tests and the mutation ledger may cite replaced this one | 2026-12-08: a session agreed to delete both before it had counted their citations. Revival: none, since both repositories are gone |
+
+## Deletion log (2026-12-27, e-40qy, old version = `44283ca`)
+
+Restore the row verbatim with `git show 44283ca:CLAUDE.md`.
+
+| Deleted rule/description | Kind | Why deleted | Original incident / revival condition |
+|---|---|---|---|
+| Run `sh scripts/repin-vendorhash.sh` before the push after a hand edit of `go.mod` / `go.sum`, because no CI job here catches a stale `vendorHash` (the section "one edit that nothing guards") | runtime self-describing | the reason was false: go-ci.yml's 'vendorHash stamps' step is part of the required `ci / test (ubuntu-latest)`. check.sh runs the same comparison before the push, and the refusal of `scripts/repin-vendorhash.sh --check` names the command and that it needs nix (168) | if a stale `vendorHash` reaches `main` |

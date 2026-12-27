@@ -28,7 +28,9 @@ var prTrigger = regexp.MustCompile(`(?m)^  pull_request:?\s*$`)
 // mirrored with a reason? The unit is the job, written <file> `<job>` in the header:
 // build.yml alone carries six gates, so a file name it has already mentioned says
 // nothing about a seventh job added to it (measured: a `newgate:` job in build.yml
-// passed a check by file name).
+// passed a check by file name). A step of a hub reusable is not in this tree to be
+// read: check.sh itself holds those of go-ci.yml and repo-policy.yml to a list
+// (TestCheckScriptKnowsEveryStepOfTheHubsReusables).
 //
 // It deliberately does not check HOW a gate is handled. Deciding that is a
 // judgement (reproducing zizmor's policy in shell would be a second source of
@@ -239,7 +241,9 @@ type checkFixture struct {
 	repo, hub, origin                     string
 	biteRecord, floorRecord, policyRecord string
 	ledgerRecord, deadRecord              string
+	identityRecord                        string
 	lintLog, distLog, goldenLog, goLog    string
+	repinLog                              string
 	stubs                                 string
 	env                                   []string
 }
@@ -310,6 +314,41 @@ func hubRepoPolicy(revision string) string {
   echo "dir=$(cd "${1:-.}" && pwd)"
   echo "self=$0"
 } >"$POLICY_RECORD"
+`
+}
+
+// hubRepoPolicyJob is the hub's repo-policy.yml reduced to the steps of its job at v2.
+const hubRepoPolicyJob = `on:
+  workflow_call:
+
+jobs:
+  repo-policy:
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Fetch the check scripts (hub, at this reusable's own commit)
+        uses: actions/checkout@v7
+
+      - name: Repo policy check
+        run: bash .repo-policy-hub/scripts/repo-policy-check.sh
+
+      - name: Commit identity check
+        run: |
+          bash .repo-policy-hub/scripts/commit-identity-check.sh . "$RANGE"
+`
+
+// hubCommitIdentity is commit-identity-check.sh reduced to the revision of the hub it
+// came from and its arguments, and to a refusal when IDENTITY_REFUSES is set.
+func hubCommitIdentity(revision string) string {
+	return `#!/usr/bin/env bash
+{
+  echo "revision=` + revision + `"
+  echo "args=$*"
+} >"$IDENTITY_RECORD"
+if [ -n "${IDENTITY_REFUSES:-}" ]; then
+  echo "commit-identity: read 1 commit(s), refused 1 address(es)"
+  exit 1
+fi
 `
 }
 
@@ -394,20 +433,39 @@ func hubGoCIWithFloorStep(floor, args, floorStep string) string {
 	return b.String()
 }
 
-// tagHub commits revision's go-bite.sh, go-deadcode.sh, repo-policy-check.sh and goCI to the
-// hub's origin and puts tag on that commit, annotated as the real v2 is. On a
-// tag the clone has already fetched, that is the hub moving it under the clone.
-func (f *checkFixture) tagHub(tag, revision, goCI string) {
-	f.t.Helper()
-	f.tagHubWithRepoPolicy(tag, revision, goCI, hubRepoPolicy(revision))
+// hubFiles is what check.sh reads out of the hub, at one revision of it.
+func hubFiles(revision, goCI string) map[string]string {
+	return map[string]string{
+		"actions/go-bite/go-bite.sh":         hubGoBite(revision),
+		"actions/go-deadcode/go-deadcode.sh": hubGoDeadcode(revision),
+		"scripts/repo-policy-check.sh":       hubRepoPolicy(revision),
+		"scripts/commit-identity-check.sh":   hubCommitIdentity(revision),
+		".github/workflows/go-ci.yml":        goCI,
+		".github/workflows/repo-policy.yml":  hubRepoPolicyJob,
+	}
 }
 
-func (f *checkFixture) tagHubWithRepoPolicy(tag, revision, goCI, repoPolicy string) {
+// tagHub commits revision's hubFiles to the hub's origin and puts tag on that
+// commit, annotated as the real v2 is. On a tag the clone has already fetched, that
+// is the hub moving it under the clone.
+func (f *checkFixture) tagHub(tag, revision, goCI string) {
 	f.t.Helper()
-	testutil.WriteFile(f.t, f.origin, "actions/go-bite/go-bite.sh", hubGoBite(revision))
-	testutil.WriteFile(f.t, f.origin, "actions/go-deadcode/go-deadcode.sh", hubGoDeadcode(revision))
-	testutil.WriteFile(f.t, f.origin, "scripts/repo-policy-check.sh", repoPolicy)
-	testutil.WriteFile(f.t, f.origin, ".github/workflows/go-ci.yml", goCI)
+	f.tagHubFiles(tag, revision, hubFiles(revision, goCI))
+}
+
+// tagHubWith is tagHub at v2 with one of the hub's files replaced.
+func (f *checkFixture) tagHubWith(rel, content string) {
+	f.t.Helper()
+	files := hubFiles("v2", hubGoCI("errcheck,misspell", floorArgs))
+	files[rel] = content
+	f.tagHubFiles("v2", "v2", files)
+}
+
+func (f *checkFixture) tagHubFiles(tag, revision string, files map[string]string) {
+	f.t.Helper()
+	for rel, content := range files {
+		testutil.WriteFile(f.t, f.origin, rel, content)
+	}
 	testutil.Git(f.t, f.origin, "akira-toriyama", "add", "-A")
 	testutil.Git(f.t, f.origin, "akira-toriyama", "commit", "-q", "--allow-empty", "-m", revision)
 	testutil.Git(f.t, f.origin, "akira-toriyama", "tag", "-f", "-a", "-m", tag, tag)
@@ -427,20 +485,22 @@ func newCheckFixture(t *testing.T) *checkFixture {
 	testutil.RequireGit(t)
 	root := t.TempDir()
 	f := &checkFixture{
-		t:            t,
-		repo:         filepath.Join(root, "repo"),
-		hub:          filepath.Join(root, "hub"),
-		origin:       filepath.Join(root, "hub-origin"),
-		biteRecord:   filepath.Join(root, "bite.record"),
-		floorRecord:  filepath.Join(root, "floor.record"),
-		policyRecord: filepath.Join(root, "policy.record"),
-		ledgerRecord: filepath.Join(root, "ledger.record"),
-		deadRecord:   filepath.Join(root, "deadcode.record"),
-		lintLog:      filepath.Join(root, "golangci-lint.log"),
-		distLog:      filepath.Join(root, "dist-gate.log"),
-		goldenLog:    filepath.Join(root, "golden-gate.log"),
-		goLog:        filepath.Join(root, "go.log"),
-		stubs:        filepath.Join(root, "bin"),
+		t:              t,
+		repo:           filepath.Join(root, "repo"),
+		hub:            filepath.Join(root, "hub"),
+		origin:         filepath.Join(root, "hub-origin"),
+		biteRecord:     filepath.Join(root, "bite.record"),
+		floorRecord:    filepath.Join(root, "floor.record"),
+		policyRecord:   filepath.Join(root, "policy.record"),
+		ledgerRecord:   filepath.Join(root, "ledger.record"),
+		deadRecord:     filepath.Join(root, "deadcode.record"),
+		identityRecord: filepath.Join(root, "identity.record"),
+		lintLog:        filepath.Join(root, "golangci-lint.log"),
+		distLog:        filepath.Join(root, "dist-gate.log"),
+		goldenLog:      filepath.Join(root, "golden-gate.log"),
+		goLog:          filepath.Join(root, "go.log"),
+		repinLog:       filepath.Join(root, "repin.log"),
+		stubs:          filepath.Join(root, "bin"),
 	}
 	for _, d := range []string{f.repo, f.origin, f.stubs} {
 		if err := os.Mkdir(d, 0o755); err != nil {
@@ -451,10 +511,9 @@ func newCheckFixture(t *testing.T) *checkFixture {
 	testutil.Git(t, f.origin, "akira-toriyama", "init", "-q", "-b", "main")
 	f.tagHub("v2", "v2", hubGoCI("errcheck,misspell", floorArgs))
 	testutil.Git(t, root, "akira-toriyama", "clone", "-q", f.origin, f.hub)
-	testutil.WriteFile(t, f.hub, "actions/go-bite/go-bite.sh", hubGoBite("the clone's working tree"))
-	testutil.WriteFile(t, f.hub, "actions/go-deadcode/go-deadcode.sh", hubGoDeadcode("the clone's working tree"))
-	testutil.WriteFile(t, f.hub, "scripts/repo-policy-check.sh", hubRepoPolicy("the clone's working tree"))
-	testutil.WriteFile(t, f.hub, ".github/workflows/go-ci.yml", hubGoCI("only-in-the-working-tree", floorArgs))
+	for rel, content := range hubFiles("the clone's working tree", hubGoCI("only-in-the-working-tree", floorArgs)) {
+		testutil.WriteFile(t, f.hub, rel, content)
+	}
 
 	for _, rel := range []string{"scripts/check.sh", "scripts/lib/trap.sh", ".github/workflows/build.yml", ".github/workflows/commit-lint.yml", ".github/workflows/repo-policy.yml"} {
 		testutil.WriteFile(t, f.repo, rel, repoFile(t, rel))
@@ -466,6 +525,7 @@ func newCheckFixture(t *testing.T) *checkFixture {
 	testutil.WriteFile(t, f.repo, "scripts/mutations.sh", ledgerRuns(ledgerTouchedRows))
 	testutil.WriteFile(t, f.repo, "scripts/dist-gate.sh", recordArgv(f.distLog))
 	testutil.WriteFile(t, f.repo, "scripts/golden-gate.sh", recordArgv(f.goldenLog))
+	testutil.WriteFile(t, f.repo, "scripts/repin-vendorhash.sh", recordArgv(f.repinLog))
 	f.git("init", "-q", "-b", "main")
 	f.git("add", "-A")
 	f.git("commit", "-q", "-m", "base")
@@ -490,6 +550,7 @@ fi
 		"POLICY_RECORD=" + f.policyRecord,
 		"LEDGER_RECORD=" + f.ledgerRecord,
 		"DEADCODE_RECORD=" + f.deadRecord,
+		"IDENTITY_RECORD=" + f.identityRecord,
 	}
 	return f
 }
@@ -570,6 +631,10 @@ func (f *checkFixture) policySaw() map[string]string { return f.recorded(f.polic
 // deadcodeSaw reads back what the hub's go-deadcode.sh recorded; empty when it
 // never ran.
 func (f *checkFixture) deadcodeSaw() map[string]string { return f.recorded(f.deadRecord) }
+
+// identitySaw reads back what the hub's commit-identity-check.sh recorded; empty
+// when it never ran.
+func (f *checkFixture) identitySaw() map[string]string { return f.recorded(f.identityRecord) }
 
 // ledgerSaw reads back what scripts/mutations.sh recorded; empty when it never ran.
 func (f *checkFixture) ledgerSaw() map[string]string { return f.recorded(f.ledgerRecord) }
@@ -923,7 +988,7 @@ func TestCheckScriptRunsRepoPolicyAtThePin(t *testing.T) {
 
 	t.Run("a violation ends the run", func(t *testing.T) {
 		f := newCheckFixture(t)
-		f.tagHubWithRepoPolicy("v2", "v2", hubGoCI("errcheck,misspell", floorArgs), hubRepoPolicyRefuses)
+		f.tagHubWith("scripts/repo-policy-check.sh", hubRepoPolicyRefuses)
 
 		run := f.run()
 
@@ -982,6 +1047,104 @@ func TestCheckScriptRunsDeadcodeAtThePin(t *testing.T) {
 			t.Errorf("the run does not carry the gate's own finding\n%s", run)
 		}
 	})
+}
+
+// TestCheckScriptChecksTheVendorHashStamps: go-ci.yml's 'vendorHash stamps' step runs
+// scripts/repin-vendorhash.sh --check, so a go.sum that moved with no re-pin fails CI.
+// check.sh neither ran that nor said so from 2026-12-12, when the hub gained the step,
+// and its ✓ line claimed a green CI over a stale flake.nix (t-qga8).
+func TestCheckScriptChecksTheVendorHashStamps(t *testing.T) {
+	t.Run("the comparison, not the re-pin", func(t *testing.T) {
+		f := newCheckFixture(t)
+		f.runGreen()
+		if argv, want := f.gateArgv(f.repinLog), []string{"--check"}; !slices.Equal(argv, want) {
+			t.Errorf("repin-vendorhash.sh ran with %v, want %v: any other mode writes flake.nix and needs nix", argv, want)
+		}
+	})
+
+	t.Run("a stale stamp ends the run", func(t *testing.T) {
+		f := newCheckFixture(t)
+		f.commitToRepo("scripts/repin-vendorhash.sh", "echo 'go.sum changed' >&2\nexit 1\n", "a stale stamp")
+		f.refused(f.run(), "go.sum changed")
+	})
+}
+
+// TestCheckScriptRunsCommitIdentityAtThePin: the last step of repo-policy.yml's job
+// runs the hub's commit-identity-check.sh over the commits of the pull request. It
+// came with the hub's v2 of 2026-12-23, and check.sh did not run it (t-qga8).
+func TestCheckScriptRunsCommitIdentityAtThePin(t *testing.T) {
+	ahead := func(t *testing.T) *checkFixture {
+		t.Helper()
+		f := newCheckFixture(t)
+		f.commitToRepo("work.txt", "work\n", "the branch")
+		return f
+	}
+
+	t.Run("the hub's script at the tag, over the branch's commits", func(t *testing.T) {
+		f := ahead(t)
+		f.runGreen()
+		saw := f.identitySaw()
+		if saw["revision"] != "v2" {
+			t.Errorf("commit-identity-check.sh came from %q, want the tag v2 (empty: it never ran)", saw["revision"])
+		}
+		if want := ". origin/main..HEAD"; saw["args"] != want {
+			t.Errorf("commit-identity-check.sh was handed %q, want %q, the commits of the pull request", saw["args"], want)
+		}
+	})
+
+	t.Run("a refused address ends the run", func(t *testing.T) {
+		f := ahead(t)
+		f.env = append(f.env, "IDENTITY_REFUSES=1")
+
+		run := f.run()
+
+		if run.exit != 1 || checkVerdict.MatchString(run.stdout) {
+			t.Fatalf("check.sh exited %d, want 1 and no ✓ line: CI's repo-policy job fails here\n%s", run.exit, run)
+		}
+		if !strings.Contains(run.stdout, "refused 1 address(es)") {
+			t.Errorf("the run does not carry the script's own finding\n%s", run)
+		}
+	})
+
+	t.Run("nothing ahead of origin/main", func(t *testing.T) {
+		f := newCheckFixture(t)
+		f.runGreen()
+		if saw := f.identitySaw(); len(saw) != 0 {
+			t.Errorf("commit-identity-check.sh ran over an empty range, which it refuses with exit 2: %v", saw)
+		}
+	})
+}
+
+// TestCheckScriptKnowsEveryStepOfTheHubsReusables: a reusable of the hub gains a step
+// at the tag that is already pinned here, so no commit of this repository and no test
+// over its files sees it come. Three did, and check.sh's ✓ line went on claiming a
+// green CI (t-qga8, t-5dcz). It now reads the steps at the pin and ends the run on one
+// that it does not know.
+func TestCheckScriptKnowsEveryStepOfTheHubsReusables(t *testing.T) {
+	const newStep = "\n      - name: A new gate (of the hub)\n        run: exit 1\n"
+	goCI := hubGoCI("errcheck,misspell", floorArgs)
+
+	for _, tc := range []struct{ name, rel, content, carries string }{
+		{name: "a new step in go-ci.yml", rel: "go-ci.yml", content: goCI + newStep, carries: "      A new gate\n"},
+		{name: "a new step in repo-policy.yml", rel: "repo-policy.yml", content: hubRepoPolicyJob + newStep, carries: "      A new gate\n"},
+		{name: "a new step with no name", rel: "go-ci.yml", content: goCI + "\n      - run: go run ./gate\n", carries: "      run: go run ./gate\n"},
+		{name: "a file whose steps it cannot read", rel: "repo-policy.yml", content: "jobs: {}\n", carries: "no step read out of the hub's repo-policy.yml at v2"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := newCheckFixture(t)
+			f.tagHubWith(".github/workflows/"+tc.rel, tc.content)
+
+			run := f.run()
+
+			f.refused(run, tc.carries)
+			if !strings.Contains(run.stderr, "the hub's "+tc.rel) {
+				t.Errorf("the refusal does not name %s\n%s", tc.rel, run)
+			}
+			if calls := recordedCalls(t, f.distLog); calls != nil {
+				t.Errorf("a gate ran before the refusal, which needs none of them: %v", calls)
+			}
+		})
+	}
 }
 
 // TestCheckScriptLintsWithTheFleetFloor: go-ci.yml adds its floor with `--enable`,
