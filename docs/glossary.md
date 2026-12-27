@@ -303,8 +303,9 @@ walk without a token sends one REST request per question. It is not the
 read-back: the read-back is a question the walk asks, about the commits a pull
 forked over behind the base, and the read-ahead is only how answers reach the
 walk. No verdict depends on it. A batch answers the shapes measured equal over
-both APIs, and every other question, and every question after a batch that
-failed, goes out as its own REST request (DESIGN §4, "The walk reads ahead").
+both APIs. Every other question goes out as its own REST request, and so do the
+repository's first question and every question after a batch that failed
+(DESIGN §4, "The walk reads ahead").
 `internal/github/ahead.go: ReadAhead`, `internal/walk/walk.go: Pulls.Expect`
 
 **incomplete walk** — a walk that came back knowing it had **not** read the whole

@@ -30,6 +30,11 @@ type aheadFake struct {
 	bare map[string]bool
 	// lost is the listed commits object(oid:) does not hold.
 	lost map[string]bool
+	// refused is a private repository held by a token that may not read its
+	// pulls: REST answers 403 (measured, DESIGN §6). GraphQL goes on answering
+	// from the model, which is the answer nobody measured and the worst one
+	// it could give: every commit, no pull, no error.
+	refused bool
 	// graphql, when set, is offered every POST with its ordinal, from 1, and
 	// says whether it answered; the model answers the rest.
 	graphql func(w http.ResponseWriter, n int) bool
@@ -61,6 +66,11 @@ func (f *aheadFake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	f.gets = append(f.gets, r.URL.Path)
+	if f.refused {
+		w.WriteHeader(http.StatusForbidden)
+		fmt.Fprint(w, `{"message":"Resource not accessible by integration"}`)
+		return
+	}
 	rest := strings.TrimPrefix(r.URL.Path, "/repos/o/r/")
 	switch {
 	case strings.HasPrefix(rest, "commits/") && strings.HasSuffix(rest, "/pulls"):
@@ -182,7 +192,9 @@ func merged(number int, mergeSHA string) PullRef {
 // not answer to have gone out as the REST request it always was. The shapes
 // are the walk's: a squash's merge point, a direct push, a rebase's covered
 // commit, a merge commit's listing with a two-parent commit and a root
-// commit, a bot's login and a commit GitHub maps to no account.
+// commit, a bot's login and a commit GitHub maps to no account. The range
+// opens on a direct push, the question REST answers itself
+// (TestReadAheadLeavesTheFirstQuestionToREST).
 func TestReadAheadAnswersWhatTheClientAnswers(t *testing.T) {
 	long := make([]Commit, aheadListing+1)
 	for i := range long {
@@ -205,6 +217,7 @@ func TestReadAheadAnswersWhatTheClientAnswers(t *testing.T) {
 			oid(9): {merged(18, oid(9))},                      // merged, and GraphQL names no merge commit
 			// oid(10) is unknown to GitHub.
 			oid(11): {merged(19, oid(11))}, // a merge point whose listing holds a commit GraphQL lacks
+			oid(12): {},                    // the range's first commit, a direct push
 		},
 		listings: map[int][]Commit{
 			11: {
@@ -225,7 +238,7 @@ func TestReadAheadAnswersWhatTheClientAnswers(t *testing.T) {
 	}
 	plain, ahead, warned := aheadClients(t, f, "token")
 	ctx := context.Background()
-	var shas []string
+	shas := []string{oid(12)}
 	for i := 1; i <= 11; i++ {
 		shas = append(shas, oid(i))
 	}
@@ -279,6 +292,7 @@ func TestReadAheadAnswersWhatTheClientAnswers(t *testing.T) {
 		t.Errorf("the batch took %d GraphQL requests, want 3 (associations, listings, parents):\n%s", len(f.posts), strings.Join(f.posts, "\n"))
 	}
 	wantGets := []string{
+		"/repos/o/r/commits/" + oid(12) + "/pulls", // the repository's first question
 		"/repos/o/r/commits/" + oid(7) + "/pulls",  // two pulls
 		"/repos/o/r/commits/" + oid(8) + "/pulls",  // an open pull
 		"/repos/o/r/commits/" + oid(9) + "/pulls",  // no merge commit named
@@ -308,22 +322,23 @@ func aheadRange(n int) (*aheadFake, []string) {
 
 // TestReadAheadReadsABatchAtATime: a batch goes out with the first question
 // it covers and holds aheadBatch commits, so a range costs a request per
-// batch and a walk that stops early never paid for the rest.
+// batch and a walk that stops early never paid for the rest. The first
+// question is REST's and is in no batch.
 func TestReadAheadReadsABatchAtATime(t *testing.T) {
 	f, shas := aheadRange(aheadBatch*2 + 50)
 	_, ahead, _ := aheadClients(t, f, "token")
 	ctx := context.Background()
 	ahead.Expect("o", "r", shas)
-	for i, sha := range shas[:aheadBatch+1] {
+	for i, sha := range shas[:aheadBatch+2] {
 		if _, err := ahead.CommitPulls(ctx, "o", "r", sha); err != nil {
 			t.Fatal(err)
 		}
-		if want := 1 + i/aheadBatch; len(f.posts) != want {
+		if want := (i + aheadBatch - 1) / aheadBatch; len(f.posts) != want {
 			t.Fatalf("after question %d the read-ahead had sent %d batches, want %d", i+1, len(f.posts), want)
 		}
 	}
-	if len(f.gets) != 0 {
-		t.Fatalf("%d questions went out as requests, want none: %v", len(f.gets), f.gets)
+	if len(f.gets) != 1 {
+		t.Fatalf("%d questions went out as requests, want the first alone: %v", len(f.gets), f.gets)
 	}
 }
 
@@ -332,31 +347,74 @@ func TestReadAheadReadsABatchAtATime(t *testing.T) {
 // questions announced, not a cache the walk's own ledgers would have to know
 // about.
 func TestReadAheadHandsAnAnswerOutOnce(t *testing.T) {
-	f, shas := aheadRange(3)
+	f, shas := aheadRange(4)
 	_, ahead, _ := aheadClients(t, f, "token")
 	ctx := context.Background()
 	ahead.Expect("o", "r", shas)
-	for range 2 {
-		if _, err := ahead.CommitPulls(ctx, "o", "r", shas[0]); err != nil {
+	for _, sha := range []string{shas[0], shas[1], shas[1]} {
+		if _, err := ahead.CommitPulls(ctx, "o", "r", sha); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if len(f.posts) != 1 || len(f.gets) != 1 {
-		t.Fatalf("asked twice, the read-ahead sent %d batches and %d requests, want 1 and 1", len(f.posts), len(f.gets))
+	want := []string{"/repos/o/r/commits/" + shas[0] + "/pulls", "/repos/o/r/commits/" + shas[1] + "/pulls"}
+	if len(f.posts) != 1 || !slices.Equal(f.gets, want) {
+		t.Fatalf("a commit asked about twice after the first: %d batches and the requests %v, want 1 and %v", len(f.posts), f.gets, want)
 	}
 }
 
 // TestReadAheadAsksOneQuestionAsOneRequest: a batch never costs less than
-// the one request a single question is.
+// the one request a single question is, so the one commit left after the
+// first is a request too.
 func TestReadAheadAsksOneQuestionAsOneRequest(t *testing.T) {
-	f, shas := aheadRange(1)
+	f, shas := aheadRange(2)
 	_, ahead, _ := aheadClients(t, f, "token")
 	ahead.Expect("o", "r", shas)
-	if _, err := ahead.CommitPulls(context.Background(), "o", "r", shas[0]); err != nil {
-		t.Fatal(err)
+	for _, sha := range shas {
+		if _, err := ahead.CommitPulls(context.Background(), "o", "r", sha); err != nil {
+			t.Fatal(err)
+		}
 	}
-	if len(f.posts) != 0 || len(f.gets) != 1 {
-		t.Fatalf("one announced commit took %d batches and %d requests, want 0 and 1", len(f.posts), len(f.gets))
+	if len(f.posts) != 0 || len(f.gets) != 2 {
+		t.Fatalf("two announced commits took %d batches and %d requests, want 0 and 2", len(f.posts), len(f.gets))
+	}
+}
+
+// TestReadAheadLeavesTheFirstQuestionToREST: no batch goes out before REST
+// has answered one question of the repository. A private repository answers
+// 403 to a token that may not read its pulls, and the walk exits 4 on that
+// at its first commit (DESIGN §6). What GraphQL answers that token is not
+// measured, so the fake gives the answer that would cost the most: no pull
+// for any commit, and no error. Read ahead, that is a release computed from
+// squash subjects under a run that used to fail.
+func TestReadAheadLeavesTheFirstQuestionToREST(t *testing.T) {
+	f, shas := aheadRange(5)
+	f.refused = true
+	_, ahead, warned := aheadClients(t, f, "token")
+	ctx := context.Background()
+	ahead.Expect("o", "r", shas)
+	// The walk stops at the first failure. Every commit is asked about here, so
+	// that a second question is shown to be REST's as well.
+	for _, sha := range shas {
+		pulls, err := ahead.CommitPulls(ctx, "o", "r", sha)
+		if pulls != nil {
+			t.Fatalf("CommitPulls(%s) for a token REST refuses = %v, want no answer", sha[36:], pulls)
+		}
+		wantAPIError(t, err, "403 Resource not accessible by integration")
+	}
+	if len(f.posts) != 0 || len(*warned) != 0 {
+		t.Fatalf("a token REST refuses: %d batches and the warnings %q, want none of either", len(f.posts), *warned)
+	}
+
+	// The same range once REST answers: the first question proves the token,
+	// and the rest share a batch.
+	f.refused, f.gets = false, nil
+	for _, sha := range shas {
+		if _, err := ahead.CommitPulls(ctx, "o", "r", sha); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if len(f.posts) != 1 || len(f.gets) != 1 {
+		t.Fatalf("once REST answered: %d batches and %d requests, want 1 and 1", len(f.posts), len(f.gets))
 	}
 }
 
@@ -384,7 +442,9 @@ func TestReadAheadNeedsACredential(t *testing.T) {
 // the failed answer is used, the fields that did come back included.
 func TestReadAheadFailedBatchCostsRequestsNotAnswers(t *testing.T) {
 	f, shas := aheadRange(aheadBatch + 5)
-	f.pulls[shas[0]] = []PullRef{merged(7, shas[0])}
+	// The batch's first commit, c0 in the answer below: the range's own first
+	// is REST's.
+	f.pulls[shas[1]] = []PullRef{merged(7, shas[1])}
 	f.graphql = func(w http.ResponseWriter, _ int) bool {
 		fmt.Fprint(w, `{"data":{"repository":{"c0":{"associatedPullRequests":{"nodes":[]}}}},"errors":[{"type":"RATE_LIMITED","message":"API rate limit exceeded for installation ID 1."}]}`)
 		return true
@@ -416,13 +476,17 @@ func TestReadAheadFailedBatchCostsRequestsNotAnswers(t *testing.T) {
 // read are the answers to its first request, whole; the listings failing
 // after them takes nothing back.
 func TestReadAheadFailedListingsKeepTheAssociations(t *testing.T) {
-	f, shas := aheadRange(2)
-	f.pulls[shas[0]] = []PullRef{merged(7, shas[0])}
-	f.pulls[shas[1]] = []PullRef{merged(8, shas[1])}
+	f, shas := aheadRange(3)
+	f.pulls[shas[1]] = []PullRef{merged(7, shas[1])}
+	f.pulls[shas[2]] = []PullRef{merged(8, shas[2])}
 	f.listings = map[int][]Commit{7: {{SHA: oid(0x71), Author: "a"}}, 8: {{SHA: oid(0x81), Author: "a"}}}
 	_, ahead, warned := aheadClients(t, f, "token")
 	ctx := context.Background()
 	ahead.Expect("o", "r", shas)
+	if _, err := ahead.CommitPulls(ctx, "o", "r", shas[0]); err != nil {
+		t.Fatal(err)
+	}
+	f.gets = nil
 	// The second request of the batch — the listings — is the one that fails.
 	f.graphql = func(w http.ResponseWriter, n int) bool {
 		if n == 2 {
@@ -430,7 +494,7 @@ func TestReadAheadFailedListingsKeepTheAssociations(t *testing.T) {
 		}
 		return n == 2
 	}
-	for i, sha := range shas {
+	for i, sha := range shas[1:] {
 		pulls, err := ahead.CommitPulls(ctx, "o", "r", sha)
 		if err != nil || len(pulls) != 1 || pulls[0].Number != 7+i {
 			t.Fatalf("CommitPulls(%s) = %v, %v; want #%d", sha[36:], pulls, err, 7+i)
@@ -451,12 +515,15 @@ func TestReadAheadFailedListingsKeepTheAssociations(t *testing.T) {
 // the request that follows the batch, as itself — a warning about cost
 // beside it would describe a run that is not going on.
 func TestReadAheadInterruptIsNotAWarning(t *testing.T) {
-	f, shas := aheadRange(3)
+	f, shas := aheadRange(4)
 	_, ahead, warned := aheadClients(t, f, "token")
 	ctx, cancel := context.WithCancel(context.Background())
-	cancel()
 	ahead.Expect("o", "r", shas)
-	_, err := ahead.CommitPulls(ctx, "o", "r", shas[0])
+	if _, err := ahead.CommitPulls(ctx, "o", "r", shas[0]); err != nil {
+		t.Fatal(err)
+	}
+	cancel()
+	_, err := ahead.CommitPulls(ctx, "o", "r", shas[1])
 	if !core.IsInterrupted(err) {
 		t.Fatalf("CommitPulls under a canceled context = %v, want the interrupt", err)
 	}
@@ -469,16 +536,21 @@ func TestReadAheadInterruptIsNotAWarning(t *testing.T) {
 // starts over, and a question about a repository that was not announced is
 // the client's own.
 func TestReadAheadServesOneRepository(t *testing.T) {
-	f, shas := aheadRange(3)
+	f, shas := aheadRange(4)
 	_, ahead, _ := aheadClients(t, f, "token")
 	ctx := context.Background()
 	ahead.Expect("o", "r", shas)
-	if _, err := ahead.CommitPulls(ctx, "o", "r", shas[0]); err != nil {
-		t.Fatal(err)
+	for _, sha := range shas[:2] {
+		if _, err := ahead.CommitPulls(ctx, "o", "r", sha); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if len(f.posts) != 1 {
+		t.Fatalf("the second question sent %d batches, want the one that holds the answer asked for below", len(f.posts))
 	}
 	ahead.Expect("o", "other", shas)
 	f.gets = nil
-	if _, err := ahead.CommitPulls(ctx, "o", "r", shas[1]); err != nil {
+	if _, err := ahead.CommitPulls(ctx, "o", "r", shas[2]); err != nil {
 		t.Fatal(err)
 	}
 	if len(f.gets) != 1 {

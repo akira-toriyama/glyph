@@ -13,7 +13,8 @@ package github
 // for field; every other shape, and every question no batch covered, goes
 // out as the request it always was. So the walk reads the same values through
 // the port either way, and a batch that fails costs requests, never an
-// answer.
+// answer. No batch goes out before REST has answered one question of the
+// repository, so a token REST refuses fails the walk at its first commit.
 
 import (
 	"bytes"
@@ -58,6 +59,14 @@ type ReadAhead struct {
 	warnf func(format string, a ...any)
 
 	owner, repo string
+	// readable is set by the first question of this repository the client
+	// answered with its own request. No batch goes out before it. A private
+	// repository answers 403 over REST to a token that may not read its pulls,
+	// and the walk exits 4 on that (DESIGN §6, "`release.yml` declares
+	// `pull-requests: read`"). What GraphQL answers that token is not
+	// measured, and an empty list beside no error would read every commit as
+	// a direct push.
+	readable bool
 	// plan is every sha Expect announced, in the order the questions will
 	// come; at is each one's first position, and read marks the positions a
 	// batch has covered, answered or not.
@@ -90,6 +99,7 @@ func NewReadAhead(c *Client, warnf func(format string, a ...any)) *ReadAhead {
 func (a *ReadAhead) Expect(owner, repo string, shas []string) {
 	if owner != a.owner || repo != a.repo {
 		a.owner, a.repo = owner, repo
+		a.readable = false
 		a.plan, a.read = nil, nil
 		clear(a.at)
 		clear(a.pulls)
@@ -109,16 +119,24 @@ func (a *ReadAhead) Expect(owner, repo string, shas []string) {
 // sha and holds an answer for it. The batch is read here, on the first
 // question it covers. Everything else is the client's own request, with the
 // client's own failures — the 422 IsCommitUnknown reads among them, since a
-// sha GraphQL does not know is never answered from a batch.
+// sha GraphQL does not know is never answered from a batch. The repository's
+// first question is the client's own too, and so is each one after it until
+// the client answers one (readable).
 func (a *ReadAhead) CommitPulls(ctx context.Context, owner, repo, sha string) ([]PullRef, error) {
-	if owner == a.owner && repo == a.repo {
-		if i, announced := a.at[sha]; announced && !a.read[i] {
-			a.batch(ctx, i)
-		}
-		if pulls, ok := a.pulls[sha]; ok {
-			delete(a.pulls, sha)
-			return pulls, nil
-		}
+	if owner != a.owner || repo != a.repo {
+		return a.c.CommitPulls(ctx, owner, repo, sha)
+	}
+	if !a.readable {
+		pulls, err := a.c.CommitPulls(ctx, owner, repo, sha)
+		a.readable = err == nil
+		return pulls, err
+	}
+	if i, announced := a.at[sha]; announced && !a.read[i] {
+		a.batch(ctx, i)
+	}
+	if pulls, ok := a.pulls[sha]; ok {
+		delete(a.pulls, sha)
+		return pulls, nil
 	}
 	return a.c.CommitPulls(ctx, owner, repo, sha)
 }

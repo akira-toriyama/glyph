@@ -159,17 +159,18 @@ func aheadRuns(t *testing.T, routes map[string]string, args ...string) (plain, a
 
 // TestSinceTagReadsAheadWithACredential is the read-ahead wired into the
 // release walk (DESIGN §4, "The walk reads ahead"; mutation row
-// walk-asks-about-its-range-a-commit-at-a-time): over one range — two squash-merged pulls
-// and a direct push — a client with a credential asks GitHub in three
-// requests where one without asks five, and the verdict, the notes and every
-// warning are the same bytes. Unwired, the credentialed run asks the five
-// REST requests and nothing here but the count would say so.
+// walk-asks-about-its-range-a-commit-at-a-time): over one range — a direct
+// push and two squash-merged pulls — a client with a credential asks GitHub
+// in four requests where one without asks five, and the verdict, the notes
+// and every warning are the same bytes. The four are the first question, which
+// is REST's own, and one batch for the rest. Unwired, the credentialed run
+// asks the five REST requests and nothing here but the count would say so.
 func TestSinceTagReadsAheadWithACredential(t *testing.T) {
 	dir, _ := testutil.NewTaggedRepo(t)
-	first := squashCommit(t, dir, "Add a menu", 7)
-	second := squashCommit(t, dir, "Fix the menu", 8)
 	testutil.Commit(t, dir, "akira-toriyama", ":memo:= say what the menu is for")
 	push := testutil.Git(t, dir, "akira-toriyama", "rev-parse", "HEAD")
+	first := squashCommit(t, dir, "Add a menu", 7)
+	second := squashCommit(t, dir, "Fix the menu", 8)
 	elsewhere := strings.Repeat("f", 40) // a fork point no checkout holds: nothing to read back
 	routes := map[string]string{
 		commitPullsPath(first):  apiMerged(7, first),
@@ -186,8 +187,8 @@ func TestSinceTagReadsAheadWithACredential(t *testing.T) {
 		if len(plain.seen) != 5 {
 			t.Errorf("%v without a credential asked %q, want the five REST requests", args, plain.seen)
 		}
-		if want := []string{"POST /graphql", "POST /graphql", "POST /graphql"}; !slices.Equal(ahead.seen, want) {
-			t.Errorf("%v with a credential asked %q, want one batch: associations, listings, parents", args, ahead.seen)
+		if want := []string{"GET " + commitPullsPath(push), "POST /graphql", "POST /graphql", "POST /graphql"}; !slices.Equal(ahead.seen, want) {
+			t.Errorf("%v with a credential asked %q, want the first question and one batch: associations, listings, parents", args, ahead.seen)
 		}
 	}
 }
@@ -197,8 +198,9 @@ func TestSinceTagReadsAheadWithACredential(t *testing.T) {
 // them share a batch (mutation row
 // read-back-asks-about-its-window-a-commit-at-a-time). The
 // range is TestSinceTagReadBackAsksOnlyAboutWhatTheForkMissed's — #2 forked
-// two commits behind v1.0.0, one of them #1's squash — and the one request
-// left is #1's listing, a single question.
+// two commits behind v1.0.0, one of them #1's squash — behind a direct push,
+// the first question, which is REST's own. The one request left in the
+// read-back is #1's listing, a single question.
 func TestSinceTagReadBackReadsAheadWithACredential(t *testing.T) {
 	dir, _ := testutil.NewTaggedRepo(t)
 	testutil.Commit(t, dir, "akira-toriyama", ":memo:= land something under the fork")
@@ -207,12 +209,15 @@ func TestSinceTagReadBackReadsAheadWithACredential(t *testing.T) {
 	testutil.Commit(t, dir, "dependabot[bot]", ":robot:= sync a file")
 	testutil.Git(t, dir, "akira-toriyama", "tag", "v1.0.0")
 	bot := testutil.Git(t, dir, "akira-toriyama", "rev-parse", "HEAD")
+	testutil.Commit(t, dir, "akira-toriyama", ":memo:= say what the api is for")
+	doc := testutil.Git(t, dir, "akira-toriyama", "rev-parse", "HEAD")
 	s2 := squashCommit(t, dir, "Follow up on the api", 2)
 	s3 := squashCommit(t, dir, "Follow up again", 3)
 	routes := map[string]string{
 		commitPullsPath(s1):  apiMerged(1, s1),
 		pullCommitsPath(1):   apiListing(apiCommitOn(stackedA1, ":sparkles:^ add a thing", fork)),
 		commitPullsPath(bot): `[]`,
+		commitPullsPath(doc): `[]`,
 		commitPullsPath(s2):  apiMerged(2, s2),
 		pullCommitsPath(2):   apiListing(apiCommitOn(stackedA1, ":sparkles:^ add a thing", fork), apiCommitOn(stackedB1, ":bug:~ fix a thing", stackedA1)),
 		commitPullsPath(s3):  apiMerged(3, s3),
@@ -221,11 +226,12 @@ func TestSinceTagReadBackReadsAheadWithACredential(t *testing.T) {
 	t.Chdir(dir)
 
 	plain, ahead := aheadRuns(t, routes, "bump", "--since-tag=v1.0.0", "--json")
-	if len(plain.seen) != 7 {
-		t.Errorf("without a credential the walk asked %q, want seven REST requests: the range's four and the read-back's three", plain.seen)
+	if len(plain.seen) != 8 {
+		t.Errorf("without a credential the walk asked %q, want eight REST requests: the range's five and the read-back's three", plain.seen)
 	}
 	want := []string{
-		"POST /graphql", "POST /graphql", "POST /graphql", // the range: associations, listings, parents
+		"GET " + commitPullsPath(doc),                     // the first question
+		"POST /graphql", "POST /graphql", "POST /graphql", // the rest of the range: associations, listings, parents
 		"POST /graphql",             // the read-back: the associations of #1's squash and the bot's commit
 		"GET " + pullCommitsPath(1), // one pull to list is one request either way
 	}

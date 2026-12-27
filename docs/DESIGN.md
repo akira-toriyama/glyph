@@ -2044,10 +2044,12 @@ walk over `v0.2.0..v0.3.0`, 390 commits, took 715 requests and 274 s: 393
 `commits/{sha}/pulls` and 322 `pulls/{N}/commits` (measured 2026-12-27 through
 a recording stand-in for the API). On that day dotfiles' workflows reached the
 token's limit repeatedly, and the required checks that share the token failed
-with the walk. Read ahead, the same walk takes 19 requests and 30 s. `bump`,
-`notes`, `release --dry-run` and `preview --pr` over that range print the same
-bytes on stdout and on stderr both ways, at 715 and 19, 715 and 19, 716 and 20,
-and 727 and 24 requests (measured the same day).
+with the walk. Read ahead, the same walk takes 21 requests and 33 s: 19 over
+GraphQL, and two over REST for the range's first commit ("REST answers a
+repository's first question" below). With every question read ahead, the first
+one included, `bump`, `notes`, `release --dry-run` and `preview --pr` over that
+range printed the same bytes on stdout and on stderr both ways, at 715 and 19,
+715 and 19, 716 and 20, and 727 and 24 requests (measured the same day).
 `TestSinceTagReadsAheadWithACredential` holds the two readings to one answer on
 a small range.
 
@@ -2056,7 +2058,8 @@ Under a workflow's own token the result is the same. Over glyph-livefire's
 with the read-ahead and without it. GitHub's `rate_limit` rose by 107 and 106
 REST requests for the two walks without it, and by 1 REST request and 1 to 2
 GraphQL points for each walk with it (glyph-livefire#310, run 52112248055,
-re-run while no other run was in progress, 2026-12-27). A job that held
+re-run while no other run was in progress, 2026-12-27; that binary read the
+first question ahead too). A job that held
 `contents: read` alone printed the same verdict and no batch failed, so on a
 public repository the read-ahead needs no permission the walk did not have.
 `e2e-v2.yml` at the same commit is green, with no failed batch in its log (run
@@ -2126,6 +2129,28 @@ Nothing is read ahead without a token: GraphQL's anonymous rate limit is 0, a
 repository anonymously (`TestReadAheadNeedsACredential`, mutation row
 `read-ahead-asks-graphql-without-a-credential`). A single question is not read
 ahead either, because it is one request both ways.
+
+**REST answers a repository's first question, and no batch goes out before it
+has.** (t-6bmn, 2026-12-27; `TestReadAheadLeavesTheFirstQuestionToREST`,
+mutation row `read-ahead-asks-graphql-for-a-token-rest-refuses`) A private
+repository answers `GET /commits/{sha}/pulls` with 403 to a token without
+`pull-requests: read`, and the walk exits 4 at its first commit (§6,
+"`release.yml` declares `pull-requests: read`, and every caller grants it").
+What GraphQL answers that token is not measured: glyph-livefire is public, and
+there a job that held `contents: read` alone read every pull over both APIs. An
+`errors` entry would fail the batch and leave the 403 to REST. An empty list
+with no error would read every commit as a direct push, and a run that exits 4
+would release from the squash subjects instead. So the reader sends its own
+REST request for each question until one is answered, and a batch goes out only
+after that. A token that REST refuses fails the walk at the first commit, and
+every batch is read with a token that has read a pull list over REST. The price
+is that request, and one more when the first commit is a merge point, because
+no batch lists its pull. Those two are the REST requests among dotfiles' 21.
+`notes` over that range printed 22,791 bytes with the rule, the size it printed
+without it. Over glyph-livefire's `v2.0.0..main`, 105 commits, `bump --json`
+and `notes` printed the same bytes on stdout and on stderr from `main`'s binary
+and from this one, at 168 requests and 10 (both measured 2026-12-27 through a
+recording stand-in for the API).
 
 **Rejected: keeping answers between runs, and reading parents inside the
 listing.** A cache of resolved pulls — an Actions cache, a file on a branch —
@@ -4744,7 +4769,7 @@ everything behind that tag: a lookup per merge point, a listing per resolved
 pull, and under packages a file read per squash-arm inner commit placed by its
 files — about two requests per commit where the commits are squash-merged pulls
 and the run holds no token, and about five per hundred commits where it holds
-one (19 for dotfiles' 390; §4, "The walk reads ahead"), the file reads apart.
+one (21 for dotfiles' 390; §4, "The walk reads ahead"), the file reads apart.
 Measured the same day: on the stand-in API a line tagged 251 commits back took a
 bare `bump --since-tag` to 251 lookups for one commit on any line, and
 google-cloud-go's union over the lines a 2026-09-13 survey declared started at
@@ -4780,7 +4805,7 @@ eight release runs and six preview runs were green, and canon's latest failed
 release (run 36527828384) was a 403 on a `PATCH`, not the rate limit — and the
 range was growing, 37 commits in the 30 days before. On 2026-12-27 the range
 was 390 commits, one walk took 715 requests (measured), and dotfiles' workflows
-reached the limit. The walk reads ahead for that cost: 19 requests over the
+reached the limit. The walk reads ahead for that cost: 21 requests over the
 same range (§4, "The walk reads ahead"). A line whose draft is never published
 adds every commit to every walk,
 which is t-354v's untagged-arm cost, delayed; the remedy is publishing.
