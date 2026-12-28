@@ -602,9 +602,10 @@ func awaitsBlock(s string, prose func(lo, hi int) bool) bool {
 // again with the first pass's fences in place, and a byte counts as inside one
 // only where both readings put it there. The bare reading alone believes a span
 // the finished line does not form, and a tag in it is live. The finished reading
-// alone would be exact but for a heading, which ends its paragraph at GitHub and
-// not in paragraphBreak: a run in the heading then pairs across the line that
-// became text, where the bare reading had stopped. Both shapes are rows of
+// alone pairs a run across the line that became text even where GitHub ended the
+// run's block above it, which paragraphBreak does not see for a heading or for a
+// list item's code block ("- ````" with no indented line behind it); the bare
+// reading had stopped there. The first shape and the heading are rows of
 // TestAFenceOnATemplatesFenceLineRereadsTheParagraph. live is Line.Mention's
 // ranges in s, which the fence leaves alone.
 func spansBehindOpeners(s string, prose func(lo, hi int) bool, live ...[2]int) []bool {
