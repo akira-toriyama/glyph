@@ -1,6 +1,7 @@
 package workflows
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -203,6 +204,28 @@ func TestCheckScriptRunsEveryGateUnderGoModsToolchain(t *testing.T) {
 			t.Errorf("go ran with nothing to say which Go CI runs: %v", calls)
 		}
 	})
+}
+
+// TestCheckScriptNamesTheMissingToolsBeforeTheFirstGate: a tool looked for at the
+// gate that runs it is found missing only after the gates ahead of it. A Mac without
+// golangci-lint learned that after about 75 minutes of tests and ledger rows
+// (2026-12-28; t-3ht6).
+func TestCheckScriptNamesTheMissingToolsBeforeTheFirstGate(t *testing.T) {
+	for _, tools := range [][]string{{"golangci-lint"}, {"jq"}, {"golangci-lint", "jq"}} {
+		t.Run(strings.Join(tools, " and "), func(t *testing.T) {
+			f := newCheckFixture(t)
+			f.without(tools...)
+
+			run := f.run()
+			f.refused(run, "not on PATH: "+strings.Join(tools, ", ")+".")
+			if !strings.Contains(run.stderr, "nix develop -c sh scripts/check.sh") {
+				t.Errorf("the refusal does not say how to get what is missing\n%s", run)
+			}
+			if calls := recordedCalls(t, f.goLog); calls != nil {
+				t.Errorf("go ran ahead of the refusal, want nothing before it: %v", calls)
+			}
+		})
+	}
 }
 
 // executableStatements drops comment lines and joins backslash continuations, so a
@@ -537,6 +560,7 @@ func newCheckFixture(t *testing.T) *checkFixture {
   exit 0
 fi
 `+recordArgv(f.lintLog))
+	writeStub(t, f.stubs, "jq", "exit 0\n")
 
 	f.env = []string{
 		"PATH=" + f.stubs + string(os.PathListSeparator) + os.Getenv("PATH"),
@@ -567,6 +591,35 @@ case "$1" in
   tool) `+cover+` ;;
 esac
 `)
+}
+
+// without takes tools off the script's PATH: their stubs, and the host's own
+// copies. A PATH entry holds many tools, so what the host has is linked into one
+// directory without them, the first entry that names a tool winning as it does on
+// PATH.
+func (f *checkFixture) without(tools ...string) {
+	f.t.Helper()
+	host := f.t.TempDir()
+	for _, dir := range filepath.SplitList(os.Getenv("PATH")) {
+		entries, err := os.ReadDir(dir)
+		if err != nil {
+			continue // a PATH can name a directory that is not there
+		}
+		for _, e := range entries {
+			if slices.Contains(tools, e.Name()) {
+				continue
+			}
+			if err := os.Symlink(filepath.Join(dir, e.Name()), filepath.Join(host, e.Name())); err != nil && !errors.Is(err, os.ErrExist) {
+				f.t.Fatal(err)
+			}
+		}
+	}
+	for _, tool := range tools {
+		if err := os.Remove(filepath.Join(f.stubs, tool)); err != nil {
+			f.t.Fatal(err)
+		}
+	}
+	f.env = append(f.env, "PATH="+f.stubs+string(os.PathListSeparator)+host)
 }
 
 func (f *checkFixture) git(args ...string) string {
