@@ -141,7 +141,9 @@ import (
 // stops a caller from escaping twice. The fixed point is structural rather than
 // lucky: the fence puts a backtick immediately in front of the at-sign, and a
 // backtick in front of an at-sign is not a mention (GitHub agrees — see the
-// probe table above), so the second pass has nothing left to match.
+// probe table above), so escaping again has nothing left to match. Where the
+// fence itself moves a code span, escapeMentionsSkipping reads the line again
+// before it returns.
 // escapeMentions is the no-exemption arm, kept here because production always
 // goes through compose with Line.Mention's live ranges — the tests are the one
 // caller that wants the bare wrapper.
@@ -278,6 +280,21 @@ func TestEscapeMentions(t *testing.T) {
 		// literal text at GitHub and the mention inside it is live. glyph
 		// reproduces the memo and fences it.
 		{"a span the memo dissolves is not trusted", "`` `a` `x @octocat y`", "`` `a` `x ```@octocat``` y`"},
+
+		// A fence written on a line that opened a code fence makes that line text,
+		// and the paragraph above runs on into it. The runs then pair across the
+		// line ending, and an at-sign the first reading shielded with a literal
+		// backtick stands behind a span's closer: "a ```\n```@octocat now
+		// ````@bob````" renders a live @octocat, which GitHub had read as the
+		// fence's info string (measured 2026-12-28, as is each want here: inert).
+		{"a fence turns a code fence's line into text", "a ```\n```@octocat now @bob", "a ```\n``` `````@octocat````` now ````@bob````"},
+		{"and does at a bare CR", "a ```\r```@octocat now @bob", "a ```\r``` `````@octocat````` now ````@bob````"},
+		{"and moves a span on the lines behind it", "a ` b\n``` @bob\n`@octocat", "a ` b\n``` ````@bob````\n` `````@octocat`````"},
+		// No fence is written on these two, so the line opens its code block still:
+		// the backtick shields the one, and a later run covers the other.
+		{"a code fence's line with no fence written on it stays one", "a ```\n```@octocat", "a ```\n```@octocat"},
+		{"nor on one a later run closes", "a\n``` @octocat\nb ``` c", "a\n``` @octocat\nb ``` c"},
+		{"a tilde fence keeps its line whatever is written on it", "a ~~~\n~~~@octocat now @bob", "a ~~~\n~~~`@octocat` now `@bob`"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

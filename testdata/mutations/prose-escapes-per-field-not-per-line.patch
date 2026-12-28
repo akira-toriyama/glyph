@@ -1,11 +1,12 @@
 diff --git a/internal/markdown/compose.go b/internal/markdown/compose.go
-index 6982de6..823f0ef 100644
+index 95cb06f..c20e7ad 100644
 --- a/internal/markdown/compose.go
 +++ b/internal/markdown/compose.go
-@@ -160,5 +160,14 @@ func (l *Line) String() string {
- 	// Prose is flattened but raw here, and that is enough: the spans of this string
- 	// are the spans of the escaped line (escape.go, WHY ONE PASS IS ENOUGH).
--	inSpan := spansBehindOpeners(assembled, prose)
+@@ -169,7 +169,16 @@ func (l *Line) String() string {
+ 	// see. Prose is flattened but raw here, and that is enough: the spans of this
+ 	// string, read as spansBehindOpeners reads it, are the spans of the escaped
+ 	// line (escape.go, WHY ONE PASS IS ENOUGH).
+-	inSpan := spansBehindOpeners(assembled, prose, live...)
 +	inSpan := make([]bool, len(assembled))
 +	base := 0
 +	for _, p := range l.parts {
@@ -17,4 +18,5 @@ index 6982de6..823f0ef 100644
 +		base += len(p.s)
 +	}
  
- 	escaped, pos := escapeProseLine(assembled, inSpan, prose, value)
+ 	// A handle carries none of the bytes escapeProseLine rewrites, so its own
+ 	// bytes are untouched; only its OFFSET moves.

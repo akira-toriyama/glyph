@@ -1,0 +1,18 @@
+diff --git a/internal/markdown/escape.go b/internal/markdown/escape.go
+index 5ad8367..9a1016e 100644
+--- a/internal/markdown/escape.go
++++ b/internal/markdown/escape.go
+@@ -619,11 +619,10 @@ func spansBehindOpeners(s string, prose func(lo, hi int) bool, live ...[2]int) [
+ 		b.WriteByte(s[i])
+ 	}
+ 	line := b.String()
+-	fenced, fencedPos := fencePass(line, moved(live, pos))
+-	before, after := spanBytes(line), spanBytes(fenced)
++	before := spanBytes(line)
+ 	inSpan := make([]bool, len(s))
+ 	for i, at := range pos {
+-		inSpan[i] = before[at] && after[fencedPos[at]]
++		inSpan[i] = before[at]
+ 	}
+ 	return inSpan
+ }

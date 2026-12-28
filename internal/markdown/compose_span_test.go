@@ -86,6 +86,50 @@ func TestStringIsAFixedPointAcrossFields(t *testing.T) {
 	}
 }
 
+// TestAFenceOnATemplatesFenceLineRereadsTheParagraph pins both passes on a
+// template line that opens a backtick code fence and carries a mention. The
+// mention's fence makes the line text, so the paragraph above runs on into it and
+// the spans are not the ones the bare line shows. The mention pass must read the
+// line again, or a handle behind the template's run is live; the prose escape must
+// skip only what is a span in both readings, or a value's markup is. Measured
+// 2026-12-28 by POST /markdown (mode gfm): with the reading each row names left
+// out, the row renders a live @octocat, <kbd> or link; what is wanted here
+// renders none.
+func TestAFenceOnATemplatesFenceLineRereadsTheParagraph(t *testing.T) {
+	for _, c := range []struct{ name, head, subject, tail, want string }{
+		{"the fence reads the line once: a mention", "- a ```\n```", "@octocat now @bob", "",
+			"- a ```\n``` `````@octocat````` now ````@bob````"},
+		{"the escape skips the bare line's span: a tag", "- a ` b\n``` @bob\nx ` ", "<kbd>k</kbd>", " ` y",
+			"- a ` b\n``` ````@bob````\nx ` \\<kbd>k\\</kbd> ` y"},
+		{"the escape skips the bare line's span: a link", "- a ` b\n``` @bob\nx ` ", "[c](https://evil.example)", " ` y",
+			"- a ` b\n``` ````@bob````\nx ` \\[c](https\\://evil.example) ` y"},
+		{"the escape skips a span a heading ends at GitHub: a tag", "- # a ` b\n``` @bob\nx ", "<kbd>k</kbd>", " ` y",
+			"- # a ` b\n``` ````@bob````\nx \\<kbd>k\\</kbd> ` y"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			var l Line
+			l.Raw(c.head)
+			l.Prose(c.subject)
+			l.Raw(c.tail)
+			if got := l.String(); got != c.want {
+				t.Errorf("got %q, want %q", got, c.want)
+			}
+		})
+	}
+
+	// The exemption is found again behind the fences the first reading wrote.
+	t.Run("a live credit stays live behind it", func(t *testing.T) {
+		var l Line
+		l.Raw("- a ```\n```")
+		l.Prose("@octocat now @bob")
+		l.Raw(" by @")
+		l.Mention("alice", "Alice")
+		if got, want := l.String(), "- a ```\n``` `````@octocat````` now ````@bob```` by @alice"; got != want {
+			t.Errorf("got %q, want %q", got, want)
+		}
+	})
+}
+
 // FuzzLineProseNeverLeavesATriggerLive states the line-level invariant without
 // escape_test.go's no-backtick premise, because the defect it guards REQUIRES a
 // backtick: the premise that makes rule 3 honest for one string would exclude

@@ -1,0 +1,2 @@
+go test fuzz v1
+string("\xc0@0`\xfe\x80\r```&\xb2@0K0@\xc0@0K0A\xc0\xc0\r`@0")

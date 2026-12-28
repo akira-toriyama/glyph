@@ -840,7 +840,9 @@ fence is as long as the input demands â€” `longest authored backtick run + 1` â€
 because a single inserted backtick is *syntax* that pairs with the author's, which
 fused a run of the author's words into a code span and pushed the mention back
 out into prose (t-fbg3). A separating space is written where the fence would
-otherwise touch a byte that consumes it. Left raw, such a token silently lists a
+otherwise touch a byte that consumes it. The fence reads the line twice, because on
+a template's line that opens a code fence its own backtick changes how the
+paragraph pairs. Left raw, such a token silently lists a
 stranger under a release's Contributors and, in a PR comment, **notifies** them
 (t-hykw). `internal/markdown/markdown.go: escapeMentionsSkipping, mention,
 longestBacktickRun`

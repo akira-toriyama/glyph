@@ -1,13 +1,13 @@
 diff --git a/internal/markdown/escape.go b/internal/markdown/escape.go
-index d989098..9b53a49 100644
+index 5ad8367..9a1a1b9 100644
 --- a/internal/markdown/escape.go
 +++ b/internal/markdown/escape.go
-@@ -525,7 +525,7 @@ func awaitsBlock(s string, prose func(lo, hi int) bool) bool {
- // paragraph at the second fence either way, and the map is still read here for
- // the openers it does not.
- func spansBehindOpeners(s string, prose func(lo, hi int) bool) []bool {
+@@ -608,7 +608,7 @@ func awaitsBlock(s string, prose func(lo, hi int) bool) bool {
+ // TestAFenceOnATemplatesFenceLineRereadsTheParagraph. live is Line.Mention's
+ // ranges in s, which the fence leaves alone.
+ func spansBehindOpeners(s string, prose func(lo, hi int) bool, live ...[2]int) []bool {
 -	opens := blockOpeners(s, prose)
 +	opens := map[int]bool{}
  	var b strings.Builder
- 	from := make([]int, 0, len(s)+len(opens))
+ 	pos := make([]int, len(s))
  	for i := 0; i < len(s); i++ {
