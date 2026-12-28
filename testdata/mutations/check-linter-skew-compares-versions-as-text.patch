@@ -1,0 +1,13 @@
+diff --git a/scripts/check.sh b/scripts/check.sh
+index 83ebad4..7c448d5 100755
+--- a/scripts/check.sh
++++ b/scripts/check.sh
+@@ -559,7 +559,7 @@ elif [ -z "$got_lint" ]; then
+   LINT_SKEW="golangci-lint: could not read the LOCAL version, so this run cannot say it matched CI"
+ elif [ "$want_lint" != "$got_lint" ]; then
+   # Numbers field by field: as text, 2.6.2 comes after 2.12.2.
+-  if [ "$(printf '%s\n' "$want_lint" "$got_lint" | sort -t. -k1,1n -k2,2n -k3,3n | tail -1)" = "$want_lint" ]; then
++  if [ "$(printf '%s\n' "$want_lint" "$got_lint" | sort | tail -1)" = "$want_lint" ]; then
+     LINT_SKEW="golangci-lint v$got_lint here vs v$want_lint in CI — findings only the newer one has are invisible to this run"
+   else
+     LINT_SKEW="golangci-lint v$got_lint here vs v$want_lint in CI — findings only the newer one has stop this run and never show in CI"
