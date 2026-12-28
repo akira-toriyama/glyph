@@ -3124,9 +3124,9 @@ the tag there. A caller cannot close this itself — GitHub offers no way to
 restrict which ref a `workflow_dispatch` runs from — and it is not hypothetical
 plumbing: repositories hand-copy the release step instead of calling glyph's
 reusable — six on 2026-10-26: `canon`, `dotfiles`, `sill`, `swift-toml-edit`,
-`zmk-vfx-beacon`, `zmk-hid-host` — so the binary is the only layer that reaches
-them. The escapes are `--dry-run` and re-running from the default branch, and
-both are named in the refusal.
+`zmk-vfx-beacon` and a private firmware repository — so the binary is the only
+layer that reaches them. The escapes are `--dry-run` and re-running from the
+default branch, and both are named in the refusal.
 
 **The caller's own input is judged before the release ref guard.** The caller's
 own input is judged before the guard: a malformed `--since-tag`, a
@@ -6495,9 +6495,10 @@ of a caller's reach.
 
 **`release.yml` declines an `assets` input and a `release-id` output.** An
 `assets` input — files a caller built elsewhere in the run, attached by the
-reusable — was requested (zmk-hid-host, 2026-09-10: a Zephyr firmware build that
-fits neither `app` nor `binary`) and declined; the shape for it is the follow-up
-job README "Getting started" shows, over the `next` output. Three reasons. The
+reusable — was requested (a private firmware repository, 2026-09-10: a Zephyr
+firmware build that fits neither `app` nor `binary`) and declined; the shape for
+it is the follow-up job README "Getting started" shows, over the `next` output.
+Three reasons. The
 reusable upserts BEFORE it builds, on purpose: a red build leaves the draft's
 asset one merge stale and its notes current, and nothing ships without a human
 anyway; an input fed by a `needs:` build job inverts that — a red build means
@@ -6520,9 +6521,9 @@ one answers 403, and `glyph release` exits 4 on the first commit. A caller's
 own grant is not enough, because a reusable can only downgrade the caller's
 token. Under a `release.yml` that declared `contents: write` and nothing else,
 as v7.0.0's does, a private caller that granted `pull-requests: read` on its
-own ran with a token of `Contents: write` and `Metadata: read` (zmk-hid-host
-run 34456351039 at v3.2.0, 2026-09-10; a private scratch repository at
-v7.0.0, 2026-12-01). With
+own ran with a token of `Contents: write` and `Metadata: read` (a private
+firmware repository's run 34456351039 at v3.2.0, 2026-09-10; a private scratch
+repository at v7.0.0, 2026-12-01). With
 `pull-requests: read` declared, the same caller's token carries
 `PullRequests: read` and the walk reads a squash-merged pull's commits
 (the private scratch repository, 2026-12-01;

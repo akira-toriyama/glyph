@@ -12,8 +12,9 @@ import (
 // alone: a reusable can only downgrade the caller's token, so under a
 // release.yml that declared contents: write and nothing else, a private caller
 // that granted it on its own ran with Contents: write and Metadata: read, and
-// glyph exited 4 on the first commit (zmk-hid-host run 34456351039 at v3.2.0,
-// 2026-09-10; a private scratch repository at v7.0.0, 2026-12-01).
+// glyph exited 4 on the first commit (a private firmware repository's run
+// 34456351039 at v3.2.0, 2026-09-10; a private scratch repository at v7.0.0,
+// 2026-12-01).
 //
 // No run in this repository or in a harness goes red without the line: a
 // public repository answers the two requests to any token, and every harness
