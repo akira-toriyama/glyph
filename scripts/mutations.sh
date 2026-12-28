@@ -114,7 +114,7 @@ if [ -n "$SINCE" ] && ! SINCE_BASE=$(git merge-base "$SINCE" HEAD 2>/dev/null); 
   exit 2
 fi
 
-TMP=$(mktemp -d)
+TMP=$(mktemp -d "${TMPDIR:-/tmp}/mutations.XXXXXX")
 PIDS=''
 cleanup() {
   # shellcheck disable=SC2086 # PIDS is a space-separated list

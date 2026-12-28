@@ -132,7 +132,7 @@ cd "$(dirname "$0")/.."
 # fleet-preflight.sh is handed its candidate at: a smoke build there replaced a
 # candidate mid-preflight with an unstamped binary (2026-09-10). A signal
 # cleans up and re-raises (scripts/lib/trap.sh says why).
-WORK="$(mktemp -d)"
+WORK="$(mktemp -d "${TMPDIR:-/tmp}/check.XXXXXX")"
 cleanup() {
   rm -rf "$WORK"
 }
