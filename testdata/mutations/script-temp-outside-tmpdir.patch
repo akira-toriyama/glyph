@@ -1,0 +1,13 @@
+diff --git a/scripts/mutations.sh b/scripts/mutations.sh
+index fac43c8..5b9aa8c 100755
+--- a/scripts/mutations.sh
++++ b/scripts/mutations.sh
+@@ -114,7 +114,7 @@ if [ -n "$SINCE" ] && ! SINCE_BASE=$(git merge-base "$SINCE" HEAD 2>/dev/null);
+   exit 2
+ fi
+ 
+-TMP=$(mktemp -d "${TMPDIR:-/tmp}/mutations.XXXXXX")
++TMP=$(mktemp -d)
+ PIDS=''
+ cleanup() {
+   # shellcheck disable=SC2086 # PIDS is a space-separated list

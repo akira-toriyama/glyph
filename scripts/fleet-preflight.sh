@@ -198,7 +198,7 @@ if ! command -v jq >/dev/null 2>&1; then
   exit 1
 fi
 
-WORK="$(mktemp -d)"
+WORK="$(mktemp -d "${TMPDIR:-/tmp}/fleet-preflight.XXXXXX")"
 BASELINE_WT=''
 # `[ -n "$X" ] && cmd` was wrong here: it is an AND-OR list whose LAST command is
 # the git, so under `set -e` a worktree that will not remove aborts cleanup before

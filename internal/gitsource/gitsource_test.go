@@ -760,7 +760,7 @@ func TestNamesCommitSeesAnUnopenableObjectGitIsSilentAbout(t *testing.T) {
 	bin := t.TempDir()
 	// Run the real git, drop the error: lines from cat-file's stderr, exit as
 	// it did.
-	wrapper := "#!/bin/sh\ncase \"$*\" in *cat-file*) err=$(mktemp); " + realGit + " \"$@\" 2>\"$err\"; rc=$?; grep -v '^error:' \"$err\" >&2; rm -f \"$err\"; exit $rc;; esac\nexec " + realGit + " \"$@\"\n"
+	wrapper := "#!/bin/sh\ncase \"$*\" in *cat-file*) err=$(mktemp \"${TMPDIR:-/tmp}/cat-file.XXXXXX\"); " + realGit + " \"$@\" 2>\"$err\"; rc=$?; grep -v '^error:' \"$err\" >&2; rm -f \"$err\"; exit $rc;; esac\nexec " + realGit + " \"$@\"\n"
 	if err := os.WriteFile(filepath.Join(bin, "git"), []byte(wrapper), 0o700); err != nil { //nolint:gosec // a wrapper git must be executable
 		t.Fatal(err)
 	}
