@@ -55,7 +55,7 @@
           # the Go CI and the release build with, fetches and runs that one, and a
           # newer pkgs.go runs itself. scripts/check.sh sets GOTOOLCHAIN to run
           # under CI's. Not a pinned go_1_xx — nixpkgs removes EOL versions.
-          packages = [ pkgs.go pkgs.golangci-lint pkgs.goreleaser ];
+          packages = [ pkgs.go pkgs.golangci-lint pkgs.goreleaser pkgs.jq ];
         };
       });
 }

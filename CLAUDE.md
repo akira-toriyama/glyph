@@ -71,8 +71,8 @@ gate が判定に見えることは無い。
   これを呼び出さないので、ここで名指している）。エラーが無いことではなく、最後の行を読む:
   `✓ N/N mirrored gates passed — NOT mirrored: …`（実行されなかった gate があるとこの行が出ない理由は、check.sh の
   header にある）。
-  - 足りないツールと govulncheck: 何がそれぞれを用意するかは、check.sh の golangci-lint の拒否の文言と、go-vuln の
-    コメントにある。govulncheck は `@latest` で取得するので、実行にはネットワークが要る。
+  - 足りないツールと govulncheck: 何がそれぞれを用意するかは、check.sh が最初の gate の前に出す拒否の文言と、
+    go-vuln のコメントにある。govulncheck は `@latest` で取得するので、実行にはネットワークが要る。
   - 同時に実行するときは、それぞれに自分の `GOLANGCI_LINT_CACHE` だけでなく、自分の `TMPDIR` も要る。golangci-lint の
     実行の lock は `TMPDIR` にあるので、それを共有する 2 つの実行は、片方が `parallel golangci-lint is running` で
     失敗する。

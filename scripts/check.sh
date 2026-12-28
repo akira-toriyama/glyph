@@ -264,6 +264,23 @@ if [ -n "$(git status --porcelain)" ]; then
   fi
 fi
 
+# The tools that a gate far down runs, looked for before the first gate. A CI gate
+# whose tool is missing is a FAILURE and not a skip: a `command -v` guard that prints
+# "skipped" and lets the run finish with its success line reports a gate that never
+# ran, and nothing says so. Refused at its own gate, a missing golangci-lint cost
+# about 75 minutes of tests and ledger rows first (2026-12-28). golangci-lint is the
+# lint gates'; jq is go-deadcode.sh's, and the tests that execute a workflow's steps
+# need it too. govulncheck and deadcode are not here, because `go` builds both.
+absent=''
+for tool in golangci-lint jq; do
+  command -v "$tool" >/dev/null 2>&1 || absent="${absent:+$absent, }$tool"
+done
+if [ -n "$absent" ]; then
+  echo "✗ not on PATH: $absent. A gate below needs what is missing, so this run could not claim a green CI." >&2
+  echo "  \`nix develop -c sh scripts/check.sh\` supplies it (flake.nix's devShell), or install it." >&2
+  exit 1
+fi
+
 # Every gate below runs under the Go this names (the header says why it is set).
 # GOROOT is cleared with it: a version manager exports its own Go's, `go` replaces
 # that only when it switches toolchains, and an installed Go that already is
@@ -519,91 +536,82 @@ BASE_SHA="$(git rev-parse origin/main)" HEAD_SHA="$CI_HEAD" \
   GOROOT="$BITE_GOROOT" PATH="$BITE_GOROOT/bin:$PATH" bash "$BITE"
 ran bite
 
-# A CI gate whose tool is missing is a FAILURE and not a skip: a `command -v`
-# guard that prints "skipped" and lets the run finish with its success line
-# reports a gate that never ran, and nothing says so.
-if command -v golangci-lint >/dev/null 2>&1; then
-  echo "→ golangci-lint"
-  # Running the gate is not the same as running CI'S gate. go-ci.yml pins the
-  # version it installs; `nix develop` supplies whatever nixpkgs currently has,
-  # and the two drift apart silently because a linter that gains an analyzer
-  # gains it in a minor release. Measured 2026-08-02: local v2.6.2 against CI's
-  # v2.12.2, six minors apart — `modernize`'s stringscut exists in one and not
-  # the other, so this script printed 12/12 and the pull request went red on a
-  # finding it could not have produced.
-  #
-  # Reported, not fatal: failing here would make the script unusable until the
-  # flake is bumped, and an unusable check is how people stop running it. It
-  # goes in the FINAL LINE instead, next to ALLOW_DIRTY, on the same principle —
-  # the ✓ line is what gets read, so the ✓ line is where a weakened claim has to
-  # appear.
-  LINT_SKEW=""
-  want_lint="$(sed -n "/golangci-lint-version:/,/default:/s/.*default:[[:space:]]*'v\{0,1\}\([0-9][0-9.]*\)'.*/\1/p" "$GO_CI" 2>/dev/null | head -1)"
-  got_lint="$(golangci-lint --version 2>/dev/null | sed -n 's/.*version[[:space:]]*v\{0,1\}\([0-9][0-9.]*\).*/\1/p' | head -1)"
-  if [ -z "$want_lint" ]; then
-    LINT_SKEW="golangci-lint: could not read the version go-ci.yml pins, so this run cannot say it matched CI"
-  elif [ -z "$got_lint" ]; then
-    LINT_SKEW="golangci-lint: could not read the LOCAL version, so this run cannot say it matched CI"
-  elif [ "$want_lint" != "$got_lint" ]; then
-    LINT_SKEW="golangci-lint v$got_lint here vs v$want_lint in CI — findings only the newer one has are invisible to this run"
-  fi
-  # The fleet's floor, as go-ci.yml at the pin hands it to the action: defined once
-  # as the job's LINT_FLOOR, passed as `args: --enable=${{ env.LINT_FLOOR }}`.
-  # `--enable` adds its linters to whatever .golangci.yml lists, so a bare `run`
-  # judges with the repo's list alone and a linter the config leaves out is a
-  # finding only CI sees (measured with misspell, 2026-11-04). Args of any other
-  # shape end the run: this mirrors one command, and a guess at another is the
-  # green-here-red-there this script exists to refuse.
-  lint_floor="$(sed -n 's/^[[:space:]]*LINT_FLOOR:[[:space:]]*//p' "$GO_CI" | head -1)"
-  lint_args="$(sed -n '/golangci-lint-action@/,/args:/s/^[[:space:]]*args:[[:space:]]*//p' "$GO_CI")"
-  # shellcheck disable=SC2016 # the expression is go-ci.yml's text, not this shell's
-  if [ -z "$lint_floor" ] || [ "$lint_args" != '--enable=${{ env.LINT_FLOOR }}' ]; then
-    echo "  ✗ go-ci.yml at the hub's pin no longer lints with --enable=\$LINT_FLOOR (args: ${lint_args:-none}; LINT_FLOOR: ${lint_floor:-none}), the one command this gate mirrors — re-derive it from go-ci.yml's golangci-lint step." >&2
-    exit 1
-  fi
-  # The floor check go-ci.yml runs after the lint: `--enable` cannot hold a linter
-  # the config drops — a `linters.disable` entry beats the flag (golangci-lint
-  # v2.12.2, measured 2026-11-04), and the run above then exits 0 with that linter
-  # never run — so the step asks `golangci-lint linters` what came out enabled. It
-  # runs here as its own gate, off the step's own run: block read out of go-ci.yml
-  # at the pin, under the shell the runner gives `shell: bash` and with the job's
-  # LINT_FLOOR in its environment. Not retyped: a copy here would be a second home
-  # for the fleet's floor check, and the one it has is the step. A go-ci.yml with
-  # no such step, or a step the runner would substitute into, is one this script
-  # cannot mirror and ends the run before the lint, as the args check does.
-  lint_floor_step="$(awk '
-    /^[[:space:]]*- name: lint floor/ { instep = 1; next }
-    instep && /^[[:space:]]*- name:/ { exit }
-    instep && /^[[:space:]]*run: \|[[:space:]]*$/ { inrun = 1; next }
-    inrun {
-      if ($0 ~ /^[[:space:]]*$/) { print ""; next }
-      match($0, /^[[:space:]]*/)
-      if (ind == 0) ind = RLENGTH
-      if (RLENGTH < ind) exit
-      print substr($0, ind + 1)
-    }
-  ' "$GO_CI")"
-  if [ -z "$lint_floor_step" ]; then
-    echo "  ✗ go-ci.yml at the hub's pin has no 'lint floor' step with a run: block, the floor check this gate mirrors — re-derive it from go-ci.yml's step after golangci-lint." >&2
-    exit 1
-  fi
-  # shellcheck disable=SC2016 # the expression is go-ci.yml's text, not this shell's
-  case "$lint_floor_step" in *'${{'*)
-    echo "  ✗ go-ci.yml's 'lint floor' step carries a \${{ }} expression, which the runner substitutes before the shell starts and this script does not — it reads the job's LINT_FLOOR from the environment, so move the value there." >&2
-    exit 1 ;;
-  esac
-  printf '%s\n' "$lint_floor_step" >"$WORK/lint-floor.sh"
-  golangci-lint run --enable="$lint_floor" ./...
-  ran golangci-lint
-  echo "→ lint floor (every floor linter was in the set)"
-  LINT_FLOOR="$lint_floor" bash --noprofile --norc -eo pipefail "$WORK/lint-floor.sh"
-  ran lint-floor
-  [ -n "$LINT_SKEW" ] && echo "  ! $LINT_SKEW"
-else
-  echo "✗ golangci-lint is not installed, and go-ci.yml runs it — so this run cannot" >&2
-  echo "  claim a green CI. \`nix develop\` supplies it (flake.nix's devShell), or install it." >&2
+echo "→ golangci-lint"
+# Running the gate is not the same as running CI'S gate. go-ci.yml pins the
+# version it installs; `nix develop` supplies whatever nixpkgs currently has,
+# and the two drift apart silently because a linter that gains an analyzer
+# gains it in a minor release. Measured 2026-08-02: local v2.6.2 against CI's
+# v2.12.2, six minors apart — `modernize`'s stringscut exists in one and not
+# the other, so this script printed 12/12 and the pull request went red on a
+# finding it could not have produced.
+#
+# Reported, not fatal: failing here would make the script unusable until the
+# flake is bumped, and an unusable check is how people stop running it. It
+# goes in the FINAL LINE instead, next to ALLOW_DIRTY, on the same principle —
+# the ✓ line is what gets read, so the ✓ line is where a weakened claim has to
+# appear.
+LINT_SKEW=""
+want_lint="$(sed -n "/golangci-lint-version:/,/default:/s/.*default:[[:space:]]*'v\{0,1\}\([0-9][0-9.]*\)'.*/\1/p" "$GO_CI" 2>/dev/null | head -1)"
+got_lint="$(golangci-lint --version 2>/dev/null | sed -n 's/.*version[[:space:]]*v\{0,1\}\([0-9][0-9.]*\).*/\1/p' | head -1)"
+if [ -z "$want_lint" ]; then
+  LINT_SKEW="golangci-lint: could not read the version go-ci.yml pins, so this run cannot say it matched CI"
+elif [ -z "$got_lint" ]; then
+  LINT_SKEW="golangci-lint: could not read the LOCAL version, so this run cannot say it matched CI"
+elif [ "$want_lint" != "$got_lint" ]; then
+  LINT_SKEW="golangci-lint v$got_lint here vs v$want_lint in CI — findings only the newer one has are invisible to this run"
+fi
+# The fleet's floor, as go-ci.yml at the pin hands it to the action: defined once
+# as the job's LINT_FLOOR, passed as `args: --enable=${{ env.LINT_FLOOR }}`.
+# `--enable` adds its linters to whatever .golangci.yml lists, so a bare `run`
+# judges with the repo's list alone and a linter the config leaves out is a
+# finding only CI sees (measured with misspell, 2026-11-04). Args of any other
+# shape end the run: this mirrors one command, and a guess at another is the
+# green-here-red-there this script exists to refuse.
+lint_floor="$(sed -n 's/^[[:space:]]*LINT_FLOOR:[[:space:]]*//p' "$GO_CI" | head -1)"
+lint_args="$(sed -n '/golangci-lint-action@/,/args:/s/^[[:space:]]*args:[[:space:]]*//p' "$GO_CI")"
+# shellcheck disable=SC2016 # the expression is go-ci.yml's text, not this shell's
+if [ -z "$lint_floor" ] || [ "$lint_args" != '--enable=${{ env.LINT_FLOOR }}' ]; then
+  echo "  ✗ go-ci.yml at the hub's pin no longer lints with --enable=\$LINT_FLOOR (args: ${lint_args:-none}; LINT_FLOOR: ${lint_floor:-none}), the one command this gate mirrors — re-derive it from go-ci.yml's golangci-lint step." >&2
   exit 1
 fi
+# The floor check go-ci.yml runs after the lint: `--enable` cannot hold a linter
+# the config drops — a `linters.disable` entry beats the flag (golangci-lint
+# v2.12.2, measured 2026-11-04), and the run above then exits 0 with that linter
+# never run — so the step asks `golangci-lint linters` what came out enabled. It
+# runs here as its own gate, off the step's own run: block read out of go-ci.yml
+# at the pin, under the shell the runner gives `shell: bash` and with the job's
+# LINT_FLOOR in its environment. Not retyped: a copy here would be a second home
+# for the fleet's floor check, and the one it has is the step. A go-ci.yml with
+# no such step, or a step the runner would substitute into, is one this script
+# cannot mirror and ends the run before the lint, as the args check does.
+lint_floor_step="$(awk '
+  /^[[:space:]]*- name: lint floor/ { instep = 1; next }
+  instep && /^[[:space:]]*- name:/ { exit }
+  instep && /^[[:space:]]*run: \|[[:space:]]*$/ { inrun = 1; next }
+  inrun {
+    if ($0 ~ /^[[:space:]]*$/) { print ""; next }
+    match($0, /^[[:space:]]*/)
+    if (ind == 0) ind = RLENGTH
+    if (RLENGTH < ind) exit
+    print substr($0, ind + 1)
+  }
+' "$GO_CI")"
+if [ -z "$lint_floor_step" ]; then
+  echo "  ✗ go-ci.yml at the hub's pin has no 'lint floor' step with a run: block, the floor check this gate mirrors — re-derive it from go-ci.yml's step after golangci-lint." >&2
+  exit 1
+fi
+# shellcheck disable=SC2016 # the expression is go-ci.yml's text, not this shell's
+case "$lint_floor_step" in *'${{'*)
+  echo "  ✗ go-ci.yml's 'lint floor' step carries a \${{ }} expression, which the runner substitutes before the shell starts and this script does not — it reads the job's LINT_FLOOR from the environment, so move the value there." >&2
+  exit 1 ;;
+esac
+printf '%s\n' "$lint_floor_step" >"$WORK/lint-floor.sh"
+golangci-lint run --enable="$lint_floor" ./...
+ran golangci-lint
+echo "→ lint floor (every floor linter was in the set)"
+LINT_FLOOR="$lint_floor" bash --noprofile --norc -eo pipefail "$WORK/lint-floor.sh"
+ran lint-floor
+[ -n "$LINT_SKEW" ] && echo "  ! $LINT_SKEW"
 
 # go-ci.yml's last step, which build.yml turns on with `deadcode: true`: the hub's
 # script at the tag, with bash, as the action runs it. hub_at made that copy at the
