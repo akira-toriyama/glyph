@@ -325,7 +325,11 @@ func checkTokenAccess(in Input) Check {
 				"schedule, or an unreachable host — so nothing was observed about the repository and nothing below could " +
 				"run. This is unverified, NOT a verdict on the repository: the same failure would abort a release run, and " +
 				"it is the class a CI wrapper retries"
-			c.Fix = "re-run once the API answers again; if it persists, check GITHUB_API_URL, the rate limit (gh api rate_limit) and network egress"
+			// The header of the read that failed, never `gh api rate_limit`: that
+			// endpoint reported 4497 calls left while repository reads answered 403
+			// with X-Ratelimit-Remaining: 0 (measured 2026-12-27).
+			c.Fix = "re-run once the API answers again; if it persists, check GITHUB_API_URL, the rate limit " +
+				"(the X-Ratelimit-Remaining header of `gh api -i repos/" + in.Repo + "`) and network egress"
 			return c
 		}
 		c.Status = StatusFail
