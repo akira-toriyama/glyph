@@ -102,11 +102,19 @@ fi
 #   - its line in the ledger (a row added, or edited),
 #   - its patch,
 #   - a file its patch mutates (the patch may not apply any more), or
-#   - a file under its package's directory (its tests, or what they test).
+#   - a file under its package's directory (its tests, or what they test), unless
+#     it is a Go file whose comments and blank lines alone changed
+#     (scripts/lib/commentonly).
+# The exception costs no verdict: the compiler makes the same code of such a file,
+# the row's patch mutates another one, and no ledger test reads the comments of its own
+# package. Measured 2026-12-29: with every comment and blank line taken out of each
+# row's package, save in the files its patch mutates, all 1045 rows still bit. Without
+# the exception, one edited comment had check.sh measure 221 rows (2026-12-28).
 # A row whose package only IMPORTS what changed is not touched: its verdict can
 # still move, and a run of the whole ledger is what finds that — CI's shards, on
-# every pull request. Touching no row is a green over none, and the orphan
-# reconciliation below still runs. Unset or empty is every row.
+# every pull request. The same run finds a test that comes to read its package's
+# comments. Touching no row is a green over none, and the orphan reconciliation below
+# still runs. Unset or empty is every row.
 SINCE=${MUTATIONS_SINCE:-}
 SINCE_BASE=''
 if [ -n "$SINCE" ] && ! SINCE_BASE=$(git merge-base "$SINCE" HEAD 2>/dev/null); then
@@ -186,8 +194,13 @@ fi
 # the `--- a/<path>` and `+++ b/<path>` lines between a `diff --git` line and the
 # hunk after it: the paths `git apply` patches, without a git per patch.
 if [ -n "$SINCE" ]; then
+  mkdir "$TMP/since"
   if ! git -c core.quotePath=false diff --no-renames --name-only "$SINCE_BASE" -- >"$TMP/touched" ||
-    ! git -c core.quotePath=false ls-files --others --exclude-standard >>"$TMP/touched"; then
+    ! git -c core.quotePath=false ls-files --others --exclude-standard >>"$TMP/touched" ||
+    ! git archive -o "$TMP/since.tar" "$SINCE_BASE" ||
+    ! tar -xf "$TMP/since.tar" -C "$TMP/since" ||
+    ! sed -n '/\.go$/p' "$TMP/touched" >"$TMP/touched.go" ||
+    ! go run ./scripts/lib/commentonly "$TMP/since" "$TMP/clean" <"$TMP/touched.go" >"$TMP/commentonly"; then
     echo "mutations: cannot read what changed since $SINCE, so no row can be chosen (the errors above say why)" >&2
     exit 1
   fi
@@ -205,10 +218,12 @@ if [ -n "$SINCE" ]; then
       print patch "\t" path
     }
   ' {} + >"$TMP/mutates"
-  awk -F'\t' -v touched="$TMP/touched" -v since="$TMP/ledger.since" -v mutates="$TMP/mutates" '
+  awk -F'\t' -v touched="$TMP/touched" -v commentonly="$TMP/commentonly" -v since="$TMP/ledger.since" -v mutates="$TMP/mutates" '
     BEGIN {
+      while ((getline line < commentonly) > 0) same[line] = 1
       while ((getline line < touched) > 0) {
         paths[line] = 1
+        if (line in same) continue
         dirs["."] = 1
         while (sub(/\/[^\/]*$/, "", line)) dirs[line] = 1
       }
