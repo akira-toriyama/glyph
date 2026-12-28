@@ -644,16 +644,13 @@ inside a real span as visible noise.
 **A mention fenced on a template's code-fence line makes that line text, so the
 line is read again.** (t-n319, 2026-12-28) A line opens a backtick code fence only
 while no backtick stands behind its run, and the mention fence writes one. The
-subject `@octocat now @bob` under `line = "- a ```\n```$subject"`, with the line
-read once and then twice:
+subject `@octocat now @bob` under `line = "- a ```\n```$subject"`, with `\n` for the
+line ending:
 
-  ``````
-  - a ```
-  ```@octocat now ````@bob````
-
-  - a ```
-  ``` `````@octocat````` now ````@bob````
-  ``````
+  ```
+  read once    - a ```\n```@octocat now ````@bob````
+  read twice   - a ```\n``` `````@octocat````` now ````@bob````
+  ```
 
 In the first the two lines are one paragraph, the two runs of three pair, and the
 `@octocat` that GitHub had read as the code fence's info string is live (measured,
