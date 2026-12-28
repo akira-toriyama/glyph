@@ -75,6 +75,11 @@ func TestUnansweredRepoReadIsCouldNotRunNotAFailure(t *testing.T) {
 	if !strings.Contains(token.Observed, "no answer") {
 		t.Errorf("the observation must say the read produced no answer, got %q", token.Observed)
 	}
+	// A spent budget is confirmed on the read that failed: `gh api rate_limit`
+	// answers with calls left while that read is refused.
+	if want := "gh api -i repos/akira-toriyama/glyph"; !strings.Contains(token.Fix, want) || strings.Contains(token.Fix, "rate_limit") {
+		t.Errorf("fix = %q, want it to name `%s` and never the rate_limit endpoint", token.Fix, want)
+	}
 	if r.Counts.Fail != 0 {
 		t.Errorf("counts = %+v, want 0 fail — a report cannot exit on a failure it does not count", r.Counts)
 	}
