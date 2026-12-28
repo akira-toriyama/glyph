@@ -559,10 +559,10 @@ pin.** A repository's file drops it before its pin moves to this major (t-85y9).
 **A captured group is the author's text, and it renders as prose — the scope
 included.** (ruled 2026-09-29, t-0j9r) `notes.renderLine` hands every
 placeholder but `$author` to `markdown.Line.Prose`: the value is flattened as it
-arrives, then the prose escape and the mention fence each run once over the
-assembled line (the order is argued at `markdown.Line`). A `<` a pattern
-captured is escaped exactly as a `<` in a subject is, and an at-sign is fenced
-exactly as one there is. The incident behind the ruling is v1's: a scope slot
+arrives, then the prose escape and the mention fence run over the assembled line
+(the order is argued at `markdown.Line`). A `<` a pattern captured is escaped
+exactly as a `<` in a subject is, and an at-sign is fenced exactly as one there
+is. The incident behind the ruling is v1's: a scope slot
 that took anything but a parenthesis let `fix(<i title="x">): …` lint clean and
 put a live tag into a release body (#61). v2 imposes no shape on a group, so
 those bytes reach the renderer wherever a repository's own pattern captures them
@@ -640,6 +640,29 @@ mutation row `span-scan-crosses-a-line-that-opens-a-block.patch`). One blunt
 reading, where the blunt side is the over-escaping one: an indented `2.` or a
 `<i>` continues a paragraph at GitHub and ends one here, so the fence lands
 inside a real span as visible noise.
+
+**A mention fenced on a template's code-fence line makes that line text, so the
+line is read again.** (t-n319, 2026-12-28) A line opens a backtick code fence only
+while no backtick stands behind its run, and the mention fence writes one. The
+subject `@octocat now @bob` under `line = "- a ```\n```$subject"`, with `\n` for the
+line ending:
+
+  ```
+  read once    - a ```\n```@octocat now ````@bob````
+  read twice   - a ```\n``` `````@octocat````` now ````@bob````
+  ```
+
+In the first the two lines are one paragraph, the two runs of three pair, and the
+`@octocat` that GitHub had read as the code fence's info string is live (measured,
+`POST /markdown`): glyph's own backtick made the mention. So the mention fence
+runs twice, and the prose escape skips only what is a code span both before and
+after the fence (`escapeMentionsSkipping` has why two passes are enough; tests
+`TestEscapeMentions`, `TestAFenceOnATemplatesFenceLineRereadsTheParagraph`;
+mutation rows `mention-fence-reads-the-line-once.patch`,
+`span-map-misses-the-mention-fence.patch`,
+`span-map-believes-a-span-past-a-heading.patch`). Rejected: a backslash in front
+of the template's run. It leaves the pairing as it is, because the search for a
+closing run reads through a backslash.
 
 **At a list item's own head the backslash goes between the brackets.** GitHub's
 task-list filter is the one opener-shaped thing that reads rendered text rather

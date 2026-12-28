@@ -1,11 +1,15 @@
 diff --git a/internal/markdown/compose.go b/internal/markdown/compose.go
-index 20472f3..a2f890f 100644
+index 95cb06f..d6aa151 100644
 --- a/internal/markdown/compose.go
 +++ b/internal/markdown/compose.go
-@@ -200,5 +200,5 @@ func (l *Line) String() string {
- 		at += len(p.s)
- 	}
+@@ -173,8 +173,8 @@ func (l *Line) String() string {
  
--	return escapeMentionsSkipping(escaped, live)
+ 	// A handle carries none of the bytes escapeProseLine rewrites, so its own
+ 	// bytes are untouched; only its OFFSET moves.
+-	escaped, pos := escapeProseLine(assembled, inSpan, prose, value)
+-	return escapeMentionsSkipping(escaped, moved(live, pos))
++	escaped, _ := escapeProseLine(assembled, inSpan, prose, value)
 +	return escaped
  }
+ 
+ // assemble is the line so far and two ownership questions over it: whether any

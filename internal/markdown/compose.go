@@ -8,8 +8,8 @@ import (
 // Line assembles one GitHub-rendered Markdown line from glyph's own markup and
 // author-supplied fields, applying this package's escaping pipeline in the only
 // order that is safe: flatten each field as it arrives, then — over the
-// assembled whole, in String — the prose escape and the mention fence, one pass
-// each. It is the package's ONLY exported surface, and that is the point: a
+// assembled whole, in String — the prose escape and then the mention fence. It
+// is the package's ONLY exported surface, and that is the point: a
 // caller handing raw author text to the mention fence would resurrect the
 // phantom-span hole SILENTLY — codeSpans is a backtick-only model, exact only
 // after escapeProseLine has removed the competing constructs (escape.go's
@@ -156,26 +156,25 @@ func (l *Line) Mention(login, name string) {
 func (l *Line) String() string {
 	assembled, prose, value := l.assemble()
 
-	// One span scan, over the whole line. It must see the bytes GitHub will see.
-	// Prose is flattened but raw here, and that is enough: the spans of this string
-	// are the spans of the escaped line (escape.go, WHY ONE PASS IS ENOUGH).
-	inSpan := spansBehindOpeners(assembled, prose)
-
-	escaped, pos := escapeProseLine(assembled, inSpan, prose, value)
-
-	// Mention's exemptions, re-found in the escaped string through pos. A
-	// handle carries none of the bytes escapeProseLine rewrites, so its own
-	// bytes are untouched; only its OFFSET moves.
 	var live [][2]int
 	at := 0
 	for _, p := range l.parts {
 		if p.kind == partMention {
-			live = append(live, [2]int{pos[at], pos[at+len(p.s)]})
+			live = append(live, [2]int{at, at + len(p.s)})
 		}
 		at += len(p.s)
 	}
 
-	return escapeMentionsSkipping(escaped, live)
+	// The span scan runs over the whole line and must see the bytes GitHub will
+	// see. Prose is flattened but raw here, and that is enough: the spans of this
+	// string, read as spansBehindOpeners reads it, are the spans of the escaped
+	// line (escape.go, WHY ONE PASS IS ENOUGH).
+	inSpan := spansBehindOpeners(assembled, prose, live...)
+
+	// A handle carries none of the bytes escapeProseLine rewrites, so its own
+	// bytes are untouched; only its OFFSET moves.
+	escaped, pos := escapeProseLine(assembled, inSpan, prose, value)
+	return escapeMentionsSkipping(escaped, moved(live, pos))
 }
 
 // assemble is the line so far and two ownership questions over it: whether any

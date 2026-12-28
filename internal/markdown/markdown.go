@@ -160,24 +160,77 @@ var mention = regexp.MustCompile("(^|[^A-Za-z0-9`])@(" + username + "(?:@" + use
 // and no at-sign (Line.Mention guarantees the handle shape), so the fence
 // sizing and the code-span scan below still model the whole string exactly;
 // only the final "wrap it" decision consults them.
+//
+// THE PASS RUNS TWICE, because its own fences can change how a line reads. A
+// line opens a backtick code fence only while no backtick stands behind its run
+// (blockOpenerAt), and such a line ends the paragraph above it. Fence a mention
+// on it and the line is text: the two paragraphs are one, the runs in them pair
+// anew, and a mention the first pass read as shielded is live. Measured
+// 2026-12-28, the first line being what one pass writes for the input under it:
+//
+//	a ```\n```@octocat now ````@bob````          LIVE MENTION (@octocat)
+//	a ```\n```@octocat now @bob                  safe; @octocat is the info string
+//	a ```\n``` `````@octocat````` now ````@bob````  safe (<code>), what two passes write
+//
+// The second pass reads the string the first one wrote, and no third is needed.
+// A line that still opens a fence there holds no mention the second pass could
+// reach: its run is the first of a paragraph, so either nothing closes the run,
+// and the first pass fenced every mention behind it, or the same later run closes
+// it in both passes and covers them. So the second pass changes no line's reading,
+// and the string it returns is one it read exactly.
 func escapeMentionsSkipping(s string, live [][2]int) string {
 	if !strings.Contains(s, "@") {
 		return s
 	}
-	fence := strings.Repeat("`", longestBacktickRun(s)+1)
-	var b strings.Builder
-	last := 0
-	for _, span := range codeSpans(s) {
-		fenceMentions(&b, s, last, span[0], fence, live)
-		b.WriteString(s[span[0]:span[1]])
-		last = span[1]
-	}
-	fenceMentions(&b, s, last, len(s), fence, live)
-	return b.String()
+	once, pos := fencePass(s, live)
+	twice, _ := fencePass(once, moved(live, pos))
+	return twice
 }
 
-// fenceMentions copies s[from:to] — a stretch GitHub renders as prose — into b,
-// wrapping every would-be mention in fence, except a mention whose name sits
+// fencePass is one pass of escapeMentionsSkipping: it reads the code spans of s
+// and wraps every would-be mention outside them. pos[i] is the offset in the
+// result of input byte i (and pos[len(s)] the end).
+func fencePass(s string, live [][2]int) (string, []int) {
+	f := fencer{s: s, fence: strings.Repeat("`", longestBacktickRun(s)+1), live: live}
+	for _, span := range codeSpans(s) {
+		f.prose(span[0])
+		f.copy(span[1])
+	}
+	f.prose(len(s))
+	return f.b.String(), append(f.pos, f.b.Len())
+}
+
+// moved returns the ranges of a string in the coordinates of the longer string a
+// pass wrote from it, pos being that pass's map. A range's end is found from its
+// last byte: what the pass wrote behind that byte is not the range's.
+func moved(ranges [][2]int, pos []int) [][2]int {
+	var out [][2]int
+	for _, r := range ranges {
+		out = append(out, [2]int{pos[r[0]], pos[r[1]-1] + 1})
+	}
+	return out
+}
+
+// fencer writes s with its mentions fenced, front to back. len(pos) is how far
+// it has read.
+type fencer struct {
+	s     string
+	fence string
+	live  [][2]int
+	b     strings.Builder
+	pos   []int
+}
+
+// copy writes s up to the byte at to as it stands.
+func (f *fencer) copy(to int) {
+	for i := len(f.pos); i < to; i++ {
+		f.pos = append(f.pos, f.b.Len())
+		f.b.WriteByte(f.s[i])
+	}
+}
+
+// prose writes s up to the byte at to, a stretch GitHub renders as prose,
+// wrapping every would-be mention in the fence, except a mention whose name sits
 // wholly inside a live range (skipped: its bytes flow through raw with the
 // surrounding prose). Wholly, not partly: a partial overlap means prose glued
 // itself onto the exempt name — template text extending it, or a chain token
@@ -188,29 +241,27 @@ func escapeMentionsSkipping(s string, live [][2]int) string {
 // space is needed: the neighbor that can fuse with the fence is the code-span
 // delimiter just outside the stretch, which a pattern run over the stretch
 // alone would report as "start of text" and miss.
-func fenceMentions(b *strings.Builder, s string, from, to int, fence string, live [][2]int) {
-	prose := s[from:to]
-	last := 0
-	for _, m := range mention.FindAllStringSubmatchIndex(prose, -1) {
+func (f *fencer) prose(to int) {
+	from := len(f.pos)
+	for _, m := range mention.FindAllStringSubmatchIndex(f.s[from:to], -1) {
 		// Group 1 ends on the at-sign (it is empty at the start of the
 		// stretch); group 2 ends on the last character of the name.
-		at, end := m[3], m[5]
-		if insideLive(live, from+m[4], from+m[5]) {
+		at, end := from+m[3], from+m[5]
+		if insideLive(f.live, from+m[4], end) {
 			continue // the bytes up to and past it are copied by the next write
 		}
-		b.WriteString(prose[last:at])
-		if isBacktick(s, from+at-1) || escapesTheNextByte(s, from+at) {
-			b.WriteByte(' ')
+		f.copy(at)
+		if isBacktick(f.s, at-1) || escapesTheNextByte(f.s, at) {
+			f.b.WriteByte(' ')
 		}
-		b.WriteString(fence)
-		b.WriteString(prose[at:end])
-		b.WriteString(fence)
-		if isBacktick(s, from+end) {
-			b.WriteByte(' ')
+		f.b.WriteString(f.fence)
+		f.copy(end)
+		f.b.WriteString(f.fence)
+		if isBacktick(f.s, end) {
+			f.b.WriteByte(' ')
 		}
-		last = end
 	}
-	b.WriteString(prose[last:])
+	f.copy(to)
 }
 
 // insideLive reports whether [start, end) lies entirely within one live range.

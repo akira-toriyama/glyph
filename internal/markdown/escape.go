@@ -179,14 +179,14 @@ func flatten(s string) string {
 // run and may hold a phantom span. Two facts:
 //
 //   - The map holds for the finished line. It is read with rule 5's backslashes
-//     already in place (spansBehindOpeners), and every other inserted byte is a
-//     backslash placed in front of a '<', '[', ':', '.' or '&' — never in front
-//     of a backtick — so backtick runs keep their lengths and their order,
-//     paragraphSpans' backslash case skips exactly the bytes its default case
-//     would have copied, no inserted byte is space, tab or CR, so a blank line
-//     stays blank, and none of those five bytes opens a block at a line's head
-//     unless rule 5 already fired on it, so the lines paragraphBreak ends a
-//     paragraph at are the same in both strings.
+//     and the mention fence already in place (spansBehindOpeners), and every
+//     other inserted byte is a backslash placed in front of a '<', '[', ':', '.'
+//     or '&' — never in front of a backtick — so backtick runs keep their lengths
+//     and their order, paragraphSpans' backslash case skips exactly the bytes its
+//     default case would have copied, no inserted byte is space, tab or CR, so a
+//     blank line stays blank, and none of those five bytes opens a block at a
+//     line's head unless rule 5 already fired on it, so the lines paragraphBreak
+//     ends a paragraph at are the same in both strings.
 //   - After the pass, codeSpans agrees with GitHub. Enumerate the GFM inline
 //     constructs that could consume a backtick and diverge from a backtick-only
 //     model: raw HTML, both angle autolinks, the extended autolinks, links,
@@ -595,25 +595,49 @@ func awaitsBlock(s string, prose func(lo, hi int) bool) bool {
 // which the bare string once paired as one span; paragraphBreak now ends that
 // paragraph at the second fence either way, and the map is still read here for
 // the openers it does not.
-func spansBehindOpeners(s string, prose func(lo, hi int) bool) []bool {
+//
+// THE MENTION FENCE CHANGES THE READING TOO, on a template's line that opens a
+// backtick code fence (escapeMentionsSkipping has how, and the measurement): the
+// line becomes text and the paragraph above runs on into it. So the spans are read
+// again with the first pass's fences in place, and a byte counts as inside one
+// only where both readings put it there. The bare reading alone believes a span
+// the finished line does not form, and a tag in it is live. The finished reading
+// alone pairs a run across the line that became text even where GitHub ended the
+// run's block above it, which paragraphBreak does not see for a heading or for a
+// list item's code block ("- ````" with no indented line behind it); the bare
+// reading had stopped there. The first shape and the heading are rows of
+// TestAFenceOnATemplatesFenceLineRereadsTheParagraph. live is Line.Mention's
+// ranges in s, which the fence leaves alone.
+func spansBehindOpeners(s string, prose func(lo, hi int) bool, live ...[2]int) []bool {
 	opens := blockOpeners(s, prose)
 	var b strings.Builder
-	from := make([]int, 0, len(s)+len(opens))
+	pos := make([]int, len(s))
 	for i := 0; i < len(s); i++ {
 		if opens[i] {
 			b.WriteByte('\\')
-			from = append(from, i)
 		}
+		pos[i] = b.Len()
 		b.WriteByte(s[i])
-		from = append(from, i)
 	}
+	line := b.String()
+	fenced, fencedPos := fencePass(line, moved(live, pos))
+	before, after := spanBytes(line), spanBytes(fenced)
 	inSpan := make([]bool, len(s))
-	for _, sp := range codeSpans(b.String()) {
-		for _, i := range from[sp[0]:sp[1]] {
-			inSpan[i] = true
-		}
+	for i, at := range pos {
+		inSpan[i] = before[at] && after[fencedPos[at]]
 	}
 	return inSpan
+}
+
+// spanBytes marks the bytes of s inside a code span, delimiters included.
+func spanBytes(s string) []bool {
+	in := make([]bool, len(s))
+	for _, sp := range codeSpans(s) {
+		for i := sp[0]; i < sp[1]; i++ {
+			in[i] = true
+		}
+	}
+	return in
 }
 
 // escapeProseLine applies the five rules above to the ASSEMBLED line s, which
