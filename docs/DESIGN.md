@@ -6600,9 +6600,9 @@ makes no call (run 49523019099: `title: nothing to write`). The title is the
 author's text, so it goes from glyph's JSON into the request's JSON (`gh api
 --input`) and is never a shell word or a gh field: `-F` reads a value opening
 with `@` as a file to send, a file `jq -r` wrote ends in a newline GitHub keeps
-(glyph-livefire#211, the same day), and `$(…)` drops the newlines a title ended with. None of it is
-echoed, because the runner reads a step's output for workflow commands; the
-step's log names the sigil, which is the alphabet's.
+(glyph-livefire#211, the same day), and `$(…)` drops the newlines a title ended
+with. None of it is echoed, because the runner reads a step's output for workflow
+commands; the step's log names the sigil, which is the alphabet's.
 
 The write replaces the whole title, and preview read that title before the
 step began, so the step reads the pull again and writes only over the title
@@ -6772,8 +6772,7 @@ rejected, because it would bring back the token and the 403.
 `draft-host-answers-a-missing-file-as-served`) The upload and the download of the
 attestation meet for the first time in a release, and a release that the action
 cannot install makes `commit-lint` red in every repository whose pin moves to it.
-The hub's rollout runbook looks at a release's assets before it moves the pins,
-and asks only that there are some. A draft's files answer 404 at the download
+A draft's files answer 404 at the download
 URL, so a step before the install fetches them with `gh release download` and
 puts a `curl` on `PATH` that answers that URL from them. Everything else is the
 action as a consumer runs it. A failure leaves a draft, and a re-run lands on
