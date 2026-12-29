@@ -854,10 +854,10 @@ sigil and the scope inside the quotes. The release notes list the revert's
 whole subject, quotes included, in the section of the level it counts at:
 
 ```
-Revert ":bug:(ui)~ fix the label (#190)"             → patch
-Revert ":boom:(api)! rename --out to --output (#12)" → major
-Revert ":memo:= rewrite the guide (#3)"              → patch
-Reapply ":sparkles:(cli)^ add --json (#20)"          → minor
+Revert ":bug:(ui)~ fix the label (#190)"              → patch
+Revert ":truck:(api)! rename --out to --output (#12)" → major
+Revert ":memo:= rewrite the guide (#3)"               → patch
+Reapply ":sparkles:(cli)^ add --json (#20)"           → minor
 ```
 
 An even number of reverts, a `Reapply` counting as two, brings the change
