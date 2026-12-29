@@ -621,7 +621,9 @@ lists what the repository must hold and the runs that measured the job. Publish
 the draft only after this job has succeeded for the commit that the draft
 points at: until then the draft can hold the files of an earlier commit.
 
-For a repository that the action does not fit, write the job's steps yourself:
+For a repository that the action does not fit, write the job's steps yourself.
+Add `&& github.event.inputs.dry_run != 'true'` to the job's `if:`, because
+`next` names the version in a dry run too. The steps have to do this:
 
 - **Make the tag in the job.** GoReleaser refuses a version whose tag is not on
   the commit it builds (v2.20.6, measured 2026-12-29), and the draft's tag does
