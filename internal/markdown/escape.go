@@ -1,6 +1,7 @@
 package markdown
 
 import (
+	"slices"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -161,37 +162,32 @@ func flatten(s string) string {
 //     working (a leading emphasis run stays emphasis, a leading code span stays
 //     code). blockOpenerAt holds the shapes and their measurements; blockOpening
 //     says where a block starts. An indent is the one opener a backslash cannot
-//     reach: Line.Prose drops it. The rule runs AHEAD of the span test, so the
-//     openers rules 1 and 3 would also have disarmed ("<" and a tag, "[^") are
-//     its shapes too: a line ending in a Raw stretch puts a value inside a span the
-//     scan believes across it, where rules 1 and 3 do not run and GitHub, which
-//     decides blocks first, never forms the span. GitHub's task-list filter reads
-//     the head of a list item's RENDERED text, so a backslash in front of its
-//     "[ ]" disarms nothing and the rule puts one between the brackets instead
-//     (taskItemAt).
+//     reach: Line.Prose drops it. An HTML block and a footnote definition open on
+//     a "<" and a "[", which rules 1 and 3 escape: a block start has no backtick
+//     in front of it, so no span keeps those rules from it. GitHub's
+//     task-list filter reads the head of a list item's RENDERED text, so a
+//     backslash in front of its "[ ]" disarms nothing and the rule puts one
+//     between the brackets instead (taskItemAt).
 //
 // Author code spans are skipped whole: a backslash is LITERAL inside a code
 // span, so escaping there would print as visible noise, and nothing inside one
 // can escape it anyway (measured: in "a `<i title=\"x\">` b" the code span wins
 // and the tag is inert inside it).
 //
-// WHY ONE PASS IS ENOUGH, although the span map is computed before rules 1–4 have
+// WHY ONE PASS IS ENOUGH, although the span map is computed before any rule has
 // run and may hold a phantom span. Two facts:
 //
-//   - The map holds for the finished line. It is read with rule 5's backslashes
-//     and the mention fence already in place (spansBehindOpeners), and every
-//     other inserted byte is a backslash placed in front of a '<', '[', ':', '.'
-//     or '&' — never in front of a backtick — so backtick runs keep their lengths
-//     and their order, paragraphSpans' backslash case skips exactly the bytes its
-//     default case would have copied, no inserted byte is space, tab or CR, so a
-//     blank line stays blank, and none of those five bytes opens a block at a
-//     line's head unless rule 5 already fired on it, so the lines paragraphBreak
-//     ends a paragraph at are the same in both strings.
+//   - The map holds for the finished line. Every inserted byte is a backslash, and
+//     one goes in front of a backtick only at a code fence's run, which has no
+//     backtick behind it on the line and so pairs with nothing either way. Every
+//     run that can pair keeps its length and its place in the order, and
+//     codeSpans' backslash case skips exactly the bytes its default case would
+//     have copied.
 //   - After the pass, codeSpans agrees with GitHub. Enumerate the GFM inline
 //     constructs that could consume a backtick and diverge from a backtick-only
 //     model: raw HTML, both angle autolinks, the extended autolinks, links,
 //     images and footnotes are all dead by rules 1–3; backslash escapes and
-//     code spans (including cmark's memo) are what paragraphSpans already
+//     code spans (including cmark's memo) are what codeSpans already
 //     models; emphasis and strikethrough consume no backtick; an entity
 //     reference admits no backtick between its '&' and its ';'.
 //
@@ -262,10 +258,9 @@ type blockOpener struct {
 	item      bool // a list item: GitHub's task-list filter reads the head of its text
 }
 
-// blockOpenerAt reports the block construct a line opens at s[i], with s ending
-// where the line ends. The shapes are GitHub's, measured 2026-11-04 by POST
-// /markdown (mode gfm) on the bytes `glyph notes --range` writes, a value behind
-// the shipped template's "- ":
+// blockOpenerAt reports the block construct the line s opens at s[i]. The shapes
+// are GitHub's, measured 2026-11-04 by POST /markdown (mode gfm) on the bytes
+// `glyph notes --range` writes, a value behind the shipped template's "- ":
 //
 //	line                   renders           shape
 //	- ## x                 <li><h2>          "#" to "######", then a space, a tab or the end
@@ -278,31 +273,15 @@ type blockOpener struct {
 //	- ---    - --          <hr>              the same, and it takes the bullet with it
 //
 // The last two need the end of the line, so a credit behind the value disarms
-// them. A setext underline ("=" or "-" alone to the end of the line) needs a
-// paragraph on the line above, so it is live on a template's later line, under
-// a bullet or not ("- a\n  ===" renders <li><h1>a</h1></li>, "a\n===" renders
-// <h1>a</h1>); the rule reads every line, so it fires on the first line too,
-// where it costs nothing.
+// them.
 //
-// Three more shapes are measured on a template's later line, the position rules
-// 1 and 3 do not reach when a span crosses the template's line ending into it
-// (rule 5 runs ahead of the span test; see escapeProseLine). Each is written here
-// behind a one-backtick span opened on the line above, "- `ping\n" + the line +
-// "` x", with "cc @octocat now" behind the opener:
-//
-//	</details> …   <div> …    the paragraph ends, no span forms, the tag is raw   "<" and a letter, "/", "!" or "?"
-//	                          HTML (it closes the preview's <details>) and the
-//	                          mention is live; "<!--", "<?", "<!X", "<![CDATA["
-//	                          swallow the line
-//	[^1]: …                   the paragraph ends and the line is gone            "[^"
-//	---:   :-   |---   ---<FF> the line above becomes a table's header row          only "-", ":", "|" and blanks, a "-" among them
-//
-// Escaped, "\</details>", "\<div>" and "\[^1]:" keep the span and render as
-// code with the mention inert, and "\---:", "\:-" and "\|---" render as their own
-// text under the line above. "<i>", "< i", "<1" and "[a]: /u" keep the span at
-// GitHub; only the first fires here and is over-escaped (a backslash printed
-// inside a span, the over-escaping side), the other three are written as they
-// came.
+// Two more shapes open a block only under a line of text in the same paragraph: a
+// setext underline ("=" or "-" alone to the end of the line; "a\n===" renders
+// <h1>a</h1>) and a table's delimiter row (only "-", ":", "|" and blanks, a "-"
+// among them; "a\n---:" renders a table with "a" as its header). A Line does not
+// see what its caller writes above it, so both are escaped wherever a block can
+// start, and "\===", "\---:", "\:-" and "\|---" render as their own text (all
+// measured 2026-12-29).
 //
 // What the same measurement leaves alone, and so must not fire: emphasis and
 // strikethrough at the head of a value (the inline syntax rule 5 owes its shape
@@ -320,8 +299,8 @@ type blockOpener struct {
 // <details> block: "#" and the digits have no cap, a thematic break or an
 // underline needs no count ("**", "__", "-" and "=" fire alone), a delimiter row
 // needs no header above it and no cell count ("-|-" under a one-cell line renders
-// no table, and "\-|-" renders the same text), and "<" needs no tag name. Nothing
-// here decides what a block would hold; it decides only that one never starts.
+// no table, and "\-|-" renders the same text). Nothing here decides what a block
+// would hold; it decides only that one never starts.
 func blockOpenerAt(s string, i int) (blockOpener, bool) {
 	c := s[i]
 	end := i
@@ -343,10 +322,6 @@ func blockOpenerAt(s string, i int) (blockOpener, bool) {
 		return blockOpener{end: len(s), at: i}, true
 	case (c == '-' || c == ':' || c == '|' || c == '\v' || c == '\f') && delimiterRow(s[i:]):
 		return blockOpener{end: len(s), at: i + strings.IndexAny(s[i:], "-:|")}, true
-	case c == '<' && i+1 < len(s) && (isASCIILetter(s[i+1]) || s[i+1] == '/' || s[i+1] == '!' || s[i+1] == '?'):
-		return blockOpener{end: i + 2, at: i}, true
-	case c == '[' && i+1 < len(s) && s[i+1] == '^':
-		return blockOpener{end: i + 2, at: i}, true
 	case isDigit(c):
 		end = i
 		for end < len(s) && isDigit(s[end]) {
@@ -455,10 +430,9 @@ func taskItemAt(s string, i int) (at, closer int) {
 
 // taskBlank reports whether r is a blank to GitHub's task-list filter
 // (taskItemAt's measured class): Unicode White_Space less the vertical tab and
-// U+0085, which the filter does not read, and less the line endings, which never
-// reach it inside a line.
+// U+0085, which the filter does not read.
 func taskBlank(r rune) bool {
-	return unicode.IsSpace(r) && r != '\v' && r != '\n' && r != '\r' && r != 0x85
+	return unicode.IsSpace(r) && r != '\v' && r != 0x85
 }
 
 // taskBlankLen returns the width in bytes of the task-list blank at s[i], 0 for
@@ -507,9 +481,9 @@ func isASCIIPunct(c byte) bool {
 	return (c >= '!' && c <= '/') || (c >= ':' && c <= '@') || (c >= '[' && c <= '`') || (c >= '{' && c <= '~')
 }
 
-// blockOpening walks the line s[from:], with s ending where the line ends, past
-// the indent and past every container a template wrote in full: a block starts
-// behind each one, so "- > " leaves the value at a block start as "- " does.
+// blockOpening walks the line s past the indent and past every container a
+// template wrote in full: a block starts behind each one, so "- > " leaves the
+// value at a block start as "- " does.
 //
 // It returns the bytes rule 5 escapes on this line and whether the line holds
 // nothing yet but those containers, which is what Line.Prose reads. An opener
@@ -518,9 +492,9 @@ func isASCIIPunct(c byte) bool {
 // left alone (its "## " before a value is the template's heading). Where the
 // paragraph is a list item's, its head is read as the task-list filter reads it
 // (taskItemAt), so a value's "- [ ] x" takes two backslashes: "\- [\ ] x".
-func blockOpening(s string, from int, prose func(lo, hi int) bool) (ats []int, waiting bool) {
+func blockOpening(s string, prose func(lo, hi int) bool) (ats []int, waiting bool) {
 	item := false
-	for i := from; ; {
+	for i := 0; ; {
 		for i < len(s) && (s[i] == ' ' || s[i] == '\t') {
 			i++
 		}
@@ -543,91 +517,6 @@ func blockOpening(s string, from int, prose func(lo, hi int) bool) (ats []int, w
 		}
 		return ats, false
 	}
-}
-
-// blockOpeners holds rule 5's bytes for every line of s: each line starts blocks
-// of its own. A line ending stands only in a Raw stretch, and the loader refuses
-// one in note.line (paragraphBreak).
-func blockOpeners(s string, prose func(lo, hi int) bool) map[int]bool {
-	opens := map[int]bool{}
-	for from := 0; from <= len(s); {
-		to := len(s)
-		if n := strings.IndexAny(s[from:], "\r\n"); n >= 0 {
-			to = from + n
-		}
-		ats, _ := blockOpening(s[:to], from, prose)
-		for _, at := range ats {
-			opens[at] = true
-		}
-		from = to + 1
-	}
-	return opens
-}
-
-// awaitsBlock reports whether whatever is written next on s lands at a block
-// start: its last line holds nothing yet but a template's containers.
-func awaitsBlock(s string, prose func(lo, hi int) bool) bool {
-	_, waiting := blockOpening(s, strings.LastIndexAny(s, "\r\n")+1, prose)
-	return waiting
-}
-
-// spansBehindOpeners marks the bytes of s inside a code span, reading the line as
-// it reads with rule 5's backslashes in place: block structure comes first, so
-// that is the text GitHub pairs backticks in, and the map it yields is the
-// finished line's (WHY ONE PASS IS ENOUGH, above).
-//
-// On one line this changes nothing. Across a template's own line ending it does:
-// a prose opener there ends the bare string's paragraph for paragraphBreak and,
-// once it carries its backslash, does not, as at GitHub, so the bytes behind it
-// lie inside a span the bare map would have ended early and rules 1 to 4 would
-// have escaped into. Measured 2026-11-04: "- `ping\n\## <x>` y" renders one code
-// span, and a backslash written before the "<" prints inside it. A fence's run is
-// the same case with a backtick: below, the two-runs pair across the escaped
-// three (the closer search reads through a backslash) and render one span, where
-// the bare bytes open a fence.
-//
-//	line  written
-//	1     - ``a
-//	2     \``` <b>
-//	3     ``
-//
-// The fuzz corpus entry fence-backslash-dissolves-a-span-across-a-line-ending
-// holds the shape that found the order, two fence runs a line ending separates,
-// which the bare string once paired as one span; paragraphBreak now ends that
-// paragraph at the second fence either way, and the map is still read here for
-// the openers it does not.
-//
-// THE MENTION FENCE CHANGES THE READING TOO, on a template's line that opens a
-// backtick code fence (escapeMentionsSkipping has how, and the measurement): the
-// line becomes text and the paragraph above runs on into it. So the spans are read
-// again with the first pass's fences in place, and a byte counts as inside one
-// only where both readings put it there. The bare reading alone believes a span
-// the finished line does not form, and a tag in it is live. The finished reading
-// alone pairs a run across the line that became text even where GitHub ended the
-// run's block above it, which paragraphBreak does not see for a heading or for a
-// list item's code block ("- ````" with no indented line behind it); the bare
-// reading had stopped there. The first shape and the heading are rows of
-// TestAFenceOnATemplatesFenceLineRereadsTheParagraph. live is Line.Mention's
-// ranges in s, which the fence leaves alone.
-func spansBehindOpeners(s string, prose func(lo, hi int) bool, live ...[2]int) []bool {
-	opens := blockOpeners(s, prose)
-	var b strings.Builder
-	pos := make([]int, len(s))
-	for i := 0; i < len(s); i++ {
-		if opens[i] {
-			b.WriteByte('\\')
-		}
-		pos[i] = b.Len()
-		b.WriteByte(s[i])
-	}
-	line := b.String()
-	fenced, fencedPos := fencePass(line, moved(live, pos))
-	before, after := spanBytes(line), spanBytes(fenced)
-	inSpan := make([]bool, len(s))
-	for i, at := range pos {
-		inSpan[i] = before[at] && after[fencedPos[at]]
-	}
-	return inSpan
 }
 
 // spanBytes marks the bytes of s inside a code span, delimiters included.
@@ -669,15 +558,15 @@ func spanBytes(s string) []bool {
 // Raw contributed, which is the over-escaping side the design rule prefers and
 // is invisible in the render; a construct lying wholly inside Raw is glyph's
 // own and is left alone.
-// inSpan comes from spansBehindOpeners. It returns the escaped line and pos, where
-// pos[i] is the offset in the result of input byte i (and pos[len(s)] the end) —
-// the fence pass needs it to find Mention's exempt ranges again after escaping has
-// shifted everything right.
-func escapeProseLine(s string, inSpan []bool, prose, value func(lo, hi int) bool) (string, []int) {
+// It returns the escaped line and pos, where pos[i] is the offset in the result
+// of input byte i (and pos[len(s)] the end) — the fence pass needs it to find
+// Mention's exempt ranges again after escaping has shifted everything right.
+func escapeProseLine(s string, prose, value func(lo, hi int) bool) (string, []int) {
 	var b strings.Builder
 	b.Grow(len(s))
 	pos := make([]int, len(s)+1)
-	opens := blockOpeners(s, prose)
+	inSpan := spanBytes(s)
+	opens, _ := blockOpening(s, prose)
 	esc := func(lo, hi, at int) {
 		if value(lo, hi) {
 			b.WriteByte('\\')
@@ -686,15 +575,7 @@ func escapeProseLine(s string, inSpan []bool, prose, value func(lo, hi int) bool
 	}
 	for i := 0; i < len(s); {
 		pos[i] = b.Len()
-		// Ahead of the span test: block structure outranks inline structure, so a
-		// line that would open a block is disarmed even where a span crosses a
-		// template's own line ending into it. The cost is a backslash printed in
-		// that span, the over-escaping side. The same order is why rule 5 has
-		// the "<" and "[^" shapes of its own: rules 1 and 3 run behind the span
-		// test, and a value they do not reach there is raw HTML or a footnote
-		// definition at GitHub, which decided blocks before any span (measured in
-		// blockOpenerAt's table).
-		if opens[i] {
+		if slices.Contains(opens, i) {
 			b.WriteByte('\\')
 			b.WriteByte(s[i])
 			i++

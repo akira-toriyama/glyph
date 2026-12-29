@@ -65,12 +65,12 @@ type LineSpan struct {
 // checkLineIsOneLine refuses a template that holds a line ending, "\n" or "\r"
 // (a lone CR ends a line at GitHub too). A list item of one line is one inline
 // context, which is what the renderer fences a line's would-be mentions against
-// (markdown.Line). Behind a line ending, what GitHub reads depends on the block
-// the line above left open, and markdown.codeSpans carries no block from one
-// line to the next. It misreads four shapes, each measured
-// 2026-12-29 through `glyph notes --range` and POST /markdown (gfm), a live
-// @octocat from the subject "cc @octocat now" ("@octocat now" for the third)
-// (TestNotesRefusesATemplateOfTwoLines):
+// (markdown.Line, whose contract is one line). Behind a line ending, what GitHub
+// reads depends on the block the line above left open. A scan that ended a
+// paragraph at a blank line and at a line that opens a block still misread four
+// shapes, each measured 2026-12-29 at dad0e66 through `glyph notes --range` and
+// POST /markdown (gfm), a live @octocat from the subject "cc @octocat now"
+// ("@octocat now" for the third) (TestNotesRefusesATemplateOfTwoLines):
 //
 //	template                              at GitHub
 //	"- ``` a\n$subject ``` y"             the item's code block ends with the item
@@ -268,14 +268,13 @@ func stepBlockState(states int, c byte) int {
 // of the template's bytes can end a construct at different bytes the walk
 // stops ending it at all:
 //
-//   - A tag is open from a "<" that a letter or "/" follows (the "<" rule 5
-//     reads as an opener), or that the placeholder itself follows, to the next
-//     ">" outside a quoted attribute value. Whether the bytes between are a
-//     valid tag is not asked. A second "<" inside it leaves two candidates for
-//     the tag, each with its own quotes, so nothing closes it from there; and
-//     nothing closes "<!" or "<?" (a comment, a declaration, CDATA, a
-//     processing instruction), which GitHub ends at "-->", ">", "]]>" or "?>"
-//     by which of the four it is.
+//   - A tag is open from a "<" that a letter or "/" follows, or that the
+//     placeholder itself follows, to the next ">" outside a quoted attribute
+//     value. Whether the bytes between are a valid tag is not asked. A second
+//     "<" inside it leaves two candidates for the tag, each with its own
+//     quotes, so nothing closes it from there; and nothing closes "<!" or "<?"
+//     (a comment, a declaration, CDATA, a processing instruction), which GitHub
+//     ends at "-->", ">", "]]>" or "?>" by which of the four it is.
 //   - Link text is open while a "[" has no "]" of its own, and the "]" that
 //     closes one refuses a placeholder right behind it. Images, footnotes and
 //     reference links are the same brackets. A backtick, a "<" or a "[" no

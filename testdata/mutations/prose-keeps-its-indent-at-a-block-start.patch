@@ -1,10 +1,10 @@
 diff --git a/internal/markdown/compose.go b/internal/markdown/compose.go
-index 6982de6..d81b50d 100644
+index 666fea7..d70e4c3 100644
 --- a/internal/markdown/compose.go
 +++ b/internal/markdown/compose.go
-@@ -111,5 +111,5 @@ func (l *Line) Prose(s string) {
- 	s = flatten(s)
- 	if assembled, prose, _ := l.assemble(); awaitsBlock(assembled, prose) {
+@@ -120,5 +120,5 @@ func (l *Line) Prose(s string) {
+ 	assembled, prose, _ := l.assemble()
+ 	if _, waiting := blockOpening(assembled, prose); waiting {
 -		s = strings.TrimLeft(s, " \t")
 +		s = strings.TrimLeft(s, "")
  	}

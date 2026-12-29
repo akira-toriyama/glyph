@@ -796,11 +796,10 @@ span reads as already-inert, is left raw, and renders as a live mention. The fix
 is not a smarter scanner — teaching it those grammars would be a renderer inside
 an escaper, and would still have been wrong — but removing the competing
 constructs beforehand, which makes the backtick-only model exact **by
-construction**. The one phantom that is block structure rather than an inline
-competitor — a span the bare bytes suggest across a template line that opens a
-block, which GitHub never forms because blocks are decided first — is ended by
-the scan itself, at the same openers rule 5 reads (t-z7ah).
-`internal/markdown/markdown.go: codeSpans, paragraphBreak, paragraphSpans`,
+construction**. A span across a line ending would be a phantom of block structure
+rather than of an inline competitor; none can arise, because an assembled line
+holds no line ending (`Line`'s contract, DESIGN §2).
+`internal/markdown/markdown.go: codeSpans`,
 `internal/markdown/escape.go` (file header)
 
 The next two are **two different operations**, applied at different times to
@@ -840,9 +839,7 @@ fence is as long as the input demands — `longest authored backtick run + 1` �
 because a single inserted backtick is *syntax* that pairs with the author's, which
 fused a run of the author's words into a code span and pushed the mention back
 out into prose (t-fbg3). A separating space is written where the fence would
-otherwise touch a byte that consumes it. The fence reads the line twice, because on
-a template's line that opens a code fence its own backtick changes how the
-paragraph pairs. Left raw, such a token silently lists a
+otherwise touch a byte that consumes it. Left raw, such a token silently lists a
 stranger under a release's Contributors and, in a PR comment, **notifies** them
 (t-hykw). `internal/markdown/markdown.go: escapeMentionsSkipping, mention,
 longestBacktickRun`
@@ -851,7 +848,7 @@ longestBacktickRun`
 two: it *replaces* bytes (every CommonMark line terminator,
 including a bare CR, becomes one space) and therefore lives outside
 `escapeMentionsSkipping`, whose no-rewriting invariant a fuzz oracle enforces. It must run
-**first**, because it is what *decides* the inline context — to an escaper a blank
+**first**, because it is what *decides* the inline context — at GitHub a blank
 line ends the paragraph and backticks on either side cannot pair, while in the
 flattened line they can. A bare CR is a line terminator at GitHub, so a subject
 carrying one ended the notes list item and the rest was parsed as a fresh block: a

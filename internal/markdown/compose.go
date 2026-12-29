@@ -47,7 +47,7 @@ import (
 // against, and an added backslash in front of the fence swallows it outright.
 //
 // Flattening sits inside Prose, and first, for the same reason facing the
-// other way: it is what DECIDES the inline context. To the escaper a blank
+// other way: it is what DECIDES the inline context. At GitHub a blank
 // line ends the paragraph and backticks on either side of it cannot pair — but
 // the flattened line is ONE context, where they can. Flattened after the
 // escape, the line loses the context the fence was sized against: this cell
@@ -55,6 +55,14 @@ import (
 // (measured against GitHub 2026-07-21, with preview escaping first):
 //
 //	| a ` b  c `@octocat d` | 🐛 `:bug:` | patch |
+//
+// THE CONTRACT: a Line is one line. No byte of the assembled string is a line
+// ending, "\n" or "\r", and every pass reads the string as the one line that
+// makes it. Prose and Mention hold their half here: a field is flattened, and a
+// login is handle-shaped. Raw's half is its caller's: notes.renderLine hands it
+// a note.line's literal text, and the loader refuses a line ending there
+// (config.checkLineIsOneLine). Behind a line ending GitHub reads by blocks these
+// passes do not follow, and a mention can go live.
 type Line struct {
 	// parts are the fragments in render order. They are held rather than
 	// concatenated because the prose escape, like the fence, is a property of
@@ -86,7 +94,7 @@ var handle = regexp.MustCompile(`^(?:` + username + `)$`)
 // bytes. That trust classification is the one thing this type cannot check; what
 // it does guarantee is that even a misclassified byte stays out of the mention
 // hole, because String's fence walks the whole assembled line, Raw stretches
-// included.
+// included. s holds no line ending (the type's contract).
 func (l *Line) Raw(s string) {
 	l.parts = append(l.parts, part{partRaw, s})
 }
@@ -109,7 +117,8 @@ func (l *Line) Raw(s string) {
 // <li>x</li>, "-     x" a <pre>; measured 2026-11-04).
 func (l *Line) Prose(s string) {
 	s = flatten(s)
-	if assembled, prose, _ := l.assemble(); awaitsBlock(assembled, prose) {
+	assembled, prose, _ := l.assemble()
+	if _, waiting := blockOpening(assembled, prose); waiting {
 		s = strings.TrimLeft(s, " \t")
 	}
 	l.parts = append(l.parts, part{partProse, s})
@@ -155,26 +164,20 @@ func (l *Line) Mention(login, name string) {
 // consumed.
 func (l *Line) String() string {
 	assembled, prose, value := l.assemble()
+	escaped, pos := escapeProseLine(assembled, prose, value)
 
+	// Mention's exemptions, found again in the escaped line through pos. A
+	// handle carries none of the bytes escapeProseLine rewrites, so its own
+	// bytes are untouched; only its OFFSET moves.
 	var live [][2]int
 	at := 0
 	for _, p := range l.parts {
 		if p.kind == partMention {
-			live = append(live, [2]int{at, at + len(p.s)})
+			live = append(live, [2]int{pos[at], pos[at+len(p.s)]})
 		}
 		at += len(p.s)
 	}
-
-	// The span scan runs over the whole line and must see the bytes GitHub will
-	// see. Prose is flattened but raw here, and that is enough: the spans of this
-	// string, read as spansBehindOpeners reads it, are the spans of the escaped
-	// line (escape.go, WHY ONE PASS IS ENOUGH).
-	inSpan := spansBehindOpeners(assembled, prose, live...)
-
-	// A handle carries none of the bytes escapeProseLine rewrites, so its own
-	// bytes are untouched; only its OFFSET moves.
-	escaped, pos := escapeProseLine(assembled, inSpan, prose, value)
-	return escapeMentionsSkipping(escaped, moved(live, pos))
+	return escapeMentionsSkipping(escaped, live)
 }
 
 // assemble is the line so far and two ownership questions over it: whether any

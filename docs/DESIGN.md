@@ -663,60 +663,26 @@ nothing: a paragraph's leading blanks do not render (mutation row
 **A template's own opener stays the template's.** `## $subject` is its heading.
 
 **Under a template with no bullet too, a value opens no block.** Setext
-underlines and table delimiter rows are included: both live on a string's
-later line (`- a\n  ===` renders `<li><h1>`, `- release\n  ---:` a table with
-`release` as its header) (`TestBlockOpenerOwnership`; mutation row
+underlines and table delimiter rows are included. Both need a line of text above
+them in the same paragraph (`a\n===` renders `<h1>`, `a\n---:` a table with `a`
+as its header), which a `Line` does not see, so both are escaped wherever a block
+can start (`TestProseAtABlockStartOpensNoBlock`; mutation row
 `table-delimiter-row-opens-a-table.patch`).
 
-**The three rulings below are about a line ending inside the assembled line,
-which no `note.line` holds since t-r7bf** (§3, "The `note.line` template is one
-line"). `internal/markdown` keeps the code they describe, and what it does not
-read is why the loader refuses the line ending.
-
-**The block rule runs ahead of the span test.** The rule runs ahead of the span
-test, because GitHub decides blocks before any span, so the openers rules 1 and
-3 would also disarm are its shapes too (`<` and a tag name, `<!--`, `<?`, `<!`,
-`[^`): a template's line ending put a value inside a span the scan believes
-across it, where those rules do not run, and `- `ping\n</details> cc @octocat
-now` x` rendered no span, a raw `</details>` that closes the preview's block,
-and a live mention (measured on this change's first draft, 2026-11-04; mutation
-rows `html-block-opener-yields-to-a-crossing-span.patch`,
-`footnote-definition-yields-to-a-crossing-span.patch`).
-
-**The span scan ends a paragraph at a template line that opens a block.** The
-same ending is why the span scan ends a paragraph at a template line that opens
-a block, as GitHub does, from the same `blockOpenerAt`: `line = "- `ping\n-
-$subject` x"` rendered two items and a live mention with the fence believing one
-span (`TestRawLineEndingsEndTheParagraphTheFenceReads`, `TestCodeSpans`;
-mutation row `span-scan-crosses-a-line-that-opens-a-block.patch`). It is not
-GitHub's reading in full: `markdown.paragraphBreak` lists the four shapes where
-the two differ and a mention is left live. One is an indented `2.` or a `<i>`,
-which continues a paragraph at GitHub and ends one here. That costs only a fence
-inside a real span while every backtick run in the paragraph above is closed; an
-unclosed one pairs at GitHub and not here, and moves every pair behind it.
-
-**A mention fenced on a template's code-fence line makes that line text, so the
-line is read again.** (t-n319, 2026-12-28) A line opens a backtick code fence only
-while no backtick stands behind its run, and the mention fence writes one. The
-subject `@octocat now @bob` under `line = "- a ```\n```$subject"`, with `\n` for the
-line ending:
-
-  ```
-  read once    - a ```\n```@octocat now ````@bob````
-  read twice   - a ```\n``` `````@octocat````` now ````@bob````
-  ```
-
-In the first the two lines are one paragraph, the two runs of three pair, and the
-`@octocat` that GitHub had read as the code fence's info string is live (measured,
-`POST /markdown`): glyph's own backtick made the mention. So the mention fence
-runs twice, and the prose escape skips only what is a code span both before and
-after the fence (`escapeMentionsSkipping` has why two passes are enough; tests
-`TestEscapeMentions`, `TestAFenceOnATemplatesFenceLineRereadsTheParagraph`;
-mutation rows `mention-fence-reads-the-line-once.patch`,
-`span-map-misses-the-mention-fence.patch`,
-`span-map-believes-a-span-past-a-heading.patch`). Rejected: a backslash in front
-of the template's run. It leaves the pairing as it is, because the search for a
-closing run reads through a backslash.
+**`internal/markdown` reads one line.** (t-9xr0, 2026-12-29) No byte of an
+assembled line is a line ending: `Line.Prose` flattens every value, and the
+loader refuses one in `note.line` (§3, "The `note.line` template is one line"),
+the only text a caller hands `Line.Raw`. So the span scan, the mention fence and
+the block rule each read the string once, as one inline context, and `Line`'s doc
+states the contract. Until that refusal the package followed a template across
+its line endings: a paragraph scan, a second pass of the mention fence, a span map
+read before and after it, and block openers for a value inside a span that crossed
+into its line. That code still misread the four shapes §3 lists, and once no
+`note.line` reached it, it was deleted. The notes did not move: the same bytes
+before and after for 14,132 author and subject pairs of 49 clones under each of
+the three distinct `note.line`s their `glyph.toml`s hold, and for 39 million lines
+of random values under 196,963 random templates that load. A `note.line` that may
+hold a line ending again would need a block parser, not the deleted code.
 
 **At a list item's own head the backslash goes between the brackets.** GitHub's
 task-list filter is the one opener-shaped thing that reads rendered text rather
