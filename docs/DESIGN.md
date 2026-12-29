@@ -6752,9 +6752,13 @@ installation`, and `commit-lint` was red on commits it had not read (run
 hour. An attestation that comes from the release it vouches for is enough: the
 signature on it names the workflow that made it, and the action accepts
 `goreleaser.yml`'s alone. The step has no token, so nothing in it can come to
-depend on the API. The action keeps `token` as an input that it ignores, because
-10 repositories pass it (2026-12-29) and an undeclared input puts a warning on
-each of their runs.
+depend on the API. Measured on glyph-livefire with `api.github.com` unreachable,
+on ubuntu-latest and macos-26 (run 52541916973, 2026-12-29, with v8.1.2's own
+attestation served as the asset): the action installs v8.1.2, refuses it when
+one byte of the attestation is changed, and the action of v8.1.2 fails all five
+attempts. The action keeps `token` as an input that it ignores, because 10
+repositories pass it (2026-12-29) and an undeclared input puts an `Unexpected
+input(s)` warning on each run (the same run).
 
 v8.1.2 and older have no such asset, and the action refuses them: the error names
 the missing file and says to pass a later release. Only the `version` input, or
@@ -6766,15 +6770,18 @@ rejected, because it would bring back the token and the 403.
 (t-aa4e; `TestDraftIsInstalledByTheInstallAction`; mutation rows
 `release-published-without-installing-the-draft` and
 `draft-host-answers-a-missing-file-as-served`) The upload and the download of the
-attestation meet for the first time in a release, and the hub raises the fleet's
-pins to a published release by itself, so a release the action cannot install
-would make `commit-lint` red in every repository. A draft's files answer 404 at
-the download URL, so a step before the install fetches them with
-`gh release download` and puts a `curl` on `PATH` that answers that URL from
-them. Everything else is the action as a consumer runs it. A failure leaves a
-draft, and a re-run lands on it. Installing the published release in a job after
-the publish was rejected: it finds the same defects when the release is already
-the latest one.
+attestation meet for the first time in a release, and a release that the action
+cannot install makes `commit-lint` red in every repository whose pin moves to it.
+The hub's rollout runbook looks at a release's assets before it moves the pins,
+and asks only that there are some. A draft's files answer 404 at the download
+URL, so a step before the install fetches them with `gh release download` and
+puts a `curl` on `PATH` that answers that URL from them. Everything else is the
+action as a consumer runs it. A failure leaves a draft, and a re-run lands on
+it: both attempts of run 52542947110 installed the draft they had built
+(glyph-livefire, 2026-12-29, a copy of the workflow that stops before the
+publish). Installing the published release in a job after the publish was
+rejected: it finds the same defects when the release is already the latest
+one.
 
 **glyph's own reusables reach the install action by the self-repository
 reference `$/`.** glyph's own three reusables reach the action by GitHub's

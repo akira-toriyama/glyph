@@ -306,9 +306,9 @@ jobs:
         if: steps.existing.outputs.release != 'published'
 
       # The draft is installed by the install action before it is published:
-      # each repository pinned to a release that the action cannot install has
-      # a red lint on every pull request, and the hub raises those pins by
-      # itself. A failure here leaves a draft, which a re-run lands on.
+      # every repository whose pin moves to a release that the action cannot
+      # install has a red lint on every pull request. A failure here leaves a
+      # draft, which a re-run lands on.
       #
       # GitHub answers 404 for a draft's files at the URL the action downloads
       # from. So this step fetches them with gh, and puts a `curl` on PATH that
