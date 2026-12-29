@@ -188,7 +188,7 @@ const (
 )
 
 // stepBlockState is the states a line can be in after c, from any of states. A
-// line ending starts the next line at a block start, whatever came before it, and
+// line ending never reaches it (checkLineIsOneLine refuses one first), and
 // an at-sign is read as absent (checkLineOpensNoHTMLBlock says why).
 func stepBlockState(states int, c byte) int {
 	if c == '@' {

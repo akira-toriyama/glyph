@@ -559,7 +559,7 @@ func backtickRun(s string, i int) int {
 // left live (each measured 2026-12-28 by POST /markdown; config.checkLineIsOneLine
 // has a template for each):
 //
-//   - the run that closes a code block is read as one that opens a span;
+//   - the run that opens or closes a code block is read as one that opens a span;
 //   - a heading is not ended at the end of its own line;
 //   - a run of three indented four columns or more under a paragraph is read as
 //     the start of a code fence, and it is the paragraph's text;
