@@ -23,8 +23,9 @@ import (
 )
 
 // toolchainComment matches a comment that go build, go vet or go test acts on: a
-// directive, a build constraint, a line directive, the output an example must print.
-var toolchainComment = regexp.MustCompile(`^//go:|^/[/*]line |^//\s*\+build|(?i:output:)`)
+// directive, a build constraint (a malformed one too), a line directive, the output
+// an example must print.
+var toolchainComment = regexp.MustCompile(`^//go:|^/[/*]line |\+build|(?i:output:)`)
 
 func main() {
 	if len(os.Args) != 3 {

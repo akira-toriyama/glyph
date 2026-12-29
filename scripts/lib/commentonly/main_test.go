@@ -49,6 +49,10 @@ func TestCodeSeesPastCommentsAlone(t *testing.T) {
 			after: "//go:build ignore\n\n" + before,
 		},
 		{
+			name:  "a build constraint vet refuses",
+			after: "// needs +build ignore\n\n" + before,
+		},
+		{
 			name:  "a line directive",
 			after: "//line q.go:1\n" + before,
 		},
