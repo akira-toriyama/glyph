@@ -1,0 +1,13 @@
+diff --git a/internal/cli/cmd_lint.go b/internal/cli/cmd_lint.go
+index 0ad3b4e..2c981f3 100644
+--- a/internal/cli/cmd_lint.go
++++ b/internal/cli/cmd_lint.go
+@@ -449,7 +449,7 @@ func lintRaws(ctx context.Context, raws []gitsource.RawCommit, cfg *config.Confi
+ 			continue
+ 		}
+ 		checked++
+-		if w := skipWarning(raw.Message); w != "" {
++		if w := skipWarning(raw.Message); w != "" && v.OK {
+ 			warned = append(warned, bump.Refusal{SHA: raw.SHA, Subject: bump.FirstLine(raw.Message), Detail: w})
+ 		}
+ 		if !v.OK {

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"strings"
 
 	"github.com/akira-toriyama/glyph/v8/internal/bump"
 	"github.com/akira-toriyama/glyph/v8/internal/cleanup"
@@ -87,7 +88,12 @@ func newLintCmd() *cobra.Command {
 			"a mode git does not know or the installed hook was written by glyph and no\n" +
 			"longer matches this binary's, and when it skips the message because the\n" +
 			"author git exports to the hook (GIT_AUTHOR_NAME; git merge exports none)\n" +
-			"is in exclude_authors, as --range skips that author's commits.",
+			"is in exclude_authors, as --range skips that author's commits.\n" +
+			"Every mode also warns, on a clean and on a refused message alike, when it\n" +
+			"carries one of\n" +
+			"  " + strings.Join(skipInstructions, "  ") + "\n" +
+			"because GitHub then starts no push or pull_request workflow for the commit,\n" +
+			"even where the message only quotes the string.",
 		Args: noArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if err := checkNamingFlags(cmd, [][3]string{
@@ -299,6 +305,9 @@ func lintOne(message, author string, cfg *config.Config) error {
 		warnf("nothing linted: the commit's author %q is excluded from the convention (exclude_authors) — nothing to lint is not a pass on anything", author)
 		return nil
 	}
+	if w := skipWarning(message); w != "" {
+		warnf("%s", w)
+	}
 	if v.OK {
 		if v.Warn != "" {
 			warnf("%s", v.Warn)
@@ -366,6 +375,10 @@ func lintPRRun(ctx context.Context, number int, repoFlag string) error {
 				owner, repo, number)
 			return nil
 		}
+		if s := skipInstruction(pull.Title); s != "" {
+			warnf("%s/%s#%d title: it carries %s, which GitHub obeys even where the title only quotes it: a squash merge that records this title starts no push workflow, a release included — unless you mean that, write it without the brackets",
+				owner, repo, number, s)
+		}
 	}
 	if v.OK || v.Excluded {
 		if v.Warn != "" {
@@ -407,15 +420,16 @@ func lintPRRun(ctx context.Context, number int, repoFlag string) error {
 		WithDetails([]bump.Refusal{{Subject: pull.Title, Detail: reason}})
 }
 
-// lintRaws lints raw commits, returning every finding, every warned-but-clean
-// commit, and how many commits were actually judged (excluded authors are
-// skipped, never failed; a skip-pattern match is judged and clean). Both
-// callers — the `--range` gate CI runs and the pre-push hook — go through
-// here, because a hook and CI that reach different verdicts on one commit is
-// glyph lying in one of two directions, and DESIGN §2.1 says which of the two
-// costs the developer the push. warned rides beside findings for the same
-// reason: a warned pattern must be loud at both gates or the quiet one
-// teaches the developer the warning is noise.
+// lintRaws lints raw commits, returning every finding, every warning, and how
+// many commits were actually judged (excluded authors are skipped, never
+// failed; a skip-pattern match is judged and clean). A refused commit can carry
+// a warning beside its finding (skipWarning). Both callers — the `--range` gate
+// CI runs and the pre-push hook — go through here, because a hook and CI that
+// reach different verdicts on one commit is glyph lying in one of two
+// directions, and DESIGN §2.1 says which of the two costs the developer the
+// push. warned rides beside findings for the same reason: a warned pattern must
+// be loud at both gates or the quiet one teaches the developer the warning is
+// noise.
 //
 // With [[packages]] declared, a clean message is judged once more against
 // the commit's own diff (DESIGN §4.1): a commit under no package whose sigil
@@ -435,6 +449,9 @@ func lintRaws(ctx context.Context, raws []gitsource.RawCommit, cfg *config.Confi
 			continue
 		}
 		checked++
+		if w := skipWarning(raw.Message); w != "" {
+			warned = append(warned, bump.Refusal{SHA: raw.SHA, Subject: bump.FirstLine(raw.Message), Detail: w})
+		}
 		if !v.OK {
 			findings = append(findings, bump.Refusal{SHA: raw.SHA, Subject: bump.FirstLine(raw.Message), Detail: v.Reason})
 			continue
