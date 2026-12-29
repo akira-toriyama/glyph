@@ -2393,8 +2393,17 @@ real run would do. A read that fails ends the run at 4 with nothing written. The
 published floor and the body limit still refuse first, at 4. Mutation rows
 `release-old-run-takes-the-draft-back`,
 `release-reset-branch-keeps-the-dropped-commits-draft`,
-`release-push-asks-github-about-a-draft-in-its-history` and
-`release-unread-comparison-lets-an-old-run-write`.
+`release-push-asks-github-about-a-draft-in-its-history`,
+`release-draft-on-another-history-stops-the-run`,
+`release-unread-comparison-lets-an-old-run-write` and
+`release-dry-run-previews-a-write-the-real-run-skips`.
+
+Measured 2026-12-29 on glyph-livefire, with the draft at main's tip and "Re-run
+all jobs" on a run of the commit before it: v8.1.2 moved the draft back to that
+commit (run 52480740713, attempt 2), and glyph with this check left the draft's
+tag, target, body and attached file as they were (run 52481607424, attempt 2).
+The run at the tip updated the draft both times it ran (run 52482698472,
+attempts 1 and 2).
 
 Three prices are left. The drafts are listed once, so a newer run that writes
 between that listing and this run's write is still overwritten; a caller whose
