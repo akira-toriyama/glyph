@@ -571,7 +571,8 @@ func TestBlockOpenerOwnership(t *testing.T) {
 }
 
 // TestRawLineEndingsEndTheParagraphTheFenceReads pins paragraphBreak at Line,
-// where a note.line literal reaches it. A blank line spelled in CRs ends the
+// where a line ending in a Raw stretch reaches it (a note.line could hold one
+// until config.checkLineIsOneLine). A blank line spelled in CRs ends the
 // paragraph at GitHub, and so does a template line that opens a block: a heading,
 // a second item, a quote, an HTML block. The backticks either side pair with
 // nothing, and an unfenced mention behind them is live: measured at 2f9428a

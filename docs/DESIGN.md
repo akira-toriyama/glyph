@@ -616,15 +616,20 @@ nothing: a paragraph's leading blanks do not render (mutation row
 **A template's own opener stays the template's.** `## $subject` is its heading.
 
 **Under a template with no bullet too, a value opens no block.** Setext
-underlines and table delimiter rows are included: both live on a template's
+underlines and table delimiter rows are included: both live on a string's
 later line (`- a\n  ===` renders `<li><h1>`, `- release\n  ---:` a table with
 `release` as its header) (`TestBlockOpenerOwnership`; mutation row
 `table-delimiter-row-opens-a-table.patch`).
 
+**The three rulings below are about a line ending inside the assembled line,
+which no `note.line` holds since t-r7bf** (§3, "The `note.line` template is one
+line"). `internal/markdown` keeps the code they describe, and what it does not
+read is why the loader refuses the line ending.
+
 **The block rule runs ahead of the span test.** The rule runs ahead of the span
 test, because GitHub decides blocks before any span, so the openers rules 1 and
 3 would also disarm are its shapes too (`<` and a tag name, `<!--`, `<?`, `<!`,
-`[^`): a template's line ending can put a value inside a span the scan believes
+`[^`): a template's line ending put a value inside a span the scan believes
 across it, where those rules do not run, and `- `ping\n</details> cc @octocat
 now` x` rendered no span, a raw `</details>` that closes the preview's block,
 and a live mention (measured on this change's first draft, 2026-11-04; mutation
@@ -636,10 +641,12 @@ same ending is why the span scan ends a paragraph at a template line that opens
 a block, as GitHub does, from the same `blockOpenerAt`: `line = "- `ping\n-
 $subject` x"` rendered two items and a live mention with the fence believing one
 span (`TestRawLineEndingsEndTheParagraphTheFenceReads`, `TestCodeSpans`;
-mutation row `span-scan-crosses-a-line-that-opens-a-block.patch`). One blunt
-reading, where the blunt side is the over-escaping one: an indented `2.` or a
-`<i>` continues a paragraph at GitHub and ends one here, so the fence lands
-inside a real span as visible noise.
+mutation row `span-scan-crosses-a-line-that-opens-a-block.patch`). It is not
+GitHub's reading in full: `markdown.paragraphBreak` lists the four shapes where
+the two differ and a mention is left live. One is an indented `2.` or a `<i>`,
+which continues a paragraph at GitHub and ends one here. That costs only a fence
+inside a real span while every backtick run in the paragraph above is closed; an
+unclosed one pairs at GitHub and not here, and moves every pair behind it.
 
 **A mention fenced on a template's code-fence line makes that line text, so the
 line is read again.** (t-n319, 2026-12-28) A line opens a backtick code fence only
@@ -723,10 +730,10 @@ rendering, paid only by a repository whose own pattern captures such bytes —
 accepted.
 
 **Load errors are never repairs.** Unknown keys, an unknown `schema`, an
-uncompilable pattern, a malformed `note.line`, a `note.line` that opens with no
-list-item marker, puts `<` at a block start or leaves a construct open where a
-placeholder begins (§3) and a section that does not state exactly one axis are
-LOAD errors, never repairs (mutation row
+uncompilable pattern, a malformed `note.line`, a `note.line` that holds a line
+ending, opens with no list-item marker, puts `<` at a block start or leaves a
+construct open where a placeholder begins (§3) and a section that does not state
+exactly one axis are LOAD errors, never repairs (mutation row
 `config-unknown-schema-accepted.patch`): this file decides CI verdicts, and a
 silently-misread key is a silently-changed verdict.
 
@@ -1486,6 +1493,35 @@ load, below), and an unpaired `[` is refused as unterminated instead of
 closing the span one character early (measured: closing at the first `]` of
 any kind left a stray `]` on every rendered line).
 
+**The `note.line` template is one line.** (t-r7bf, 2026-12-29; the loader
+refuses a `\n` or a `\r` anywhere in it at exit 2 and names the column of the
+first) A TOML basic string can hold a line ending, and a template that did was
+rendered and fenced a line at a time by a scan that carries no block from one line
+to the next. Four shapes loaded, `notes --range` exited 0, and GitHub (`POST
+/markdown`, gfm) rendered a live @octocat from the subject `cc @octocat now`
+(`@octocat now` for the third):
+
+  ```
+  "- ``` a\n$subject ``` y"             the item's code block ends with the item
+  "- # a `x\n  $subject ` y"            the heading ends on its own line
+  "- a ```\n        ```$subject"        an indent this deep under a paragraph opens no code fence
+  "- a `` x\n  2. b `` $subject `` d"   a list that starts at 2 does not interrupt a paragraph
+  ```
+
+The home is the loader. Reading the four needs the block each line stands in,
+which is a block parser inside the escaper, and it would be the third repair of
+this scan for a template nobody writes (t-z7ah, t-n319). t-z7ah had named both
+ways out, reading the CR as a line ending and refusing it, and took the first;
+this ruling replaces that choice. Reach, measured the same day: the `glyph.toml`
+of 47 fleet clones and every revision of a `glyph.toml` or a preset on every ref
+of glyph, glyph-livefire and glyph-monorepo-livefire hold no line ending in
+`note.line`. The check runs ahead of the other `note.line` checks, so each of them
+reads one line and names a column alone (`config.checkLineIsOneLine`;
+`TestLoadRefusesANoteLineOfTwoLines`, `TestNotesRefusesATemplateOfTwoLines`;
+mutation rows `config-note-line-holds-a-line-ending`,
+`config-note-line-holds-a-bare-carriage-return`,
+`config-note-line-judged-before-it-is-one-line`).
+
 **The `note.line` template opens with a list-item marker.** (`- `, `* ` or
 `+ `; the loader refuses any other opening at exit 2, t-ngw8) The fence is
 sized against the assembled line (§4 of the glossary, *inline context*), which
@@ -1504,8 +1540,8 @@ so the loader holds the template to a list
 offered — `1. ` on every line renumbers in GitHub, not in the file.
 
 **No `<` stands where a rendered line can start a block.** (t-3bwg,
-2026-11-09; the loader refuses one at exit 2 and names its line and column)
-The loader refuses a `<` at the head of a template line or behind the
+2026-11-09; the loader refuses one at exit 2 and names its column)
+The loader refuses a `<` at the head of the template or behind the
 list-item and quote markers it opens with, under every rendering a commit can
 give the line, since the loader sees no commit — a placeholder read as any
 value, an empty one included, an optional span as rendered or dropped, an
@@ -1533,13 +1569,11 @@ before the tag, as in `- x <span>$subject</span>`, is what lets one load
 `config-note-line-html-block-behind-a-dropped-span`,
 `config-note-line-html-block-behind-a-login-marker`,
 `config-note-line-html-block-behind-a-dropped-at-sign`, and one each for the
-`* ` and `+ ` bullets, a tab as a blank, a `)` ordinal, a multi-digit ordinal
-and a lone CR line ending,
+`* ` and `+ ` bullets, a tab as a blank, a `)` ordinal and a multi-digit ordinal,
 `config-note-line-html-block-behind-a-star-or-plus-bullet`,
 `config-note-line-html-block-behind-a-tab`,
 `config-note-line-html-block-behind-a-paren-ordinal`,
-`config-note-line-html-block-behind-a-multi-digit-ordinal`,
-`config-note-line-html-block-behind-a-carriage-return`).
+`config-note-line-html-block-behind-a-multi-digit-ordinal`).
 
 **No construct of the template's stands open where a placeholder begins.**
 (t-gwsr, 2026-11-15; `config.checkLineLeavesNothingOpen` has the table of
@@ -1549,8 +1583,8 @@ renders; `TestLoadRefusesAConstructOpenAtAPlaceholder`,
 of the six refusals, in its construct's block below, and the ledger's other
 `config-note-line-` rows from `config-note-line-tag-named-by-a-value` on, one
 for each shape refused and each shape that must keep loading) The loader refuses
-one at exit 2 and names the construct, the placeholder, and the construct's line
-and column. The prose escape puts its backslash on the byte that opens a
+one at exit 2 and names the construct, the placeholder, and the construct's
+column. The prose escape puts its backslash on the byte that opens a
 construct, and only where that byte is a value's, so an opener the template
 wrote stays live and the value lands inside it. Five constructs follow, each
 measured through `glyph notes --range` and `POST /markdown` (gfm) on a template
@@ -1638,7 +1672,7 @@ and it reaches the placeholder across every byte but a blank.
 **The loader's walk never ends a template construct before GitHub does.** Each
 test is blunter than the grammar it stands for, on the refusing side, as the
 block-start rule is: whether the bytes of a tag are a valid one is not asked, a
-template's own code span or line ending closes nothing (inside link text a
+template's own code span closes nothing (inside link text a
 backtick, a `<` or a `[` keeps the text open, the brackets above), and no table
 says which references decode to an at-sign (that would owe the boundary to
 GitHub's table, the reasoning `markdown.entityAt` gives for its shape). Where

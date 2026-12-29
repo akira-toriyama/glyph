@@ -1,0 +1,14 @@
+diff --git a/internal/config/config.go b/internal/config/config.go
+index 44f0bfa..aa30f27 100644
+--- a/internal/config/config.go
++++ b/internal/config/config.go
+@@ -470,9 +470,6 @@ func Load(data []byte) (*Config, error) {
+ 	}
+ 
+ 	// First: the checks behind it read the template as the one line this makes it.
+-	if err := checkLineIsOneLine(r.Note.Line); err != nil {
+-		return nil, fmt.Errorf("note.line: %w", err)
+-	}
+ 	if err := checkLineOpensAList(r.Note.Line); err != nil {
+ 		return nil, fmt.Errorf("note.line: %w", err)
+ 	}

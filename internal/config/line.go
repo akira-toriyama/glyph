@@ -62,6 +62,31 @@ type LineSpan struct {
 	Optional bool
 }
 
+// checkLineIsOneLine refuses a template that holds a line ending, "\n" or "\r"
+// (a lone CR ends a line at GitHub too). A list item of one line is one inline
+// context, which is what the renderer fences a line's would-be mentions against
+// (markdown.Line). Behind a line ending, what GitHub reads depends on the block
+// the line above left open, and markdown.codeSpans carries no block from one
+// line to the next. It misreads four shapes, each measured
+// 2026-12-29 through `glyph notes --range` and POST /markdown (gfm), a live
+// @octocat from the subject "cc @octocat now" ("@octocat now" for the third)
+// (TestNotesRefusesATemplateOfTwoLines):
+//
+//	template                              at GitHub
+//	"- ``` a\n$subject ``` y"             the item's code block ends with the item
+//	"- # a `x\n  $subject ` y"            the heading ends on its own line
+//	"- a ```\n        ```$subject"        an indent this deep under a paragraph opens no code fence
+//	"- a `` x\n  2. b `` $subject `` d"   a list that starts at 2 does not interrupt a paragraph
+//
+// The home is the loader: following a block across lines is a second renderer
+// inside the escaper, and no template in use needs one (DESIGN §3 has the count).
+func checkLineIsOneLine(template string) error {
+	if at := strings.IndexAny(template, "\r\n"); at >= 0 {
+		return fmt.Errorf("%q holds a line ending at column %d: glyph fences the @mentions of a rendered line as one line, and behind a line ending GitHub can pair its backticks differently, which leaves a @name live — write the template on one line", template, column(template, at))
+	}
+	return nil
+}
+
 // listMarkers are the openings a note.line template must have: CommonMark's
 // bullet-list markers with the space that makes them one. The renderer fences
 // each rendered line's would-be mentions against that line alone
@@ -95,8 +120,8 @@ func checkLineOpensAList(template string) error {
 }
 
 // checkLineOpensNoHTMLBlock refuses a template whose literal text puts "<" where
-// a rendered line can start a block: the head of each of its lines, and behind
-// the list-item and quote markers a line opens with — rule 5's block start
+// a rendered line can start a block: its head, and behind the list-item and
+// quote markers it opens with — rule 5's block start
 // (markdown.blockOpening). GitHub opens an HTML block there, of every kind (a
 // tag, "<!--", "<?", "<!X", a lone tag on a line of its own), and no backslash
 // escape works inside one, so a value the block takes in renders raw: behind
@@ -136,8 +161,8 @@ func checkLineOpensNoHTMLBlock(template string, spans []LineSpan) error {
 			}
 			for i := 0; i < len(p.Text); i++ {
 				if p.Text[i] == '<' && states&blockStart != 0 {
-					line, col := linePosition(template, at)
-					return fmt.Errorf("%q puts \"<\" at a block start, line %d column %d: GitHub opens an HTML block where a line, a list item or a block quote starts, and no backslash escape works inside one, so a value there renders raw — its \"<i>\" a live tag, its \"&#64;\" a live @mention — write text of the template's own before the \"<\" on its line (blanks, list-item or quote markers, at-signs, placeholders and text inside an optional $[ … ] span do not count: each can leave the block start where it was)", template, line, col)
+					col := column(template, at)
+					return fmt.Errorf("%q puts \"<\" at a block start, column %d: GitHub opens an HTML block where a line, a list item or a block quote starts, and no backslash escape works inside one, so a value there renders raw — its \"<i>\" a live tag, its \"&#64;\" a live @mention — write text of the template's own before the \"<\" on its line (blanks, list-item or quote markers, at-signs, placeholders and text inside an optional $[ … ] span do not count: each can leave the block start where it was)", template, col)
 				}
 				states = stepBlockState(states, p.Text[i])
 				at++
@@ -163,13 +188,10 @@ const (
 )
 
 // stepBlockState is the states a line can be in after c, from any of states. A
-// line ending starts the next line at a block start, whatever came before it, and
+// line ending never reaches it (checkLineIsOneLine refuses one first), and
 // an at-sign is read as absent (checkLineOpensNoHTMLBlock says why).
 func stepBlockState(states int, c byte) int {
-	switch c {
-	case '\n', '\r':
-		return blockStart
-	case '@':
+	if c == '@' {
 		return states
 	}
 	blank, digit := c == ' ' || c == '\t', c >= '0' && c <= '9'
@@ -289,7 +311,7 @@ func stepBlockState(states int, c byte) int {
 //
 // A backslash makes the opener behind it text, as it does at GitHub; inside an
 // open tag it does not, as in HTML. Nothing else of Markdown is read: a
-// template's own code span or line ending closes nothing here, and inside link
+// template's own code span closes nothing here, and inside link
 // text a backtick, a "<" or a "[" keeps the text open (above).
 //
 // A commit decides what stands before a placeholder, and the loader sees none
@@ -484,7 +506,7 @@ func (s inlineState) step(c byte, at int) inlineState {
 		s.hidden, s.hiddenAt = true, at
 	}
 
-	if c == ' ' || c == '\t' || c == '\n' || c == '\r' {
+	if c == ' ' || c == '\t' {
 		s.pending, s.pendingAt = false, 0
 		s.auto, s.autoAt = false, 0
 	}
@@ -548,14 +570,14 @@ func (s inlineState) behindAValue() inlineState {
 func (s inlineState) refusal(template, name string) error {
 	switch {
 	case s.tag == tagStuck:
-		line, col := linePosition(template, s.tagAt)
-		return fmt.Errorf("%q leaves an HTML tag open where $%s begins, its \"<\" at line %d column %d: GitHub ends a comment, a processing instruction, a declaration or a tag that holds a second \"<\" by a grammar of its own (at \"-->\", \"?>\", \"]]>\", or the \">\" of whichever \"<\" it read as the tag), and the loader takes no \">\" for that end, so the value may stand inside the construct, where no backslash escape works — write it behind the last placeholder, or write \"\\<\" where the \"<\" is text", template, name, line, col)
+		col := column(template, s.tagAt)
+		return fmt.Errorf("%q leaves an HTML tag open where $%s begins, its \"<\" at column %d: GitHub ends a comment, a processing instruction, a declaration or a tag that holds a second \"<\" by a grammar of its own (at \"-->\", \"?>\", \"]]>\", or the \">\" of whichever \"<\" it read as the tag), and the loader takes no \">\" for that end, so the value may stand inside the construct, where no backslash escape works — write it behind the last placeholder, or write \"\\<\" where the \"<\" is text", template, name, col)
 	case s.tag != tagNone:
-		line, col := linePosition(template, s.tagAt)
-		return fmt.Errorf("%q leaves an HTML tag open where $%s begins, its \"<\" at line %d column %d: no backslash escape works inside a tag, so the value completes the tag instead of standing in it as text — \"i>\" there renders a live <i>, \"img src=x>\" a live image — close the tag with \">\" before the placeholder, or write \"\\<\" where the \"<\" is text", template, name, line, col)
+		col := column(template, s.tagAt)
+		return fmt.Errorf("%q leaves an HTML tag open where $%s begins, its \"<\" at column %d: no backslash escape works inside a tag, so the value completes the tag instead of standing in it as text — \"i>\" there renders a live <i>, \"img src=x>\" a live image — close the tag with \">\" before the placeholder, or write \"\\<\" where the \"<\" is text", template, name, col)
 	case s.hidden:
-		line, col := linePosition(template, s.linkAt)
-		hiddenLine, hiddenCol := linePosition(template, s.hiddenAt)
+		col := column(template, s.linkAt)
+		hiddenCol := column(template, s.hiddenAt)
 		opener := template[s.hiddenAt]
 		what, construct, noun, move := "a backtick", "a code span", "backtick", "it"
 		switch opener {
@@ -564,32 +586,32 @@ func (s inlineState) refusal(template, name string) error {
 		case '[':
 			what, construct, noun, move = `a nested "["`, "the destination of a nested link or image", "bracket", "the nested link or image"
 		}
-		return fmt.Errorf("%q leaves a \"[\" open where $%s begins, line %d column %d, with %s inside its text at line %d column %d: glyph does not read %s inside link text, so it cannot tell which \"]\" closes the text at GitHub, and the value may stand inside the link — where GitHub reads it as the link's destination, \"https://evil.example\" links there — write \"\\%c\" where the %s is text, or move %s out of the link text", template, name, line, col, what, hiddenLine, hiddenCol, construct, opener, noun, move)
+		return fmt.Errorf("%q leaves a \"[\" open where $%s begins, column %d, with %s inside its text at column %d: glyph does not read %s inside link text, so it cannot tell which \"]\" closes the text at GitHub, and the value may stand inside the link — where GitHub reads it as the link's destination, \"https://evil.example\" links there — write \"\\%c\" where the %s is text, or move %s out of the link text", template, name, col, what, hiddenCol, construct, opener, noun, move)
 	case s.depth > 0:
-		line, col := linePosition(template, s.linkAt)
-		return fmt.Errorf("%q leaves a \"[\" open where $%s begins, line %d column %d: the value's \"]\" closes the link text and its \"(\" opens a destination no escape reaches — \"click](https://evil.example)\" there renders a link to evil.example — write \"\\[\" where the bracket is text", template, name, line, col)
+		col := column(template, s.linkAt)
+		return fmt.Errorf("%q leaves a \"[\" open where $%s begins, column %d: the value's \"]\" closes the link text and its \"(\" opens a destination no escape reaches — \"click](https://evil.example)\" there renders a link to evil.example — write \"\\[\" where the bracket is text", template, name, col)
 	case s.closed:
-		line, col := linePosition(template, s.closedAt)
-		return fmt.Errorf("%q puts $%s right behind the \"]\" at line %d column %d, which closes a \"[\": a value that opens with \"(\" or \":\" gives the brackets a destination — \"(https://evil.example)\" there renders a link to evil.example — put a blank or text of the template's own between them, or write \"\\[\" where the bracket is text", template, name, line, col)
+		col := column(template, s.closedAt)
+		return fmt.Errorf("%q puts $%s right behind the \"]\" at column %d, which closes a \"[\": a value that opens with \"(\" or \":\" gives the brackets a destination — \"(https://evil.example)\" there renders a link to evil.example — put a blank or text of the template's own between them, or write \"\\[\" where the bracket is text", template, name, col)
 	case s.dest == destDefinition:
-		line, col := linePosition(template, s.destAt)
-		return fmt.Errorf("%q leaves a link reference definition open where $%s begins, its \":\" at line %d column %d: \"[x]:\" defines where every \"[x]\" in the body links to, and the value is that address or its title — \"https://evil.example\" there links them to evil.example — write \"\\[\" where the bracket is text", template, name, line, col)
+		col := column(template, s.destAt)
+		return fmt.Errorf("%q leaves a link reference definition open where $%s begins, its \":\" at column %d: \"[x]:\" defines where every \"[x]\" in the body links to, and the value is that address or its title — \"https://evil.example\" there links them to evil.example — write \"\\[\" where the bracket is text", template, name, col)
 	case s.dest == destStuck:
-		line, col := linePosition(template, s.destAt)
-		return fmt.Errorf("%q leaves a link destination open where $%s begins, its \"(\" at line %d column %d: GitHub reads a \"(\", a \"<\" or a quote inside a destination by a grammar of its own (nested parentheses, a bracketed address, a title), and the loader takes no \")\" behind one for the destination's end, so the value may stand inside the link — write the destination without them, or write the link behind the last placeholder", template, name, line, col)
+		col := column(template, s.destAt)
+		return fmt.Errorf("%q leaves a link destination open where $%s begins, its \"(\" at column %d: GitHub reads a \"(\", a \"<\" or a quote inside a destination by a grammar of its own (nested parentheses, a bracketed address, a title), and the loader takes no \")\" behind one for the destination's end, so the value may stand inside the link — write the destination without them, or write the link behind the last placeholder", template, name, col)
 	case s.dest == destInline:
-		line, col := linePosition(template, s.destAt)
-		return fmt.Errorf("%q leaves a link destination open where $%s begins, its \"(\" at line %d column %d: the value is the address or the title of the link, and no backslash escape works there — \"https://evil.example\" behind \"[x](\" links to evil.example, and a backtick the destination takes in leaves a @mention behind it live — close the destination with \")\" before the placeholder", template, name, line, col)
+		col := column(template, s.destAt)
+		return fmt.Errorf("%q leaves a link destination open where $%s begins, its \"(\" at column %d: the value is the address or the title of the link, and no backslash escape works there — \"https://evil.example\" behind \"[x](\" links to evil.example, and a backtick the destination takes in leaves a @mention behind it live — close the destination with \")\" before the placeholder", template, name, col)
 	case s.auto:
-		line, col := linePosition(template, s.autoAt)
+		col := column(template, s.autoAt)
 		trigger, example, escaped := "://", `"evil.example/x" behind "https://" links to evil.example`, ":"
 		if template[s.autoAt] != ':' {
 			trigger, example, escaped = "www.", `"evil.example/x" behind "www." links to www.evil.example`, "."
 		}
-		return fmt.Errorf("%q leaves a bare URL open where $%s begins, the %q that starts its link at line %d column %d: GitHub links a bare URL up to the next blank, so the value extends the link the template began — %s — and a backtick the link takes in leaves a @mention behind it live; put a blank before the placeholder, or write \"\\%s\" for its %q where the URL is text", template, name, trigger, line, col, example, escaped, escaped)
+		return fmt.Errorf("%q leaves a bare URL open where $%s begins, the %q that starts its link at column %d: GitHub links a bare URL up to the next blank, so the value extends the link the template began — %s — and a backtick the link takes in leaves a @mention behind it live; put a blank before the placeholder, or write \"\\%s\" for its %q where the URL is text", template, name, trigger, col, example, escaped, escaped)
 	case s.pending:
-		line, col := linePosition(template, s.pendingAt)
-		return fmt.Errorf("%q puts $%s behind the character reference at line %d column %d with no blank between them: the mention fence reads the line's bytes and GitHub resolves a reference after it has read them, so \"&#64;\" and the value \"octocat\" render a live @octocat — put a blank between them, or write the character itself", template, name, line, col)
+		col := column(template, s.pendingAt)
+		return fmt.Errorf("%q puts $%s behind the character reference at column %d with no blank between them: the mention fence reads the line's bytes and GitHub resolves a reference after it has read them, so \"&#64;\" and the value \"octocat\" render a live @octocat — put a blank between them, or write the character itself", template, name, col)
 	}
 	return nil
 }
@@ -598,25 +620,18 @@ func isASCIILetter(c byte) bool {
 	return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')
 }
 
-// linePosition is the 1-based line and column of byte at in s. A line ends
-// where CommonMark's does — "\n", "\r\n" or a lone "\r" — and a column counts
-// runes.
-func linePosition(s string, at int) (line, col int) {
-	line, start := 1, 0
-	for i := range at {
-		if s[i] == '\n' || (s[i] == '\r' && (i+1 == len(s) || s[i+1] != '\n')) {
-			line, start = line+1, i+1
-		}
-	}
-	return line, utf8.RuneCountInString(s[start:at]) + 1
+// column is the 1-based column of byte at in the template s, counted in runes.
+func column(s string, at int) int {
+	return utf8.RuneCountInString(s[:at]) + 1
 }
 
 // parseLine compiles a note.line template into spans, rejecting rather than
 // repairing three malformed shapes: an unterminated `$[`, a nested one, and a
 // span holding no placeholder. Callers parse at LOAD time so a bad template
 // fails the config — the same exit every other config error takes — rather
-// than the release that would have rendered it. Whether the template opens
-// with a list marker is checkLineOpensAList's, asked beside it; whether it
+// than the release that would have rendered it. Whether the template is one line
+// is checkLineIsOneLine's and whether it opens with a list marker
+// checkLineOpensAList's, both asked beside it; whether it
 // puts "<" at a block start is checkLineOpensNoHTMLBlock's and whether it leaves
 // a construct open at a placeholder checkLineLeavesNothingOpen's, asked of the
 // spans.

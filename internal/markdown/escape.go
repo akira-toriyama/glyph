@@ -163,7 +163,7 @@ func flatten(s string) string {
 //     says where a block starts. An indent is the one opener a backslash cannot
 //     reach: Line.Prose drops it. The rule runs AHEAD of the span test, so the
 //     openers rules 1 and 3 would also have disarmed ("<" and a tag, "[^") are
-//     its shapes too: a template's line ending can put a value inside a span the
+//     its shapes too: a line ending in a Raw stretch puts a value inside a span the
 //     scan believes across it, where rules 1 and 3 do not run and GitHub, which
 //     decides blocks first, never forms the span. GitHub's task-list filter reads
 //     the head of a list item's RENDERED text, so a backslash in front of its
@@ -545,8 +545,9 @@ func blockOpening(s string, from int, prose func(lo, hi int) bool) (ats []int, w
 	}
 }
 
-// blockOpeners holds rule 5's bytes for every line of s. A template may carry a
-// line terminator of its own, and each line starts blocks of its own.
+// blockOpeners holds rule 5's bytes for every line of s: each line starts blocks
+// of its own. A line ending stands only in a Raw stretch, and the loader refuses
+// one in note.line (paragraphBreak).
 func blockOpeners(s string, prose func(lo, hi int) bool) map[int]bool {
 	opens := map[int]bool{}
 	for from := 0; from <= len(s); {

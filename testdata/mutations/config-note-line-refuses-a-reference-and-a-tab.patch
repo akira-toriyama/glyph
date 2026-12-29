@@ -5,7 +5,7 @@ index 0e39f49..4902da7 100644
 @@ -468,5 +468,5 @@ func (s inlineState) step(c byte, at int) inlineState {
  	}
  
--	if c == ' ' || c == '\t' || c == '\n' || c == '\r' {
-+	if c == ' ' || c == '\n' || c == '\r' {
+-	if c == ' ' || c == '\t' {
++	if c == ' ' {
  		s.pending, s.pendingAt = false, 0
  		s.auto, s.autoAt = false, 0

@@ -403,9 +403,9 @@ func TestCodeSpans(t *testing.T) {
 		// blockOpenerAt decides which (rule 5's shapes, one definition). Measured
 		// 2026-11-04 with an @octocat behind each opener: a heading, an item, a
 		// quote, an HTML block and a footnote definition each end the span at
-		// GitHub; an indented "2." does not, and is ended here anyway, the
-		// over-escaping side. An escaped opener and an indented plain line continue
-		// the paragraph.
+		// GitHub; an indented "2." does not, and is ended here anyway, one of the
+		// four shapes this scan misreads (paragraphBreak). An escaped opener and an
+		// indented plain line continue the paragraph.
 		{"a span cannot cross a heading line", "`a\n# b`", nil},
 		{"a span cannot cross an item line", "`a\n- b`", nil},
 		{"a span cannot cross a quote line after a CR", "`a\r> b`", nil},

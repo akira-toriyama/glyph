@@ -693,9 +693,10 @@ skipping them. `glyph notes --help` explains how `exclude_authors` and
 (`glyph notes --help` lists them) and a `$[ … ]` span that renders only when
 every placeholder inside it resolves. That is what lets the shipped line cite a
 pull when there is one and drop the parens with it when there is not. The
-template opens with a list marker (`- `, `* ` or `+ `) — each rendered line is
-fenced against @mentions on its own, which holds only when each line is its own
-list item (DESIGN §3) — and the loader refuses one that does not. It refuses a
+template is one line and opens with a list marker (`- `, `* ` or `+ `) — each
+rendered line is fenced against @mentions on its own, which holds only when each
+line is its own list item (DESIGN §3) — and the loader refuses one that holds a
+line ending or opens with anything else. It refuses a
 `<` where a rendered line can start a block, too, because GitHub opens an HTML
 block there, and no escape works inside one: a value in it would render raw —
 write text of the template's own before the `<` on its line (blanks, list-item

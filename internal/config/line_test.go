@@ -160,13 +160,53 @@ func TestLoadRefusesANoteLineWithoutAListMarker(t *testing.T) {
 	}
 }
 
+// TestLoadRefusesANoteLineOfTwoLines: a line ending anywhere in the template is
+// refused, whichever of CommonMark's three spells it and whatever stands around
+// it, and the refusal says where the first one is. The first four are the shapes
+// checkLineIsOneLine measured with a live mention; the one-line check comes
+// first, so a template that also breaks a rule behind it is told to become one
+// line, and a "\n" the template spells in two characters is text.
+func TestLoadRefusesANoteLineOfTwoLines(t *testing.T) {
+	const grammar = "schema = 1\n[[patterns]]\npattern = '^(?P<subject>:[a-z]+:(?P<semver_sigil>[=~^!%]) .+)'\n"
+	for _, c := range []struct{ name, line, at string }{
+		{"behind an item's code block", "- ``` a\n$subject ``` y", "column 8"},
+		{"behind a heading", "- # a `x\n  $subject ` y", "column 9"},
+		{"in front of a deep indent", "- a ```\n        ```$subject", "column 8"},
+		{"in front of a list that starts at 2", "- a `` x\n  2. b `` $subject `` d", "column 9"},
+		{"a CR", "- x\r$subject", "column 4"},
+		{"a CRLF", "- x\r\n$subject", "column 4"},
+		{"behind the last placeholder", "- $subject\n", "column 11"},
+		{"inside an optional span", "- $subject$[\n  ($pr)]", "column 13"},
+		{"in front of the list marker", "\n- $subject", "column 1"},
+		{"behind more bytes than runes", "- — $subject\n", "column 13"},
+		{"in a template a later check refuses too", "- x\n<div>$subject", "column 4"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			_, err := Load([]byte(grammar + "[note]\nline = " + strconv.Quote(c.line) + "\n"))
+			if err == nil {
+				t.Fatalf("Load accepted note.line %q, which holds a line ending", c.line)
+			}
+			for _, want := range []string{"note.line: " + strconv.Quote(c.line) + " holds a line ending at " + c.at + ": ", "write the template on one line"} {
+				if !strings.Contains(err.Error(), want) {
+					t.Errorf("error = %q, want substring %q", err, want)
+				}
+			}
+		})
+	}
+	t.Run("loads: a backslash and an n", func(t *testing.T) {
+		if _, err := Load([]byte(grammar + "[note]\nline = '- x\\n $subject'\n")); err != nil {
+			t.Errorf("Load refused a template on one line: %v", err)
+		}
+	})
+}
+
 // TestLoadRefusesAnHTMLBlockAtABlockStart: GitHub opens an HTML block where a
 // "<" stands at a block start, and no backslash escape works inside one, so a
 // template that puts one there renders the value it wraps raw (t-3bwg).
 // Measured 2026-11-09 through `glyph notes --range` on the gemoji preset and
 // POST /markdown (gfm): the subject `:bug:~ callers to &#64;octocat now`
-// rendered a live @octocat behind each of the first seventeen templates, the
-// fifteenth to the seventeenth for a commit with no pull, and behind the last
+// rendered a live @octocat behind each of the first fourteen templates, the
+// twelfth to the fourteenth for a commit with no pull, and behind the last
 // two through markdown.Line, under the login "1234" (a real account) and under
 // an empty author name. `- x <span>$subject</span>` rendered the same subject as
 // its own text, and `- 1.<div>` rendered the tag inline; both load, as does a
@@ -174,25 +214,22 @@ func TestLoadRefusesANoteLineWithoutAListMarker(t *testing.T) {
 func TestLoadRefusesAnHTMLBlockAtABlockStart(t *testing.T) {
 	const grammar = "schema = 1\n[[patterns]]\npattern = '^(?P<subject>:[a-z]+:(?P<semver_sigil>[=~^!%]) .+)'\n"
 	for _, c := range []struct{ line, at string }{
-		{"- <div>$subject</div>", "line 1 column 3"},
-		{"* <div>$subject</div>", "line 1 column 3"},
-		{"+ <div>$subject</div>", "line 1 column 3"},
-		{"- x\n<span>\n$subject", "line 2 column 1"},
-		{"- x\r<div>\r$subject", "line 2 column 1"},
-		{"- <!-- -->$subject", "line 1 column 3"},
-		{"- <?x ?>$subject", "line 1 column 3"},
-		{"- <!X>$subject", "line 1 column 3"},
-		{"- > <div>$subject</div>", "line 1 column 5"},
-		{"- >\t<div>$subject</div>", "line 1 column 5"},
-		{"- 1. <div>$subject</div>", "line 1 column 6"},
-		{"- 1) <div>$subject</div>", "line 1 column 6"},
-		{"- 10. <div>$subject</div>", "line 1 column 7"},
-		{"- x\n  <div>\n  $subject", "line 2 column 3"},
-		{"- $[($pr) ]<div>$subject</div>", "line 1 column 12"},
-		{"- $pr<div>$subject</div>", "line 1 column 6"},
-		{"- $[— $pr ]<div>$subject</div>", "line 1 column 12"},
-		{"- $author. <div>$subject</div>", "line 1 column 12"},
-		{"- @$author <div>$subject</div>", "line 1 column 12"},
+		{"- <div>$subject</div>", "column 3"},
+		{"* <div>$subject</div>", "column 3"},
+		{"+ <div>$subject</div>", "column 3"},
+		{"- <!-- -->$subject", "column 3"},
+		{"- <?x ?>$subject", "column 3"},
+		{"- <!X>$subject", "column 3"},
+		{"- > <div>$subject</div>", "column 5"},
+		{"- >\t<div>$subject</div>", "column 5"},
+		{"- 1. <div>$subject</div>", "column 6"},
+		{"- 1) <div>$subject</div>", "column 6"},
+		{"- 10. <div>$subject</div>", "column 7"},
+		{"- $[($pr) ]<div>$subject</div>", "column 12"},
+		{"- $pr<div>$subject</div>", "column 6"},
+		{"- $[— $pr ]<div>$subject</div>", "column 12"},
+		{"- $author. <div>$subject</div>", "column 12"},
+		{"- @$author <div>$subject</div>", "column 12"},
 	} {
 		t.Run(c.line, func(t *testing.T) {
 			_, err := Load([]byte(grammar + "[note]\nline = " + strconv.Quote(c.line) + "\n"))
@@ -212,8 +249,8 @@ func TestLoadRefusesAnHTMLBlockAtABlockStart(t *testing.T) {
 		if err != nil {
 			t.Fatalf("parseLine: %v", err)
 		}
-		if err := checkLineOpensNoHTMLBlock(line, spans); err == nil || !strings.Contains(err.Error(), "line 1 column 1") {
-			t.Errorf("checkLineOpensNoHTMLBlock(%q) = %v, want the refusal at line 1 column 1", line, err)
+		if err := checkLineOpensNoHTMLBlock(line, spans); err == nil || !strings.Contains(err.Error(), "column 1") {
+			t.Errorf("checkLineOpensNoHTMLBlock(%q) = %v, want the refusal at column 1", line, err)
 		}
 		if _, err := Load([]byte(grammar + "[note]\nline = '" + line + "'\n")); err == nil {
 			t.Errorf("Load accepted note.line %q", line)
@@ -279,93 +316,91 @@ func TestLoadRefusesAConstructOpenAtAPlaceholder(t *testing.T) {
 		return "puts $" + name + " behind the character reference at " + at + " with no blank between them: "
 	}
 	for _, c := range []struct{ name, line, want string }{
-		{"the value names the tag", "- x <$subject", tag("subject", "line 1 column 5")},
-		{"the value is an attribute", "- x <i $subject>", tag("subject", "line 1 column 5")},
-		{"the value is an attribute's value", `- x <a href="$subject">k</a>`, tag("subject", "line 1 column 5")},
-		{"a closing tag", "- x </$subject", tag("subject", "line 1 column 5")},
-		{"a > inside double quotes closes no tag", `- x <a title=">" $subject>k</a>`, tag("subject", "line 1 column 5")},
-		{"a > inside single quotes closes no tag", "- x <a title='>' $subject>k</a>", tag("subject", "line 1 column 5")},
-		{"the open tag behind a closed one", "- x <b>y</b> <i $subject", tag("subject", "line 1 column 14")},
-		{"a tag on the template's second line", "- x\n  y <i $subject", tag("subject", "line 2 column 5")},
-		{"a tag closed only inside a dropped span", "- x <b$[>$pr] $subject", tag("subject", "line 1 column 5")},
-		{"a placeholder inside an optional span", "- x <$[i$pr]i $subject>", tag("pr", "line 1 column 5")},
-		{"a comment", "- x <!-- $subject", tag("subject", "line 1 column 5")},
-		{"a processing instruction", "- x <?x $subject", tag("subject", "line 1 column 5")},
-		{"a comment and a >", "- x <!-- a > $subject", tag("subject", "line 1 column 5")},
-		{"a comment the template closed", "- x <!-- c --> $subject", tag("subject", "line 1 column 5")},
-		{"a processing instruction the template closed", "- x <? a ?> $subject", tag("subject", "line 1 column 5")},
-		{"a CDATA section and a >", "- x <![CDATA[ a ]] > $subject", tag("subject", "line 1 column 5")},
-		{"a declaration the template closed", "- x <!DOCTYPE a> $subject", tag("subject", "line 1 column 5")},
-		{"a second < inside a quoted value", "- x <a '<i x='> $subject", tag("subject", "line 1 column 5")},
-		{"a comment opened inside a tag", "- x <a <!-- > $subject", tag("subject", "line 1 column 5")},
+		{"the value names the tag", "- x <$subject", tag("subject", "column 5")},
+		{"the value is an attribute", "- x <i $subject>", tag("subject", "column 5")},
+		{"the value is an attribute's value", `- x <a href="$subject">k</a>`, tag("subject", "column 5")},
+		{"a closing tag", "- x </$subject", tag("subject", "column 5")},
+		{"a > inside double quotes closes no tag", `- x <a title=">" $subject>k</a>`, tag("subject", "column 5")},
+		{"a > inside single quotes closes no tag", "- x <a title='>' $subject>k</a>", tag("subject", "column 5")},
+		{"the open tag behind a closed one", "- x <b>y</b> <i $subject", tag("subject", "column 14")},
+		{"a tag closed only inside a dropped span", "- x <b$[>$pr] $subject", tag("subject", "column 5")},
+		{"a placeholder inside an optional span", "- x <$[i$pr]i $subject>", tag("pr", "column 5")},
+		{"a comment", "- x <!-- $subject", tag("subject", "column 5")},
+		{"a processing instruction", "- x <?x $subject", tag("subject", "column 5")},
+		{"a comment and a >", "- x <!-- a > $subject", tag("subject", "column 5")},
+		{"a comment the template closed", "- x <!-- c --> $subject", tag("subject", "column 5")},
+		{"a processing instruction the template closed", "- x <? a ?> $subject", tag("subject", "column 5")},
+		{"a CDATA section and a >", "- x <![CDATA[ a ]] > $subject", tag("subject", "column 5")},
+		{"a declaration the template closed", "- x <!DOCTYPE a> $subject", tag("subject", "column 5")},
+		{"a second < inside a quoted value", "- x <a '<i x='> $subject", tag("subject", "column 5")},
+		{"a comment opened inside a tag", "- x <a <!-- > $subject", tag("subject", "column 5")},
 
-		{"the value is the link text", "- [$subject](https://example.com)", open("subject", "line 1 column 3")},
-		{"an image", "- ![$subject](https://example.com/a.png)", open("subject", "line 1 column 4")},
-		{"the outer bracket behind a nested pair", "- [a [b] $subject", hidden("subject", "line 1 column 3", `"["`, "line 1 column 6")},
-		{"a bracket inside an optional span", "- $subject$[ [$pr]]", open("pr", "line 1 column 14")},
-		{"a backslash that is itself escaped", `- \\[$subject]`, open("subject", "line 1 column 5")},
-		{"a backslash the value before the bracket uses up", `- x \$hash[$subject]`, open("subject", "line 1 column 11")},
-		{"the value right behind the closing bracket", "- [x]$subject", closed("subject", "line 1 column 5")},
-		{"behind the closing bracket once a span drops", "- [x]$[ ($pr)]$subject", closed("subject", "line 1 column 5")},
-		{"behind a reference link's second pair", "- [x][y]$subject", closed("subject", "line 1 column 8")},
-		{"a ] a code span hides, then the value in the destination", "- [a `]` b](/$subject)", hidden("subject", "line 1 column 3", "backtick", "line 1 column 6")},
-		{"a ] a tag's attribute hides, then the value in the destination", `- [a <b title="]"> c](/$subject)`, hidden("subject", "line 1 column 3", `"<"`, "line 1 column 6")},
-		{"a ] a code span hides, then the value as the destination", "- [a `]` b]($subject)", hidden("subject", "line 1 column 3", "backtick", "line 1 column 6")},
-		{"a ] a code span hides in an image", "- ![a `]` b]($subject)", hidden("subject", "line 1 column 4", "backtick", "line 1 column 7")},
-		{"a ] an angle autolink hides", "- [a <https://x.example/]> c]($subject)", hidden("subject", "line 1 column 3", `"<"`, "line 1 column 6")},
-		{"a ] a code span hides, then the value in the text", "- [a `]` $subject](https://example.com)", hidden("subject", "line 1 column 3", "backtick", "line 1 column 6")},
-		{"a ] a tag's attribute hides, then the value in the text", `- [a <b title="]"> $subject](https://example.com)`, hidden("subject", "line 1 column 3", `"<"`, "line 1 column 6")},
-		{"a ] a nested image's destination hides, then the value in the destination", "- [a ![b](c]) d](/$subject)", hidden("subject", "line 1 column 3", `"["`, "line 1 column 7")},
-		{"a ] a nested image's destination hides, then the value as the destination", "- [a ![b](c]) d]($subject)", hidden("subject", "line 1 column 3", `"["`, "line 1 column 7")},
-		{"a ] a nested image's destination hides, then the value in the text", "- [a ![b](c]) $subject](https://example.com)", hidden("subject", "line 1 column 3", `"["`, "line 1 column 7")},
-		{"a ] a nested link's destination hides in an image, then the value in the destination", "- ![a [b](c]) d](/$subject)", hidden("subject", "line 1 column 4", `"["`, "line 1 column 7")},
-		{"a ] a nested link's destination hides in an image, then the value as the destination", "- ![a [b](c]) d]($subject)", hidden("subject", "line 1 column 4", `"["`, "line 1 column 7")},
-		{"a ] a nested link's destination hides in an image, then the value in the text", "- ![a [b](c]) $subject](https://example.com/a.png)", hidden("subject", "line 1 column 4", `"["`, "line 1 column 7")},
+		{"the value is the link text", "- [$subject](https://example.com)", open("subject", "column 3")},
+		{"an image", "- ![$subject](https://example.com/a.png)", open("subject", "column 4")},
+		{"the outer bracket behind a nested pair", "- [a [b] $subject", hidden("subject", "column 3", `"["`, "column 6")},
+		{"a bracket inside an optional span", "- $subject$[ [$pr]]", open("pr", "column 14")},
+		{"a backslash that is itself escaped", `- \\[$subject]`, open("subject", "column 5")},
+		{"a backslash the value before the bracket uses up", `- x \$hash[$subject]`, open("subject", "column 11")},
+		{"the value right behind the closing bracket", "- [x]$subject", closed("subject", "column 5")},
+		{"behind the closing bracket once a span drops", "- [x]$[ ($pr)]$subject", closed("subject", "column 5")},
+		{"behind a reference link's second pair", "- [x][y]$subject", closed("subject", "column 8")},
+		{"a ] a code span hides, then the value in the destination", "- [a `]` b](/$subject)", hidden("subject", "column 3", "backtick", "column 6")},
+		{"a ] a tag's attribute hides, then the value in the destination", `- [a <b title="]"> c](/$subject)`, hidden("subject", "column 3", `"<"`, "column 6")},
+		{"a ] a code span hides, then the value as the destination", "- [a `]` b]($subject)", hidden("subject", "column 3", "backtick", "column 6")},
+		{"a ] a code span hides in an image", "- ![a `]` b]($subject)", hidden("subject", "column 4", "backtick", "column 7")},
+		{"a ] an angle autolink hides", "- [a <https://x.example/]> c]($subject)", hidden("subject", "column 3", `"<"`, "column 6")},
+		{"a ] a code span hides, then the value in the text", "- [a `]` $subject](https://example.com)", hidden("subject", "column 3", "backtick", "column 6")},
+		{"a ] a tag's attribute hides, then the value in the text", `- [a <b title="]"> $subject](https://example.com)`, hidden("subject", "column 3", `"<"`, "column 6")},
+		{"a ] a nested image's destination hides, then the value in the destination", "- [a ![b](c]) d](/$subject)", hidden("subject", "column 3", `"["`, "column 7")},
+		{"a ] a nested image's destination hides, then the value as the destination", "- [a ![b](c]) d]($subject)", hidden("subject", "column 3", `"["`, "column 7")},
+		{"a ] a nested image's destination hides, then the value in the text", "- [a ![b](c]) $subject](https://example.com)", hidden("subject", "column 3", `"["`, "column 7")},
+		{"a ] a nested link's destination hides in an image, then the value in the destination", "- ![a [b](c]) d](/$subject)", hidden("subject", "column 4", `"["`, "column 7")},
+		{"a ] a nested link's destination hides in an image, then the value as the destination", "- ![a [b](c]) d]($subject)", hidden("subject", "column 4", `"["`, "column 7")},
+		{"a ] a nested link's destination hides in an image, then the value in the text", "- ![a [b](c]) $subject](https://example.com/a.png)", hidden("subject", "column 4", `"["`, "column 7")},
 
-		{"the value is the destination", "- [x]($subject)", dest("subject", "line 1 column 6")},
-		{"the value ends the destination", "- [x](https://example.com/$subject)", dest("subject", "line 1 column 6")},
-		{"a hash in the destination", "- [x](https://example.com/$hash)", dest("hash", "line 1 column 6")},
-		{"the value is the title", `- [x](https://example.com "$subject")`, dest("subject", "line 1 column 6")},
-		{"an image's destination", "- ![x]($subject)", dest("subject", "line 1 column 7")},
-		{"a destination closed only inside a dropped span", "- [x](a$[)$pr] $subject", dest("subject", "line 1 column 6")},
-		{"an escaped ) closes no destination", `- [x](a\) $subject`, dest("subject", "line 1 column 6")},
-		{"a double quote before the )", `- [x](a"b "c) $subject`, dest("subject", "line 1 column 6")},
-		{"a single quote before the )", "- [x](a 'c) $subject", dest("subject", "line 1 column 6")},
-		{"a ( before the )", "- [x](a(b) $subject", dest("subject", "line 1 column 6")},
-		{"a < before the )", "- [x](<1) $subject", dest("subject", "line 1 column 6")},
-		{"a second link inside a title", `- [a](x "[c](d) $subject`, dest("subject", "line 1 column 6")},
+		{"the value is the destination", "- [x]($subject)", dest("subject", "column 6")},
+		{"the value ends the destination", "- [x](https://example.com/$subject)", dest("subject", "column 6")},
+		{"a hash in the destination", "- [x](https://example.com/$hash)", dest("hash", "column 6")},
+		{"the value is the title", `- [x](https://example.com "$subject")`, dest("subject", "column 6")},
+		{"an image's destination", "- ![x]($subject)", dest("subject", "column 7")},
+		{"a destination closed only inside a dropped span", "- [x](a$[)$pr] $subject", dest("subject", "column 6")},
+		{"an escaped ) closes no destination", `- [x](a\) $subject`, dest("subject", "column 6")},
+		{"a double quote before the )", `- [x](a"b "c) $subject`, dest("subject", "column 6")},
+		{"a single quote before the )", "- [x](a 'c) $subject", dest("subject", "column 6")},
+		{"a ( before the )", "- [x](a(b) $subject", dest("subject", "column 6")},
+		{"a < before the )", "- [x](<1) $subject", dest("subject", "column 6")},
+		{"a second link inside a title", `- [a](x "[c](d) $subject`, dest("subject", "column 6")},
 
-		{"the value is a definition's destination", "- [x]: $subject", definition("subject", "line 1 column 6")},
-		{"a definition on the template's third line", "- see [x]\n\n  [x]: $subject", definition("subject", "line 3 column 6")},
-		{"the value is a definition's title", `- [x]: /url "$subject"`, definition("subject", "line 1 column 6")},
-		{"a footnote definition", "- [^1]: $subject", definition("subject", "line 1 column 7")},
+		{"the value is a definition's destination", "- [x]: $subject", definition("subject", "column 6")},
+		{"the value is a definition's title", `- [x]: /url "$subject"`, definition("subject", "column 6")},
+		{"a footnote definition", "- [^1]: $subject", definition("subject", "column 7")},
 
-		{"the value is the URL's host", "- https://$subject", urlAdvice("subject", "://", "line 1 column 8", `"evil.example/x" behind "https://" links to evil.example`, ":")},
-		{"http", "- http://$subject", url("subject", "://", "line 1 column 7")},
-		{"a scheme in capitals", "- HTTPS://$subject", url("subject", "://", "line 1 column 8")},
-		{"any scheme", "- ftp://$subject", url("subject", "://", "line 1 column 6")},
-		{"the value extends the host", "- see https://example.com$subject", url("subject", "://", "line 1 column 12")},
-		{"the value extends the path", "- see https://example.com/$subject", url("subject", "://", "line 1 column 12")},
-		{"www", "- www.$subject", urlAdvice("subject", "www.", "line 1 column 3", `"evil.example/x" behind "www." links to www.evil.example`, ".")},
-		{"www in capitals", "- WWW.$subject", url("subject", "www.", "line 1 column 3")},
-		{"the value extends a www URL", "- see www.example.com/$subject", url("subject", "www.", "line 1 column 7")},
-		{"a URL in parentheses", "- x (https://a.example)$subject", url("subject", "://", "line 1 column 11")},
-		{"a URL behind a bracket that closes nothing", "- a [b](u) c](https://a.example)$subject", url("subject", "://", "line 1 column 20")},
-		{"a nested link inside link text, then a URL", "- [a [b](u) c](https://a.example)$subject", hidden("subject", "line 1 column 3", `"["`, "line 1 column 6")},
-		{"a :// around a dropped span", "- https:$[$pr]//$subject", url("subject", "://", "line 1 column 8")},
-		{"a www. around a dropped span", "- ww$[$pr]w.$subject", url("subject", "www.", "line 1 column 3")},
+		{"the value is the URL's host", "- https://$subject", urlAdvice("subject", "://", "column 8", `"evil.example/x" behind "https://" links to evil.example`, ":")},
+		{"http", "- http://$subject", url("subject", "://", "column 7")},
+		{"a scheme in capitals", "- HTTPS://$subject", url("subject", "://", "column 8")},
+		{"any scheme", "- ftp://$subject", url("subject", "://", "column 6")},
+		{"the value extends the host", "- see https://example.com$subject", url("subject", "://", "column 12")},
+		{"the value extends the path", "- see https://example.com/$subject", url("subject", "://", "column 12")},
+		{"www", "- www.$subject", urlAdvice("subject", "www.", "column 3", `"evil.example/x" behind "www." links to www.evil.example`, ".")},
+		{"www in capitals", "- WWW.$subject", url("subject", "www.", "column 3")},
+		{"the value extends a www URL", "- see www.example.com/$subject", url("subject", "www.", "column 7")},
+		{"a URL in parentheses", "- x (https://a.example)$subject", url("subject", "://", "column 11")},
+		{"a URL behind a bracket that closes nothing", "- a [b](u) c](https://a.example)$subject", url("subject", "://", "column 20")},
+		{"a nested link inside link text, then a URL", "- [a [b](u) c](https://a.example)$subject", hidden("subject", "column 3", `"["`, "column 6")},
+		{"a :// around a dropped span", "- https:$[$pr]//$subject", url("subject", "://", "column 8")},
+		{"a www. around a dropped span", "- ww$[$pr]w.$subject", url("subject", "www.", "column 3")},
 
-		{"a decimal reference", "- &#64;$subject", ref("subject", "line 1 column 3")},
-		{"a decimal reference with leading zeros", "- &#0064;$subject", ref("subject", "line 1 column 3")},
-		{"a hex reference", "- &#x40;$subject", ref("subject", "line 1 column 3")},
-		{"a hex reference, capital X", "- &#X4a;$subject", ref("subject", "line 1 column 3")},
-		{"a named reference", "- &commat;$subject", ref("subject", "line 1 column 3")},
-		{"a named reference with a digit", "- &frac12;$subject", ref("subject", "line 1 column 3")},
-		{"the template's text between them", "- &#64;oct$subject", ref("subject", "line 1 column 3")},
-		{"the later of two references", "- x &amp;&#64;$subject", ref("subject", "line 1 column 10")},
-		{"a blank only inside a dropped span", "- x &#64;$[ ($pr) ]$subject", ref("subject", "line 1 column 5")},
-		{"a reference around an empty placeholder", "- &$pr#64;$subject", ref("subject", "line 1 column 3")},
-		{"a reference around a dropped span", "- &$[$pr]#64;$subject", ref("subject", "line 1 column 3")},
+		{"a decimal reference", "- &#64;$subject", ref("subject", "column 3")},
+		{"a decimal reference with leading zeros", "- &#0064;$subject", ref("subject", "column 3")},
+		{"a hex reference", "- &#x40;$subject", ref("subject", "column 3")},
+		{"a hex reference, capital X", "- &#X4a;$subject", ref("subject", "column 3")},
+		{"a named reference", "- &commat;$subject", ref("subject", "column 3")},
+		{"a named reference with a digit", "- &frac12;$subject", ref("subject", "column 3")},
+		{"the template's text between them", "- &#64;oct$subject", ref("subject", "column 3")},
+		{"the later of two references", "- x &amp;&#64;$subject", ref("subject", "column 10")},
+		{"a blank only inside a dropped span", "- x &#64;$[ ($pr) ]$subject", ref("subject", "column 5")},
+		{"a reference around an empty placeholder", "- &$pr#64;$subject", ref("subject", "column 3")},
+		{"a reference around a dropped span", "- &$[$pr]#64;$subject", ref("subject", "column 3")},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			_, err := Load([]byte(grammar + "[note]\nline = " + strconv.Quote(c.line) + "\n"))
@@ -411,7 +446,6 @@ func TestLoadAcceptsAConstructClosedBeforeAPlaceholder(t *testing.T) {
 
 		{"a bare URL and a blank", "- see https://example.com/ $subject"},
 		{"a www URL and a blank", "- see www.example.com $subject"},
-		{"a bare URL and a line ending", "- see https://example.com/\n  $subject"},
 		{"an escaped ://", `- https\://$subject`},
 		{"an escaped www.", `- www\.$subject`},
 		{"a URL's head: a scheme", "- http$subject"},

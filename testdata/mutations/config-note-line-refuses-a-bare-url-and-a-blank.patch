@@ -4,7 +4,7 @@ index f15a688..b1c6532 100644
 +++ b/internal/config/line.go
 @@ -482,7 +482,6 @@ func (s inlineState) step(c byte, at int) inlineState {
  
- 	if c == ' ' || c == '\t' || c == '\n' || c == '\r' {
+ 	if c == ' ' || c == '\t' {
  		s.pending, s.pendingAt = false, 0
 -		s.auto, s.autoAt = false, 0
  	}
