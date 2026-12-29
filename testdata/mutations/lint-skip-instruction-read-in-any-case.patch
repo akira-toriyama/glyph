@@ -1,0 +1,13 @@
+diff --git a/internal/cli/skipci.go b/internal/cli/skipci.go
+index 410f873..bb52945 100644
+--- a/internal/cli/skipci.go
++++ b/internal/cli/skipci.go
+@@ -16,7 +16,7 @@ var skipInstructions = []string{"[skip ci]", "[ci skip]", "[no ci]", "[skip acti
+ // skipInstruction is the first of skipInstructions that text carries, or "".
+ func skipInstruction(text string) string {
+ 	for _, s := range skipInstructions {
+-		if strings.Contains(text, s) {
++		if strings.Contains(strings.ToLower(text), s) {
+ 			return s
+ 		}
+ 	}

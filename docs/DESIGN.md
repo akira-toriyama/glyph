@@ -15,8 +15,8 @@ never renumbered. Route by topic.
   commits inside the pull.
 - **§2 Commit format** — the `glyph.toml` grammar: patterns, the sigil
   alphabet, the two presets, `skip` / `warn` / `unlandable`,
-  `exclude_authors`, lint's refusal, how a value renders as prose, load
-  errors, config resolution and `init`.
+  `exclude_authors`, lint's refusal and its `[skip ci]` warning, how a value
+  renders as prose, load errors, config resolution and `init`.
   - **§2.1** — the text the rules judge: git's cleanup, and how the hook
     derives which cleanup runs.
   - **The gemoji dictionary** — `glyph emoji`: its order and the codes it
@@ -502,6 +502,53 @@ combinations are wise (`:memo:!`) is the author's call — glyph parses and
 computes, it does not opine. The retired v1 rule vocabulary (uppercase subject,
 trailing period, footer discipline, merge-candidate rules) is gone with the
 grammar that defined it.
+
+**Lint warns about a message that tells GitHub to start no workflow.** (t-bdrz)
+GitHub's docs ("Skipping workflow runs") list five strings: `[skip ci]`,
+`[ci skip]`, `[no ci]`, `[skip actions]` and `[actions skip]`. While the last
+commit pushed carries one, no `push` and no `pull_request` workflow starts. A
+commit whose body only quoted `[skip ci]` in a code span did that to its own
+pull request (f102e73, 2026-12-29), and nothing said so before the push. So
+`--message`, `--stdin`, `--range` and the pre-push hook warn about a commit
+message that carries one (`TestLintWarnsOnASkipInstructionAndKeepsItsVerdict`),
+and `--pr` warns about a title that a squash merge lands
+(`TestLintPRWarnsOnATitleThatCarriesASkipInstruction`).
+
+**The skip warning refuses nothing.** (mutation row
+`lint-skip-instruction-refuses-the-commit.patch`) Some commits mean the skip,
+and which workflows start is not what a pattern file judges. It is said on a
+refused message too, so that the author fixes both at once (mutation row
+`lint-skip-instruction-waits-for-a-clean-message.patch`).
+
+**The skip warning matches the bytes GitHub obeys.**
+(`TestLintReadsASkipInstructionAsGitHubDoes`, mutation row
+`lint-skip-instruction-read-in-any-case.patch`) Measured 2026-12-29 on
+glyph-livefire, one pushed branch per message. Each of the five strings stopped
+the run, in the subject, in the body and inside a code span. `[SKIP CI]`,
+`[Skip CI]`, `[skip-ci]`, two spaces between the words, a line break between
+them and the words without brackets each started it. Only the last commit of a
+push counts: with the string one commit below the tip, the run started. A squash
+merge brings it to the tip. glyph-livefire#340 carried it in the body of the
+first of two commits, glyph-livefire#341 in the title, and neither landed commit
+started a `push` workflow; glyph-livefire#339, the same pull without it, started
+one.
+
+**The `skip-checks` trailer is left out of the skip warning.** The docs list
+`skip-checks: true` as another way to skip. GitHub obeyed it only as the last
+line of the message with two or more blank lines right above it, in lower case;
+below one blank line, beside another trailer and inside a sentence it started
+the run (measured the same day). git's default cleanup folds blank lines into
+one, so nobody writes that form without meaning it, and the warning is for the
+author who did not mean it.
+
+**A squash body edited at the merge gets no skip warning.** Under
+`COMMIT_MESSAGES`, the setting doctor holds a repository to (§7), the squash
+body is the pull's commit messages, and `--range` and both hooks judge each of
+them. Text typed into the merge box or given to `gh pr merge --body` exists in
+no commit until it lands, and the run that would read it then, `lint.yml`'s push
+arm, is one the string stops. The string stops `lint.yml` on a pull request too
+while the last commit carries it: there the two local hooks are what says so,
+and `lint.yml` names the commit once a later one is pushed.
 
 **A refusal quotes the form.** (mutation row
 `lint-violation-forgets-the-form.patch`, t-s1q0) The no-pattern-matches
