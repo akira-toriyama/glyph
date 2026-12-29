@@ -369,6 +369,33 @@ jobs:
           key: ${{ runner.os }}-spm-${{ github.event.repository.name }}-${{ hashFiles('Package.swift', 'Package.resolved') }}
           restore-keys: ${{ runner.os }}-spm-${{ github.event.repository.name }}-
 
+      # SwiftPM's checkouts borrow their objects from .build/repositories. A
+      # restored checkout can hold a remote ref whose commit is gone there: a
+      # Dependabot branch that was deleted upstream. When the version of that
+      # dependency changes, SwiftPM 6.3 runs `git checkout -f`, which reads every
+      # ref and dies on that one (`fatal: bad object refs/remotes/…`; facet's
+      # release run after facet#557, 2026-12-29). A rerun restores the same cache.
+      #
+      # Nothing uses these refs, because SwiftPM checks out by commit. All of
+      # them go, not only the broken ones: git's maintenance also runs inside
+      # `swift build`, after this step. Deleting checkouts/ would do too, but the
+      # sources would get new modification times, and every dependency would
+      # compile again.
+      #
+      # The hub's actions/swift-build runs the same commands over the same cache
+      # (drop-remote-refs.sh, whose header says when they can go).
+      - name: Drop the remote refs of the restored checkouts
+        if: inputs.app != '' || inputs.binary != ''
+        run: |
+          set -euo pipefail
+          for git_dir in .build/checkouts/*/.git; do
+            [ -d "$git_dir" ] || continue
+            # --no-deref: origin/HEAD is a symbolic ref to another ref of the
+            # list, and git refuses to delete one ref twice.
+            git --git-dir="$git_dir" for-each-ref --format='delete %(refname)' refs/remotes |
+              git --git-dir="$git_dir" update-ref --no-deref --stdin
+          done
+
       # ONE walk composes the whole verdict (tag + body) and, unless this is
       # a dry run, upserts the rolling draft in the same call — recomputed
       # from git every run, so it is idempotent and self-healing. Exit 1 is

@@ -1,0 +1,15 @@
+diff --git a/.github/workflows/release.yml b/.github/workflows/release.yml
+index bbc7246..e0c37bc 100644
+--- a/.github/workflows/release.yml
++++ b/.github/workflows/release.yml
+@@ -390,10 +390,6 @@ jobs:
+           set -euo pipefail
+           for git_dir in .build/checkouts/*/.git; do
+             [ -d "$git_dir" ] || continue
+-            # --no-deref: origin/HEAD is a symbolic ref to another ref of the
+-            # list, and git refuses to delete one ref twice.
+-            git --git-dir="$git_dir" for-each-ref --format='delete %(refname)' refs/remotes |
+-              git --git-dir="$git_dir" update-ref --no-deref --stdin
+           done
+ 
+       # ONE walk composes the whole verdict (tag + body) and, unless this is
