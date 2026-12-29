@@ -1,16 +1,16 @@
 diff --git a/.github/actions/install/action.yml b/.github/actions/install/action.yml
-index 46b4007..99aba10 100644
+index 6dc7e7d..b0e75b6 100644
 --- a/.github/actions/install/action.yml
 +++ b/.github/actions/install/action.yml
-@@ -109,6 +109,7 @@ runs:
-         # same infrastructure that just proved able to stay down past a short
-         # retry (t-yj1b), and a CI gate must not go red on a transient hiccup.
-         # Still hard-fails after the last attempt.
+@@ -141,6 +141,7 @@ runs:
+         # like the curls' window (~30s): gh downloads Sigstore's trust root
+         # first, and a CI gate must not go red on a transient hiccup. Still
+         # hard-fails after the last attempt.
 +        if false; then
          for i in 1 2 3 4 5; do
            if gh attestation verify "$RUNNER_TEMP/$file" \
-                --repo akira-toriyama/glyph \
-@@ -122,6 +123,7 @@ runs:
+                --bundle "$bundle" \
+@@ -155,6 +156,7 @@ runs:
            echo "attestation verify failed (attempt $i); retrying" >&2
            sleep "$((i * 3))"
          done

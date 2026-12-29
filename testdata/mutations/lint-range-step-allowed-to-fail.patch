@@ -1,9 +1,9 @@
 diff --git a/.github/workflows/lint.yml b/.github/workflows/lint.yml
-index d32e69d..98f55b4 100644
+index 74eca96..330cf0e 100644
 --- a/.github/workflows/lint.yml
 +++ b/.github/workflows/lint.yml
 @@ -131,6 +131,7 @@ jobs:
-           token: ${{ github.token }}
+           version: ${{ steps.glyph.outputs.version }}
  
        - name: Lint the commit range
 +        continue-on-error: true

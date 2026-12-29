@@ -1,0 +1,13 @@
+diff --git a/.github/workflows/goreleaser.yml b/.github/workflows/goreleaser.yml
+index d423c3a..92cc92c 100644
+--- a/.github/workflows/goreleaser.yml
++++ b/.github/workflows/goreleaser.yml
+@@ -302,7 +302,7 @@ jobs:
+         run: |
+           set -euo pipefail
+           cp "$BUNDLE" "$RUNNER_TEMP/provenance.sigstore.jsonl"
+-          gh release upload "$TAG" "$RUNNER_TEMP/provenance.sigstore.jsonl" --clobber
++          gh release upload "$TAG" "$RUNNER_TEMP/provenance.sigstore.jsonl"
+         if: steps.existing.outputs.release != 'published'
+ 
+       # The draft is installed by the install action before it is published:

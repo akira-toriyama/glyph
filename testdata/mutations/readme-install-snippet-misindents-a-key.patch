@@ -1,13 +1,13 @@
 diff --git a/README.md b/README.md
-index 24ae298..6ecd112 100644
+index 56eed2a..a216d9a 100644
 --- a/README.md
 +++ b/README.md
-@@ -165,7 +165,7 @@ runner needs them installed:
+@@ -228,7 +228,7 @@ runner already has; a self-hosted runner needs them installed, with `curl`
+ 
+ ```yaml
  - uses: akira-toriyama/glyph/.github/actions/install@vX.Y.Z
-   with:
+-  with:
++   with:
      version: vX.Y.Z
--    token: ${{ github.token }}
-+   token: ${{ github.token }}
  ```
  
- Never pin `@main`: a moving ref changes the workflow *and* the binary under

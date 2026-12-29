@@ -1,8 +1,9 @@
 name: goreleaser
 
 # Tag-driven release: pushing a vX.Y.Z tag runs GoReleaser (binaries,
-# checksums, the Homebrew cask file), attaches build-provenance attestations,
-# publishes the release and pushes the cask to the tap, in that order.
+# checksums, the Homebrew cask file), attests the build provenance, installs
+# the draft with the install action, publishes the release and pushes the cask
+# to the tap, in that order.
 # Deliberately NOT on every main push — that would run GoReleaser with no
 # tag. Use workflow_dispatch for a manual run.
 #
@@ -34,12 +35,14 @@ name: goreleaser
 #
 # Nothing is public before its attestation exists (t-p15y). GoReleaser
 # uploads onto a DRAFT (.goreleaser.yaml `draft: true`), the attest step
-# signs the uploaded files, the publish step un-drafts, and only then the
-# cask job points the tap at the assets. v6.1.0 ran the other way round —
-# release published 05:49:38, cask pushed 05:49:39, attestation created
-# 05:49:47 (run 40457384503) — and the install action verifies provenance
-# fail-closed, so an attest step that failed would have left a public
-# release no fleet repository could install, with the tap already naming it.
+# signs the uploaded files, the attach step puts the attestation beside them,
+# the install action installs the draft, the publish step un-drafts, and only
+# then the cask job points the tap at the assets. v6.1.0 ran the other way
+# round — release published 05:49:38, cask pushed 05:49:39, attestation
+# created 05:49:47 (run 40457384503) — and the install action verifies
+# provenance fail-closed, so an attest step that failed would have left a
+# public release no fleet repository could install, with the tap already
+# naming it.
 # GoReleaser cannot order its own cask push after a step outside it, so the
 # push left GoReleaser: it writes the cask file and uploads it onto the
 # release with the archives (.goreleaser.yaml `extra_files`); the cask job
@@ -279,11 +282,66 @@ jobs:
 
       # Signs the files GoReleaser uploaded, by digest, so the attestation
       # names the draft's assets byte for byte — the cask file included, so
-      # every asset the release carries is attested.
+      # every asset but the attestation itself is attested.
       - name: attest build provenance
+        id: attest
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: 'dist/*.tar.gz, dist/checksums.txt, dist/homebrew/Casks/glyph.rb'
+        if: steps.existing.outputs.release != 'published'
+
+      # The attestation as an asset: the install action verifies the tarball
+      # against this file and does not ask the GitHub API for it (action.yml,
+      # "No token, on purpose"). Put on the draft, so that no release is public
+      # without it.
+      - name: attach the attestation
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+          BUNDLE: ${{ steps.attest.outputs.bundle-path }}
+        run: |
+          set -euo pipefail
+          cp "$BUNDLE" "$RUNNER_TEMP/provenance.sigstore.jsonl"
+          gh release upload "$TAG" "$RUNNER_TEMP/provenance.sigstore.jsonl" --clobber
+        if: steps.existing.outputs.release != 'published'
+
+      # The draft is installed by the install action before it is published:
+      # every repository whose pin moves to a release that the action cannot
+      # install has a red lint on every pull request. A failure here leaves a
+      # draft, which a re-run lands on.
+      #
+      # GitHub answers 404 for a draft's files at the URL the action downloads
+      # from. So this step fetches them with gh, and puts a `curl` on PATH that
+      # answers that URL from them as the host answers for a public release.
+      # The `curl` stays on PATH to the end of this job; no step after the
+      # install calls one.
+      - name: serve the draft's files to the install action
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          gh release download "$TAG" --dir "$RUNNER_TEMP/draft"
+          mkdir "$RUNNER_TEMP/draft-host"
+          cat > "$RUNNER_TEMP/draft-host/curl" <<'EOF'
+          #!/bin/bash
+          # Called as the action's fetch() calls curl: … -o <file> <url>
+          file="${*: -2:1}" url="${*: -1}"
+          base="https://github.com/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME"
+          if [ "${url%/*}" != "$base" ]; then
+            echo "the draft of $GITHUB_REF_NAME does not answer $url" >&2
+            exit 1
+          fi
+          if cp "$RUNNER_TEMP/draft/${url##*/}" "$file"; then printf 200; else printf 404; fi
+          EOF
+          chmod +x "$RUNNER_TEMP/draft-host/curl"
+          echo "$RUNNER_TEMP/draft-host" >> "$GITHUB_PATH"
+        if: steps.existing.outputs.release != 'published'
+
+      - name: install the draft
+        uses: $/.github/actions/install
+        with:
+          version: ${{ github.ref_name }}
         if: steps.existing.outputs.release != 'published'
 
       # The first public act. gh sends the release's own tag_name with the

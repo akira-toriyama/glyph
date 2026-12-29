@@ -47,11 +47,13 @@ on:
     inputs:
       glyph-version:
         description: >-
-          Override the glyph release whose binary is installed (vX.Y.Z). Leave
-          empty (the default) and the version is derived from the tag the caller
-          pinned this reusable to (job.workflow_ref), so @vX.Y.Z runs binary
-          vX.Y.Z automatically. Set it only when pinning a non-tag ref (a branch
-          or SHA), which has no release binary to derive.
+          Override the glyph release whose binary is installed (vX.Y.Z, later
+          than v8.1.2: older ones do not have the attestation as a file, and
+          cannot be installed). Leave empty (the default) and the version is
+          derived from the tag the caller pinned this reusable to
+          (job.workflow_ref), so @vX.Y.Z runs binary vX.Y.Z automatically. Set
+          it only when pinning a non-tag ref (a branch or SHA), which has no
+          release binary to derive.
         type: string
         default: ""
       runner:
@@ -127,7 +129,6 @@ jobs:
         uses: $/.github/actions/install
         with:
           version: ${{ steps.glyph.outputs.version }}
-          token: ${{ github.token }}
 
       - name: Lint the commit range
         env:

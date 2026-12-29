@@ -2,9 +2,10 @@ package workflows
 
 // The install action's step, executed. Every fleet repo's lint, merge preview
 // and release installs glyph through it, and what makes that install safe —
-// both downloads fail at the HTTP status, the tarball matches checksums.txt,
-// its provenance verifies, a verify that never succeeds fails the step, only
-// the binary is extracted, and nothing runs before all of that — lives in
+// every download fails at the HTTP status, the tarball matches checksums.txt,
+// its provenance verifies against the attestation the release carries, a
+// verify that never succeeds fails the step, only the binary is extracted, and
+// nothing runs before all of that — lives in
 // shell lines no compiler reads. The harness runs the step's run: block under
 // the `shell: bash` invocation against:
 //   - an httptest server for the release download host, reached by the REAL
@@ -17,8 +18,8 @@ package workflows
 //     retry schedule costs no test time), and the release's own binary (a
 //     script that leaves a marker when it runs and answers `version --json`
 //     with the stamp the case gives it); the host's real jq reads that answer.
-// The step's env: block — which inputs feed VER and GH_TOKEN — is outside the
-// harness: it supplies both by name.
+// The step's env: block is outside the harness, which supplies VER by name;
+// TestInstallActionIsOneUnconditionalBashStep holds it to VER alone.
 
 import (
 	"archive/tar"
@@ -30,6 +31,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"slices"
 	"strconv"
@@ -44,6 +46,12 @@ const (
 	installStep    = "Install glyph (pinned release binary, checksum + provenance verified)"
 	installVersion = "v9.8.7"
 	noAnswer       = "<no answer>" // a stamp for a binary whose `version --json` fails
+
+	// provenanceAsset is the release asset that holds the attestation. One
+	// constant for both sides: the install action downloads it here, and
+	// TestAttestationIsAttachedUnderTheNameTheInstallReads runs the step of
+	// goreleaser.yml that uploads it.
+	provenanceAsset = "provenance.sigstore.jsonl"
 )
 
 // releasePath is where the release host serves version's assets.
@@ -51,11 +59,19 @@ func releasePath(version string) string {
 	return "/akira-toriyama/glyph/releases/download/" + version + "/"
 }
 
+// installedBundle is where the step keeps the attestation it downloaded.
+func installedBundle(runnerTemp string) string {
+	return filepath.Join(runnerTemp, "glyph-"+provenanceAsset)
+}
+
 // wantVerify is the provenance check the gate must ask of gh, after `gh`. The
 // signer identity is part of the check: a verify against another workflow
-// passes for anything that workflow built.
-func wantVerify(tarball string) []string {
-	return []string{"attestation", "verify", tarball,
+// passes for anything that workflow built. So is the bundle: without it gh asks
+// the GitHub API for the attestation, and every repository whose API limit is
+// used up is red.
+func wantVerify(runnerTemp, asset string) []string {
+	return []string{"attestation", "verify", filepath.Join(runnerTemp, asset),
+		"--bundle", installedBundle(runnerTemp),
 		"--repo", "akira-toriyama/glyph",
 		"--signer-workflow", "akira-toriyama/glyph/.github/workflows/goreleaser.yml"}
 }
@@ -215,6 +231,7 @@ func TestInstallActionInstallsOnlyWhatItVerified(t *testing.T) {
 		stamp                string // what the binary reports as its version; "" is the version input
 		runnerOS, runnerArch string // "" names the host
 		tarball, checksums   int    // the HTTP status each download answers; 0 serves it
+		provenance           int    // the same for the attestation
 		cutShort             int    // tarball downloads that drop halfway before one completes
 		tampered             bool   // the tarball served is not the one checksums.txt hashes
 		unlisted             bool   // checksums.txt has no line for the asset
@@ -249,6 +266,15 @@ func TestInstallActionInstallsOnlyWhatItVerified(t *testing.T) {
 			why: "the checksums download reads its status as the tarball's does, for the same misdiagnosis",
 		},
 		{
+			name: "a release without its attestation is refused, and the error names the way out", provenance: http.StatusNotFound,
+			exit: 22,
+			annotation: "::error::glyph install: https://github.com" + releasePath(installVersion) + provenanceAsset +
+				" answered HTTP 404. glyph v8.1.2 and older do not have this file; if version names one of them, " +
+				"pass a later release",
+			why: "an older release was attested, but only the GitHub API holds the attestation. The bare 404 names " +
+				"a file the reader never asked for, and says nothing about the version, which is what to change",
+		},
+		{
 			name: "a tarball cut short once is downloaded again and installs", cutShort: 1, ghCalls: 1, installed: true,
 			why: "curl retries a dropped connection only under --retry-all-errors. Without it a healthy curl fails " +
 				"the step (18), and curl 8.14.1 exits 0 on half a tarball, which the checksum check then refuses " +
@@ -271,7 +297,8 @@ func TestInstallActionInstallsOnlyWhatItVerified(t *testing.T) {
 		},
 		{
 			name: "a provenance that verifies on the third attempt installs", ghFails: 2, ghCalls: 3, installed: true,
-			why: "the retry exists so a transient attestations-API failure does not red the fleet's gates",
+			why: "the retry exists so that a failed download of Sigstore's trust root, which gh makes first, does " +
+				"not red the fleet's gates",
 		},
 		{
 			name: "an unsupported runner OS is refused before any download", runnerOS: "Windows", exit: 1, offline: true,
@@ -312,13 +339,6 @@ func TestInstallActionInstallsOnlyWhatItVerified(t *testing.T) {
 				"the pins move (.goreleaser.yaml marks it prerelease), so the tag check must not refuse one",
 		},
 		{
-			name: "a binary stamped without the v installs", stamp: strings.TrimPrefix(installVersion, "v"),
-			ghCalls: 1, installed: true,
-			why: "every release through v5.0.0 was stamped with GoReleaser's {{.Version}}, which drops the v " +
-				"(measured 2026-10-11: the v5.0.0 asset reports \"5.0.0\"), and a reusable pinned at a SHA still " +
-				"installs one through glyph-version",
-		},
-		{
 			name: "a binary reporting another release is refused off PATH", stamp: "v9.8.6", exit: 1, ghCalls: 1,
 			queried:    true,
 			annotation: `::error::glyph install: the v9.8.7 release binary reports version v9.8.6`,
@@ -346,6 +366,7 @@ func TestInstallActionInstallsOnlyWhatItVerified(t *testing.T) {
 				"\"dev\" and exits 0 — installed, it is a binary nobody can identify",
 		},
 	}
+	const attestation = "{\"the attestation\":\"of the release\"}\n"
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			version := installVersion
@@ -394,10 +415,12 @@ func TestInstallActionInstallsOnlyWhatItVerified(t *testing.T) {
 				files: map[string][]byte{
 					releasePath(version) + asset:           served,
 					releasePath(version) + "checksums.txt": []byte(sums.String()),
+					releasePath(version) + provenanceAsset: []byte(attestation),
 				},
 				status: map[string]int{
 					releasePath(version) + asset:           c.tarball,
 					releasePath(version) + "checksums.txt": c.checksums,
+					releasePath(version) + provenanceAsset: c.provenance,
 				},
 				cut: map[string]int{releasePath(version) + asset: c.cutShort},
 			}
@@ -425,7 +448,6 @@ func TestInstallActionInstallsOnlyWhatItVerified(t *testing.T) {
 				"RUNNER_ARCH=" + runnerArch,
 				"GITHUB_PATH=" + githubPath,
 				"VER=" + version,
-				"GH_TOKEN=stub-token",
 			})
 
 			if run.exit != c.exit {
@@ -436,10 +458,14 @@ func TestInstallActionInstallsOnlyWhatItVerified(t *testing.T) {
 				t.Errorf("the install step called gh %d times, want %d — %s\n%s", len(calls), c.ghCalls, c.why, run)
 			}
 			for _, call := range calls {
-				if want := wantVerify(filepath.Join(temp, asset)); !slices.Equal(call, want) {
+				if want := wantVerify(temp, asset); !slices.Equal(call, want) {
 					t.Errorf("the install step ran `gh %s`, want `gh %s` — the provenance gate must verify the "+
 						"downloaded tarball against glyph's own release workflow, or it proves nothing about "+
-						"who built it", strings.Join(call, " "), strings.Join(want, " "))
+						"who built it, and against the attestation the release carries, or it asks the GitHub API",
+						strings.Join(call, " "), strings.Join(want, " "))
+				}
+				if got := readIfAny(t, installedBundle(temp)); got != attestation {
+					t.Errorf("the bundle gh was handed holds %q, want the release's own attestation %q", got, attestation)
 				}
 			}
 			if c.offline && host.count() != 0 {
@@ -468,9 +494,9 @@ func TestInstallActionInstallsOnlyWhatItVerified(t *testing.T) {
 				}
 				if len(extracted) != 0 || ran != wantRan || onPath != "" {
 					t.Errorf("a refused install extracted %v, ran the binary with %q (want %q) and wrote %q to "+
-						"GITHUB_PATH — nothing unverified may be extracted, executed or put on PATH, the step "+
-						"that would run it holds GH_TOKEN in its env, and a binary refused for its version is "+
-						"one the caller's later steps must not find\n%s", extracted, ran, wantRan, onPath, run)
+						"GITHUB_PATH — nothing unverified may be extracted, executed or put on PATH, and a "+
+						"binary refused for its version is one the caller's later steps must not find\n%s",
+						extracted, ran, wantRan, onPath, run)
 				}
 				return
 			}
@@ -496,7 +522,9 @@ func TestInstallActionInstallsOnlyWhatItVerified(t *testing.T) {
 // (the invocation the harness reproduces), and no step-level key lets the
 // action pass without it — `if:` skips the step, `continue-on-error:` passes
 // the action when it fails, and a second step can carry either for a check
-// moved out of the first.
+// moved out of the first. The step's env: is VER alone: a token there is an
+// API call waiting to be written, and one repository's jobs share one API
+// limit, so a busy hour reds every lint at the install (t-aa4e).
 func TestInstallActionIsOneUnconditionalBashStep(t *testing.T) {
 	raw := repoFile(t, filepath.FromSlash(installAction))
 
@@ -530,6 +558,15 @@ func TestInstallActionIsOneUnconditionalBashStep(t *testing.T) {
 			t.Errorf("the install step carries `%s: %s` — a skipped step, or a failure the action absorbs, "+
 				"installs whatever the step did not get to refuse, in every fleet job", key, v)
 		}
+	}
+
+	env := regexp.MustCompile(`(?m)^      env:\n((?:        .*\n)+)`).FindStringSubmatch(code(raw))
+	if env == nil {
+		t.Fatal("the reader found no `env:` block on the install step, which reads its version from one")
+	}
+	if got, want := strings.TrimSpace(env[1]), "VER: ${{ inputs.version }}"; got != want {
+		t.Errorf("the install step's env is %q, want %q alone — the step reads nothing from the GitHub API and "+
+			"holds no token to read it with", got, want)
 	}
 }
 

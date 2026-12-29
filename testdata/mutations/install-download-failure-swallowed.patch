@@ -1,13 +1,13 @@
 diff --git a/.github/actions/install/action.yml b/.github/actions/install/action.yml
-index f2c0518..41fb20d 100644
+index 6dc7e7d..b09f69b 100644
 --- a/.github/actions/install/action.yml
 +++ b/.github/actions/install/action.yml
-@@ -116,7 +116,7 @@ runs:
+@@ -121,7 +121,7 @@ runs:
              return 22
            fi
          }
 -        fetch "$RUNNER_TEMP/$file" "$base/$file"
 +        fetch "$RUNNER_TEMP/$file" "$base/$file" || true
          fetch "$RUNNER_TEMP/glyph-checksums.txt" "$base/checksums.txt"
-         # An empty grep (checksum line missing) yields empty stdin, which the
-         # `-c` check fails — so a missing entry fails the step, by design.
+         # The attestation, under the name goreleaser.yml uploads it by.
+         bundle="$RUNNER_TEMP/glyph-provenance.sigstore.jsonl"

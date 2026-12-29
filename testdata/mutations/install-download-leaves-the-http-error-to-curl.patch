@@ -1,15 +1,15 @@
 diff --git a/.github/actions/install/action.yml b/.github/actions/install/action.yml
-index 661082a..1c5245d 100644
+index 6dc7e7d..b0c4b35 100644
 --- a/.github/actions/install/action.yml
 +++ b/.github/actions/install/action.yml
-@@ -110,12 +110,7 @@ runs:
-         # read here because -f would make a 404 one more failure to retry, for the
-         # whole ~31s. 22 is the code -f exits with on an HTTP error.
+@@ -114,12 +114,7 @@ runs:
+         # whole ~31s. 22 is the code -f exits with on an HTTP error. The third
+         # argument is what to add to the error.
          fetch() {
 -          local status
 -          status="$(curl -sSL --retry 5 --retry-all-errors -w '%{http_code}' -o "$1" "$2")"
 -          if [ "$status" != 200 ]; then
--            echo "::error::glyph install: $2 answered HTTP $status"
+-            echo "::error::glyph install: $2 answered HTTP $status${3:-}"
 -            return 22
 -          fi
 +          curl -fsSL --retry 5 --retry-connrefused -o "$1" "$2"

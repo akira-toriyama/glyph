@@ -1,7 +1,8 @@
 package workflows
 
 // goreleaser.yml's publish order (t-p15y): nothing is public before its
-// attestation exists. The release job uploads onto a draft, attests, then
+// attestation exists. The release job uploads onto a draft, attests, attaches
+// the attestation, installs the draft with the install action, then
 // publishes; the cask job moves the tap afterwards, over the cask the
 // published release carries. v6.1.0 ran the other way — release published
 // 05:49:38, cask pushed 05:49:39, attestation created 05:49:47 (run
@@ -12,10 +13,13 @@ package workflows
 // mutation ledger.
 
 import (
+	"crypto/sha256"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -28,6 +32,9 @@ import (
 const (
 	goreleaserStep      = "GoReleaser"
 	attestStep          = "attest build provenance"
+	attachStep          = "attach the attestation"
+	serveDraftStep      = "serve the draft's files to the install action"
+	installDraftStep    = "install the draft"
 	publishStep         = "publish the release"
 	publishedTagGuard   = "the release the tag already has"
 	buildCondition      = "steps.existing.outputs.release != 'published'"
@@ -99,7 +106,8 @@ func ghStub(t *testing.T, stdout string, code int) (bin, calls string) {
 // contract that neither file can state alone: .goreleaser.yaml keeps the
 // release a draft (`draft: true` — GoReleaser's own publish would otherwise
 // run before any step outside it), and goreleaser.yml publishes with gh only
-// after the attest step, as the release job's last step. The publish step is
+// after the draft holds its attestation and the install action installed it, as
+// the release job's last step. The publish step is
 // executed over a stub gh: the un-draft is one gh call naming the tag, and a
 // gh that fails fails the step (and the job: TestGoreleaserStepFailuresFailTheirJob).
 // Reverting `draft: true` is one word CI stays green over (mutation row
@@ -123,11 +131,11 @@ func TestReleaseGoesPublicOnlyAfterItsAttestation(t *testing.T) {
 	}
 
 	raw := goreleaserWorkflow(t)
-	order := []string{goreleaserStep, attestStep, publishStep}
+	order := []string{goreleaserStep, attestStep, attachStep, serveDraftStep, installDraftStep, publishStep}
 	for i := 1; i < len(order); i++ {
 		if stepAt(t, raw, order[i-1]) >= stepAt(t, raw, order[i]) {
-			t.Errorf("goreleaser.yml runs %q before %q; the order is upload → attest → publish, "+
-				"so nothing is public before its attestation exists", order[i], order[i-1])
+			t.Errorf("goreleaser.yml runs %q before %q; the order is upload → attest → attach → install → publish, "+
+				"so nothing is public before the install action has installed it", order[i], order[i-1])
 		}
 	}
 	for _, name := range order {
@@ -177,6 +185,178 @@ func TestReleaseGoesPublicOnlyAfterItsAttestation(t *testing.T) {
 			want := [][]string{{"release", "edit", "v9.8.7", "--draft=false"}}
 			if got := recordedCalls(t, calls); !slices.EqualFunc(got, want, slices.Equal) {
 				t.Errorf("the step ran gh as %q, want %q", got, want)
+			}
+		})
+	}
+}
+
+// TestAttestationIsAttachedUnderTheNameTheInstallReads runs the step that puts
+// the attestation on the draft. The upload and the download meet for the first
+// time in a release, after the tag is pushed; provenanceAsset is the name both
+// tests hold their side to. The bundle is what the attest step wrote, under
+// whatever name that action gives it, and --clobber replaces the one an earlier
+// run left on the draft.
+func TestAttestationIsAttachedUnderTheNameTheInstallReads(t *testing.T) {
+	raw := goreleaserWorkflow(t)
+	block := stepBlockOf(t, raw, attachStep)
+	for _, want := range []string{
+		"GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}", "TAG: ${{ github.ref_name }}",
+		"BUNDLE: ${{ steps.attest.outputs.bundle-path }}",
+	} {
+		if !strings.Contains(block, want) {
+			t.Errorf("the attach step's env lacks %q", want)
+		}
+	}
+	if got := readStepShape(t, raw, attestStep).keys["id"]; got != "attest" {
+		t.Errorf("the attest step has id %q, want attest — the attach step reads steps.attest", got)
+	}
+
+	for _, c := range []struct {
+		name         string
+		ghExit, exit int
+	}{
+		{"the attestation goes onto the draft", 0, 0},
+		{"a gh that fails fails the step", 1, 1},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			bin, calls := ghStub(t, "", c.ghExit)
+			temp := t.TempDir()
+			const attestation = "{\"the attestation\":\"of the draft\"}\n"
+			bundle := filepath.Join(t.TempDir(), "attestation.json")
+			if err := os.WriteFile(bundle, []byte(attestation), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			run := runStep(t, extractRun(t, raw, attachStep), unspecifiedShell, t.TempDir(), []string{
+				"PATH=" + bin + string(os.PathListSeparator) + os.Getenv("PATH"),
+				"GH_TOKEN=stub", "TAG=v9.8.7", "BUNDLE=" + bundle, "RUNNER_TEMP=" + temp,
+			})
+			if run.exit != c.exit {
+				t.Fatalf("step exited %d, want %d\n%s", run.exit, c.exit, run)
+			}
+			upload := filepath.Join(temp, provenanceAsset)
+			want := [][]string{{"release", "upload", "v9.8.7", upload, "--clobber"}}
+			if got := recordedCalls(t, calls); !slices.EqualFunc(got, want, slices.Equal) {
+				t.Errorf("the step ran gh as %q, want %q — gh names an asset after its file, and the install "+
+					"action downloads %s", got, want, provenanceAsset)
+			}
+			if got := readIfAny(t, upload); got != attestation {
+				t.Errorf("the uploaded file holds %q, want the attest step's bundle %q", got, attestation)
+			}
+		})
+	}
+}
+
+// TestDraftIsInstalledByTheInstallAction runs the two halves of the check that
+// keeps an uninstallable release from going public: the step that fetches the
+// draft's files and puts a curl over them on PATH, then the install action's
+// own script with that PATH. A draft answers 404 at the URL the action reads,
+// so the curl is the one part that is not the real thing, and it must follow
+// what the action's fetch() passes and reads back: change that call, and this
+// test fails instead of the next release. The draft without the attestation is
+// the shape every release through v8.1.2 has.
+func TestDraftIsInstalledByTheInstallAction(t *testing.T) {
+	raw := goreleaserWorkflow(t)
+	shape := readStepShape(t, raw, installDraftStep)
+	if got := shape.keys["uses"]; got != "$/.github/actions/install" {
+		t.Errorf("the draft is installed by %q, want the install action of this tree", got)
+	}
+	if !strings.Contains(stepBlockOf(t, raw, installDraftStep), "version: ${{ github.ref_name }}") {
+		t.Error("the draft's install is not told the tag being released")
+	}
+	for _, want := range []string{"GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}", "TAG: ${{ github.ref_name }}"} {
+		if !strings.Contains(stepBlockOf(t, raw, serveDraftStep), want) {
+			t.Errorf("the serve step's env lacks %q", want)
+		}
+	}
+	requireTool(t, "jq")
+	hostOS, hostArch := hostRunner(t)
+	serve := extractRun(t, raw, serveDraftStep)
+	install := extractRun(t, repoFile(t, filepath.FromSlash(installAction)), installStep)
+
+	const tag = "v9.8.7"
+	asset := releaseAsset(tag, runtime.GOOS, runtime.GOARCH)
+	for _, c := range []struct {
+		name       string
+		repo       string // the repository the job runs in
+		attached   bool   // the draft holds the attestation
+		downloads  int    // the exit of the serve step's gh
+		serveExit  int
+		exit       int
+		annotation string
+	}{
+		{name: "a whole draft installs", repo: "akira-toriyama/glyph", attached: true},
+		{
+			name: "a draft without its attestation is refused", repo: "akira-toriyama/glyph", exit: 22,
+			annotation: "::error::glyph install: https://github.com" + releasePath(tag) + provenanceAsset + " answered HTTP 404. " +
+				"glyph v8.1.2 and older do not have this file; if version names one of them, pass a later release",
+		},
+		{name: "a file of another repository is not the draft's", repo: "someone/glyph", attached: true, exit: 1},
+		{name: "a draft that cannot be read fails before the install", repo: "akira-toriyama/glyph", attached: true, downloads: 1, serveExit: 1},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			dir := t.TempDir()
+			draft, temp, home, bin := filepath.Join(dir, "draft"), filepath.Join(dir, "temp"), filepath.Join(dir, "home"), filepath.Join(dir, "bin")
+			for _, d := range []string{draft, temp, home, bin} {
+				if err := os.Mkdir(d, 0o755); err != nil {
+					t.Fatal(err)
+				}
+			}
+			tarball := releaseTarball(t, filepath.Join(dir, "glyph-ran"), tag, "draft")
+			files := map[string]string{
+				asset:           string(tarball),
+				"checksums.txt": fmt.Sprintf("%x  %s\n", sha256.Sum256(tarball), asset),
+			}
+			if c.attached {
+				files[provenanceAsset] = "{}\n"
+			}
+			for name, body := range files {
+				if err := os.WriteFile(filepath.Join(draft, name), []byte(body), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			// gh release download <tag> --dir <dir>, which makes the directory;
+			// any other call is the action's verify, which passes.
+			calls := filepath.Join(dir, "gh-calls")
+			writeStub(t, bin, "gh", recordArgv(calls)+
+				`[ "$2" = download ] || exit 0`+"\n"+
+				"[ "+strconv.Itoa(c.downloads)+" = 0 ] || exit "+strconv.Itoa(c.downloads)+"\n"+
+				`mkdir -p "$5" && cp `+shq(draft)+`/* "$5"`+"\n")
+			githubPath := filepath.Join(dir, "github-path")
+			env := []string{
+				"HOME=" + home, "RUNNER_TEMP=" + temp, "RUNNER_OS=" + hostOS, "RUNNER_ARCH=" + hostArch,
+				"GITHUB_PATH=" + githubPath, "GITHUB_REPOSITORY=" + c.repo, "GITHUB_REF_NAME=" + tag,
+			}
+			path := bin + string(os.PathListSeparator) + os.Getenv("PATH")
+
+			served := runStep(t, serve, unspecifiedShell, dir, append(slices.Clone(env), "PATH="+path, "GH_TOKEN=stub", "TAG="+tag))
+			if served.exit != c.serveExit {
+				t.Fatalf("the serve step exited %d, want %d\n%s", served.exit, c.serveExit, served)
+			}
+			want := []string{"release", "download", tag, "--dir", filepath.Join(temp, "draft")}
+			if got := recordedCalls(t, calls); len(got) != 1 || !slices.Equal(got[0], want) {
+				t.Fatalf("the serve step ran gh as %q, want %q", got, want)
+			}
+			if c.serveExit != 0 {
+				return
+			}
+
+			// The runner puts what a step wrote to GITHUB_PATH before the PATH of
+			// the next one.
+			host := strings.TrimSpace(readIfAny(t, githubPath))
+			if host == "" {
+				t.Fatal("the serve step put nothing on PATH, so the action would ask GitHub, which answers 404 for a draft")
+			}
+			run := runStep(t, install, bashShell, dir, append(slices.Clone(env),
+				"PATH="+host+string(os.PathListSeparator)+path, "VER="+tag))
+			if run.exit != c.exit {
+				t.Errorf("the install action exited %d over the draft, want %d\n%s", run.exit, c.exit, run)
+			}
+			if c.annotation != "" && !hasLine(run.stdout, c.annotation) {
+				t.Errorf("the install action printed no %q\n%s", c.annotation, run)
+			}
+			_, err := os.Stat(filepath.Join(home, ".local", "bin", "glyph"))
+			if installed := err == nil; installed != (c.exit == 0) {
+				t.Errorf("glyph installed: %v, want %v\n%s", installed, c.exit == 0, run)
 			}
 		})
 	}
@@ -275,9 +455,9 @@ func TestPublishedTagIsNotRebuiltOver(t *testing.T) {
 				"onto a second draft on the released tag, an attest over an empty dist, a publish of nothing — or never run", label, cond, buildCondition)
 		}
 	}
-	if n := len(steps) - split - 1; n != 6 {
-		t.Errorf("%d steps follow the state step, want 6 (setup-go, build, notes, GoReleaser, attest, publish) — "+
-			"a step added here needs the condition and this count", n)
+	if n := len(steps) - split - 1; n != 9 {
+		t.Errorf("%d steps follow the state step, want 9 (setup-go, build, notes, GoReleaser, attest, attach, serve, "+
+			"install, publish) — a step added here needs the condition and this count", n)
 	}
 
 	// The state step, executed over a stub gh answering as the API does and
@@ -329,7 +509,7 @@ func TestPublishedTagIsNotRebuiltOver(t *testing.T) {
 				t.Fatalf("step exited %d, want %d\n%s", run.exit, c.exit, run)
 			}
 			if got := readIfAny(t, outputs); got != c.output {
-				t.Errorf("GITHUB_OUTPUT holds %q, want %q — the six later steps read this word", got, c.output)
+				t.Errorf("GITHUB_OUTPUT holds %q, want %q — the nine later steps read this word", got, c.output)
 			}
 			if c.line != "" && !strings.Contains(run.stdout, c.line) {
 				t.Errorf("stdout carries no %q\n%s", c.line, run)
@@ -388,8 +568,8 @@ func TestGoreleaserStepFailuresFailTheirJob(t *testing.T) {
 			}
 		}
 	}
-	if steps < 11 {
-		t.Fatalf("goreleaser.yml has %d steps across its jobs, want at least 11 — the step splitter read past them", steps)
+	if steps < 14 {
+		t.Fatalf("goreleaser.yml has %d steps across its jobs, want at least 14 — the step splitter read past them", steps)
 	}
 }
 

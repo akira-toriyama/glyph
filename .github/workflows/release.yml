@@ -104,11 +104,12 @@ on:
       glyph-version:
         description: >-
           Override the glyph release whose binary computes the verdict (vX.Y.Z,
-          v0.3.0 minimum — earlier binaries were attested under the pre-rename
-          signer path). Leave empty (the default) and the version is derived
-          from the tag the caller pinned this reusable to (job.workflow_ref), so
-          @vX.Y.Z runs binary vX.Y.Z automatically. Set it only when pinning a
-          non-tag ref (a branch or SHA), which has no release binary to derive.
+          later than v8.1.2: older ones do not have the attestation as a file,
+          and cannot be installed). Leave empty (the default) and the version is
+          derived from the tag the caller pinned this reusable to
+          (job.workflow_ref), so @vX.Y.Z runs binary vX.Y.Z automatically. Set
+          it only when pinning a non-tag ref (a branch or SHA), which has no
+          release binary to derive.
         type: string
         default: ""
     outputs:
@@ -305,7 +306,6 @@ jobs:
         uses: $/.github/actions/install
         with:
           version: ${{ steps.glyph.outputs.version }}
-          token: ${{ github.token }}
 
       # `app` / `binary` name one artifact for one draft. A repository that
       # declares [[packages]] keeps one rolling draft per line and has no line

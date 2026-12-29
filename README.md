@@ -159,6 +159,9 @@ build-provenance attestation you can verify:
 gh attestation verify glyph_*.tar.gz --repo akira-toriyama/glyph
 ```
 
+Releases after v8.1.2 also ship the attestation as `provenance.sigstore.jsonl`.
+Add `--bundle provenance.sigstore.jsonl`, and the command needs no GitHub login.
+
 **go install**
 
 ```sh
@@ -218,15 +221,15 @@ jobs:
 
 or put the verified binary on a job's PATH yourself (checksum **and**
 attestation are checked, fail-closed, and the binary must report the release
-tag you passed as `version`). The action runs `curl`, `tar`, `gh` and `jq`,
-which every GitHub-hosted Linux and macOS runner already has; a self-hosted
-runner needs them installed, with `curl` 7.71.0 or later:
+tag you passed as `version`). The action needs no token and no permission. It
+runs `curl`, `tar`, `gh` and `jq`, which every GitHub-hosted Linux and macOS
+runner already has; a self-hosted runner needs them installed, with `curl`
+7.71.0 or later:
 
 ```yaml
 - uses: akira-toriyama/glyph/.github/actions/install@vX.Y.Z
   with:
     version: vX.Y.Z
-    token: ${{ github.token }}
 ```
 
 Never pin `@main`: a moving ref changes the workflow *and* the binary under
@@ -525,7 +528,6 @@ GoReleaser the file:
 - uses: akira-toriyama/glyph/.github/actions/install@vX.Y.Z
   with:
     version: vX.Y.Z
-    token: ${{ github.token }}
 - uses: akira-toriyama/glyph/.github/actions/release-notes@vX.Y.Z
   id: notes
   with:
