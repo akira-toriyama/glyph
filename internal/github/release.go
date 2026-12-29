@@ -180,6 +180,21 @@ func (e *PublishedError) Error() string {
 // Unwrap makes it an ordinary CodeAPI failure to a caller that does not ask.
 func (e *PublishedError) Unwrap() error { return core.APIf("%s", e.Error()) }
 
+// RefusedError is a release write GitHub answered 403 with no rate limit in the
+// answer. GitHub sends the same status, message and headers for two causes:
+// the token may not write releases, and the token, which holds no workflows
+// permission, may not point a draft at this target. The second is a target
+// whose .github/workflows is not what some branch's tip holds, and a workflow's
+// GITHUB_TOKEN never holds that permission (measured, DESIGN §4, "A run whose
+// commit is no longer its branch's tip, and whose draft GitHub refuses, ends
+// at 1"). Which one it is, the caller finds out (internal/cli's supersededBy).
+type RefusedError struct{ err *core.Error }
+
+func (e *RefusedError) Error() string { return e.err.Error() }
+
+// Unwrap makes it an ordinary CodeAPI failure to a caller that does not ask.
+func (e *RefusedError) Unwrap() error { return e.err }
+
 // draftGuard reads a release by id ahead of every copy of a write to it, and
 // refuses the copy once the release is no longer the draft the first read saw.
 //
@@ -325,6 +340,22 @@ func (c *Client) TagExists(ctx context.Context, owner, repo, tag string) (bool, 
 	return err == nil, flatten(err)
 }
 
+// BranchTip returns the sha the branch points at
+// (GET /repos/{owner}/{repo}/git/ref/heads/{branch}).
+func (c *Client) BranchTip(ctx context.Context, owner, repo, branch string) (string, error) {
+	u := fmt.Sprintf("%s/repos/%s/%s/git/ref/%s",
+		c.baseURL, url.PathEscape(owner), url.PathEscape(repo), (&url.URL{Path: "heads/" + branch}).EscapedPath())
+	var ref struct {
+		Object struct {
+			SHA string `json:"sha"`
+		} `json:"object"`
+	}
+	if err := c.getOne(ctx, u, &ref); err != nil {
+		return "", flatten(err)
+	}
+	return ref.Object.SHA, nil
+}
+
 func (c *Client) releaseURL(owner, repo string, id int64) string {
 	return fmt.Sprintf("%s/repos/%s/%s/releases/%d", c.baseURL, url.PathEscape(owner), url.PathEscape(repo), id)
 }
@@ -344,9 +375,13 @@ func writeRequest(ctx context.Context, method, u string, w wireParams) (*http.Re
 }
 
 // writeRelease performs one release write and decodes the release GitHub
-// answers with. rs is what the write does around its own re-sends.
+// answers with. rs is what the write does around its own re-sends. A refusal
+// goes out as a *RefusedError.
 func (c *Client) writeRelease(req *http.Request, rs resend) (Release, error) {
 	body, _, err := c.sendRecovering(req, rs)
+	if se, ok := errors.AsType[*statusError](err); ok && se.status == http.StatusForbidden && !se.rateLimited {
+		return Release{}, &RefusedError{err: se.err}
+	}
 	if err != nil {
 		return Release{}, flatten(err)
 	}

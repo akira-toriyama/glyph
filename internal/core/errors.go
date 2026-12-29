@@ -20,7 +20,9 @@ const (
 	// command's own condition: `bump` and `release` return it when every
 	// participating commit folds to none (no version moves), `notes` when no
 	// commit lands in a [[note.sections]] entry (nothing to write). The two
-	// part ways on purpose (glossary, "soft no-release").
+	// part ways on purpose (glossary, "soft no-release"). `release` returns it
+	// also when its commit is no longer the branch's tip and GitHub refuses its
+	// draft: the newer commit's run writes it (superseded.go: supersededBy).
 	CodeNoRelease Code = 1
 	CodeUsage     Code = 2 // bad usage or invalid input — fix the args, do not retry
 	// CodeLint is the gate code: what glyph was asked to judge violates the

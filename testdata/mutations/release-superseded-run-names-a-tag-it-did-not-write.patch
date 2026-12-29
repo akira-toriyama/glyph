@@ -1,0 +1,13 @@
+diff --git a/internal/cli/superseded.go b/internal/cli/superseded.go
+index 4cc0436..638473e 100644
+--- a/internal/cli/superseded.go
++++ b/internal/cli/superseded.go
+@@ -54,7 +54,7 @@ func unwritten(verdicts []packageRelease) []packageRelease {
+ 	out := make([]packageRelease, len(verdicts))
+ 	for i, v := range verdicts {
+ 		if v.URL == "" {
+-			v.Tag, v.Body, v.Action = "", "", string(draftplan.ActionNone)
++			v.Body, v.Action = "", string(draftplan.ActionNone)
+ 		}
+ 		out[i] = v
+ 	}

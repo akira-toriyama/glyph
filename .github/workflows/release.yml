@@ -36,7 +36,9 @@ name: glyph-release
 # id only, never by tag name. On a none verdict glyph deletes residual
 # glyph-managed drafts (the draft state converges to the verdict) and exits 1,
 # which this workflow folds into a success no-op — the soft no-release code
-# is handled here once, so callers never script around it. A walk that could
+# is handled here once, so callers never script around it. A run GitHub refuses
+# its draft because main has moved on takes the same exit: the newer commit's
+# run writes the draft (glyph docs/DESIGN.md §4). A walk that could
 # not READ its range fails loud instead: glyph exits 4 before touching any
 # draft, because an empty (or short) fold from a walk that could not look is
 # not evidence about the range, and that exit propagates as a red run whose
@@ -130,7 +132,8 @@ on:
       next:
         description: >-
           The tag the rolling draft targets (vX.Y.Z). Empty on a none verdict
-          — nothing is due — and empty when no verdict was computed.
+          — nothing is due —, empty when main moved on and this run wrote no
+          draft (action none), and empty when no verdict was computed.
         value: ${{ jobs.release.outputs.next }}
       current:
         description: >-
@@ -408,9 +411,10 @@ jobs:
           # the file declares no packages: the four scalars carry the verdict.
           emit_packages() { echo "packages=$(jq -r '(.packages // []) | map(del(.body, .url)) | if length == 0 then empty else tojson end' "$RUNNER_TEMP/verdict.json" 2>/dev/null || true)" >> "$GITHUB_OUTPUT"; }
           if [ "$status" -eq 1 ]; then
-            # Soft no-release: nothing version-worthy since the last tag.
+            # Soft no-release: nothing version-worthy since the last tag, and
             # glyph already converged the draft state (residual glyph-managed
-            # drafts deleted), so this run is complete.
+            # drafts deleted) — or main has moved on, and the newer commit's run
+            # writes the draft. Either way this run is complete.
             reason="$(jq -r '.reason // empty' "$RUNNER_TEMP/verdict.json" 2>/dev/null || true)"
             echo "::notice::${reason:-no release-worthy changes since the last tag} — nothing to do."
             echo "release=false" >> "$GITHUB_OUTPUT"
@@ -418,7 +422,7 @@ jobs:
             emit current .current
             emit action  .action
             emit_packages
-            # No tag is due on a none verdict; empty, not the absent field's null.
+            # No draft of this run's to name; empty, not the absent field's null.
             echo "next=" >> "$GITHUB_OUTPUT"
             exit 0
           fi

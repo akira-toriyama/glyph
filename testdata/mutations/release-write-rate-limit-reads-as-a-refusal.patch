@@ -1,0 +1,13 @@
+diff --git a/internal/github/release.go b/internal/github/release.go
+index 23eb135..76a266e 100644
+--- a/internal/github/release.go
++++ b/internal/github/release.go
+@@ -379,7 +379,7 @@ func writeRequest(ctx context.Context, method, u string, w wireParams) (*http.Re
+ // goes out as a *RefusedError.
+ func (c *Client) writeRelease(req *http.Request, rs resend) (Release, error) {
+ 	body, _, err := c.sendRecovering(req, rs)
+-	if se, ok := errors.AsType[*statusError](err); ok && se.status == http.StatusForbidden && !se.rateLimited {
++	if se, ok := errors.AsType[*statusError](err); ok && se.status == http.StatusForbidden {
+ 		return Release{}, &RefusedError{err: se.err}
+ 	}
+ 	if err != nil {

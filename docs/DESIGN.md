@@ -2332,7 +2332,67 @@ the v0.2.0 draft is retagged down to v0.1.1 at the older sha. This rule closes
 only the case above — a range folding above none, behind a release published
 from glyph's verdict. Closing the rest needs a guard on the run's sha against
 its ref's tip, and no fleet incident asks for one — recorded here, on the
-precedent of the laptop hole the authority rule names.
+precedent of the laptop hole the authority rule names. The incident there was is
+the next decision's: a stale writer GitHub refuses.
+
+**A run whose commit is no longer its branch's tip, and whose draft GitHub
+refuses, ends at 1.** (t-b81s) GitHub refuses a workflow's `GITHUB_TOKEN` a draft
+whose target holds other `.github/workflows` files than every branch's tip: 403
+`Resource not accessible by integration`, on the create and on every update that
+sends the target. The permission it lacks is `workflows`, which a workflow
+cannot grant its token. Measured 2026-12-29 on glyph-livefire, by a job holding
+`contents: write` that pointed one draft at each target in turn:
+
+| target | answer |
+|---|---|
+| main's tip | 200 (3 of 3) |
+| main's previous commit, a workflow file apart from the tip | 403 (3 of 3, 7 s apart) |
+| the same commit once a branch pointed at it | 200 (2 of 2) |
+| a commit on no branch's tip that holds the tip's workflow files | 200 (6 of 6) |
+| another branch's tip that adds a workflow file | 200 (3 of 3) |
+
+So the refusal needs a push that changes a workflow to land while an earlier
+commit's run is under way, and that is what a rollout is. All four runs whose
+403 the board records had it (canon twice, glance, glyph-livefire), and so had
+the runs behind an earlier diagnosis, "several repositories' runs `PATCH` in the
+same second": on 2026-07-21 the run that went red in each of six repositories
+was started within two seconds of a fleet-sync commit that changed a workflow,
+and its own commit was the one before (read off the runs and the history,
+2026-12-29).
+
+The refused run is behind the tip, and the tip's push started a run of its own
+that walks everything this one did. So the refusal costs nothing but the red
+run, and `release` answers it with the soft no-release: 1, which every caller
+already folds into a green no-op. The verdict carries the level and the next
+version the walk read, `action` none, and no `tag`, so no caller attaches files
+to a draft this run did not write. It is not `0`, for the reason a publish that
+an update meets is not (below): a green verdict lets the caller's next step act
+as if the draft were written.
+
+The same 403 is GitHub's answer to a token that may not write releases, and the
+headers do not separate the two either (`x-accepted-github-permissions` reads
+the same on the 200 and the 403). What separates them is the branch: glyph reads
+its tip after a refusal, and only a tip that is not the checkout's HEAD makes
+the run superseded. At the tip, with no `$GITHUB_REF`, or with the tip
+unreadable, the refusal stays 4. A token that may not write is therefore green
+on a superseded run and red on the tip's. Mutation rows
+`release-superseded-by-a-newer-commit-goes-red`,
+`release-refused-at-the-tip-ends-green`,
+`release-superseded-run-names-a-tag-it-did-not-write` and
+`release-write-rate-limit-reads-as-a-refusal`.
+
+- **Rejected: ask for the tip before every write, and write nothing behind it.**
+  It would close the stale writer above as well, and it takes the draft away
+  from runs GitHub lets write: behind a tip whose push started no run (a
+  `[skip ci]` commit, a push made with a `GITHUB_TOKEN`) nothing would write the
+  draft at all.
+- **Rejected: send the refused update without its target.** GitHub takes it
+  (measured the same day), and the draft then lists commits past the commit its
+  tag would be cut on.
+- **Rejected: retry the refusal.** glyph did, on the earlier diagnosis, and the
+  three runs recorded in December spent the whole schedule (1 s, 4 s, 16 s) on
+  it. A 403 that spells no rate limit is not retried any more, on any request
+  (mutation row `retry-replays-a-403-that-spells-no-rate-limit`).
 
 **A hand-cut tag escapes the monotone argument, a bare tag the floor.** The
 hole is named rather than closed. A later tag cut **by hand** below glyph's
@@ -4898,7 +4958,9 @@ mutation row `packages-walk-refusal-names-one-tag-for-every-line`).
 **The published floor is per prefix.**
 
 **Exit `1` (no release) is answered only when every line folds to none.** One
-line moving is a release. No new integer: the exit-code contract is frozen (§5),
+line moving is a release, unless GitHub refused a line its draft and the branch
+has moved on (§4, "A run whose commit is no longer its branch's tip, and whose
+draft GitHub refuses, ends at 1"). No new integer: the exit-code contract is frozen (§5),
 and every mixed outcome is legible in the machine verdict.
 
 **The machine verdict gains a per-line `packages` array; scalars stay
@@ -5792,7 +5854,8 @@ there.
 **`core.CodeNoRelease` is constructed in three files and nowhere else.**
 `core.CodeNoRelease` is constructed in `cmd_bump.go`, `cmd_notes.go` and
 `cmd_release.go` (`releaseExit` — §4.1: `1` only when every line folds to none,
-the bare line being the one line), and nowhere else.
+the bare line being the one line, or when the run is superseded, §4), and
+nowhere else.
 
 **Every out-of-Go consumer is inventoried; the hooks glyph writes interpolate
 `core.CodeLint` and forward only `3`.** Outside Go the integers are branched on

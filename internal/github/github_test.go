@@ -399,6 +399,7 @@ func TestOnlyDocumentedMethodsCarryAStatusOut(t *testing.T) {
 	ctx := context.Background()
 	params := ReleaseParams{TagName: "v1.0.0", Draft: true}
 	calls := map[string]func(*Client) error{
+		"BranchTip":     func(c *Client) error { _, err := c.BranchTip(ctx, "o", "r", "main"); return err },
 		"CommitFiles":   func(c *Client) error { _, _, err := c.CommitFiles(ctx, "o", "r", "s"); return err },
 		"CommitPulls":   func(c *Client) error { _, err := c.CommitPulls(ctx, "o", "r", "s"); return err },
 		"CreateRelease": func(c *Client) error { _, err := c.CreateRelease(ctx, "o", "r", params); return err },

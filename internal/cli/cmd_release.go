@@ -106,7 +106,10 @@ func newReleaseCmd() *cobra.Command {
 			"On a none verdict the run exits 1 (soft no-release): with draft_on_none\n" +
 			"off any residual glyph-managed draft is deleted (the draft state converges\n" +
 			"to the verdict); with it on, the draft converges to the Unreleased\n" +
-			"placeholder (<path>/Unreleased per line under [[packages]]). A walk that\n" +
+			"placeholder (<path>/Unreleased per line under [[packages]]). It exits 1\n" +
+			"too, with action none and no tag, when GitHub refuses the draft and the\n" +
+			"branch in $GITHUB_REF has moved on from this checkout's HEAD: the newer\n" +
+			"commit's own run writes the draft. A walk that\n" +
 			"could NOT read its range (a wrong --repo, a merged pull whose merge point\n" +
 			"nothing resolved, a merge commit or a message no pattern claims that\n" +
 			"GitHub has not indexed, a truncated pull listing, a shallow checkout, or\n" +
@@ -143,7 +146,8 @@ func newReleaseCmd() *cobra.Command {
 			"before any stray is deleted (a write that fails on the second line leaves\n" +
 			"the first standing and exits 4), each draft's compare link from its own\n" +
 			"line's base tag, and --footer-file appended to each; exit 1 means every\n" +
-			"line folded to none. --dry-run prints one block per line (tag line, blank\n" +
+			"line folded to none, or the branch moved on as above, and a line written\n" +
+			"before that keeps its tag and url. --dry-run prints one block per line (tag line, blank\n" +
 			"line, body); --json carries packages:\n" +
 			"[{path,current,level,next,tag,body,action,url,commits,reason}] with the\n" +
 			"scalar current/level/action EMPTY, next/tag/body/url absent, and target shared\n" +
@@ -344,6 +348,22 @@ func releaseRun(ctx context.Context, o releaseOptions) error {
 	}
 
 	urls, err := carryOut(ctx, gh, owner, repoName, run, target, verdicts)
+	if refused, ok := errors.AsType[*github.RefusedError](err); ok {
+		reason, serr := supersededBy(ctx, gh, owner, repoName, refused)
+		if serr != nil {
+			return serr
+		}
+		result = newReleaseResult(cfg, w, rows, unwritten(verdicts), target, len(urls) > 0, moving)
+		result.Reason = reason
+		if o.json {
+			printCompact(result)
+			return releaseExit(0, reason, true)
+		}
+		for _, u := range urls {
+			fmt.Fprintln(out, u)
+		}
+		return releaseExit(0, reason, false)
+	}
 	if err != nil {
 		return err
 	}
@@ -484,7 +504,7 @@ func renderDryRun(run, upserts []draftplan.Write, target string, result releaseR
 // any draft is deleted", "A none line's failed residual delete fails the run;
 // a stray's warns" and "A failed residual is answered only once every other
 // delete has been tried"). An upsert's failure returns, the lines already
-// written standing. A residual's is answered only after every other delete
+// written standing and their URLs beside the error. A residual's is answered only after every other delete
 // was tried — one line's failed action is no reason to leave another's undone
 // or a stale draft standing unwarned — and an interrupt is never absorbed. A
 // stale draft's is convergeStray's warning. What a publish that met a write
@@ -529,7 +549,7 @@ func carryOut(ctx context.Context, gh *github.Client, owner, repoName string, ru
 				if len(urls) > 0 {
 					warnf("%d line(s) were written before this failure and stand; the remaining lines converge on the next run", len(urls))
 				}
-				return nil, publishedUpsert(ctx, gh, owner, repoName, wr.Tag, werr)
+				return urls, publishedUpsert(ctx, gh, owner, repoName, wr.Tag, werr)
 			}
 			noticef("draft release %s %sd at %s (unpublished — the tag is created at that commit when a human publishes): %s", wr.Tag, wr.Action, target, rel.URL)
 			urls = append(urls, rel.URL)
@@ -595,7 +615,8 @@ func newReleaseResult(cfg *config.Config, w walk.Result, rows []bump.Row, verdic
 
 // releaseExit is the exit once stdout is written: nil when a line moves, and
 // otherwise the uniform soft no-release (1) — a maintained placeholder
-// (draft_on_none) keeps a door open, it does not release — quiet when stdout
+// (draft_on_none) keeps a door open, it does not release, and a superseded run
+// (supersededBy) passes no moving line — quiet when stdout
 // carries the verdict (the JSON, or at least one draft's block or URL) and
 // the envelope otherwise.
 func releaseExit(moving int, reason string, verdictOnStdout bool) error {

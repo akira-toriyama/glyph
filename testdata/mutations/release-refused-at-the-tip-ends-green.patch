@@ -1,0 +1,13 @@
+diff --git a/internal/cli/superseded.go b/internal/cli/superseded.go
+index 4cc0436..bd2abb5 100644
+--- a/internal/cli/superseded.go
++++ b/internal/cli/superseded.go
+@@ -39,7 +39,7 @@ func supersededBy(ctx context.Context, gh *github.Client, owner, repo string, re
+ 	if core.IsInterrupted(err) {
+ 		return "", err
+ 	}
+-	if err != nil || tip == "" || tip == head {
++	if err != nil || tip == "" {
+ 		return "", refused
+ 	}
+ 	return fmt.Sprintf("%s has moved on from this run's commit %s to %s, whose own release run writes the draft. "+
