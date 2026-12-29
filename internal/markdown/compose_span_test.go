@@ -194,7 +194,7 @@ func FuzzLineProseNeverLeavesATriggerLive(f *testing.F) {
 		case a[0]%5 == 2:
 			glue = " — "
 		case a[0]%5 == 3:
-			glue = "\n  " // a TOML basic string carries a line ending into the template
+			glue = "\n  " // a line ending in Raw: the loader refuses one in note.line, the scan still reads it
 		default:
 			glue = "` ("
 		}

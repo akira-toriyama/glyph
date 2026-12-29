@@ -1,0 +1,13 @@
+diff --git a/internal/config/line.go b/internal/config/line.go
+index 4d0afb9..7f4e5ea 100644
+--- a/internal/config/line.go
++++ b/internal/config/line.go
+@@ -81,7 +81,7 @@ type LineSpan struct {
+ // The home is the loader: following a block across lines is a second renderer
+ // inside the escaper, and no template in use needs one (DESIGN §3 has the count).
+ func checkLineIsOneLine(template string) error {
+-	if at := strings.IndexAny(template, "\r\n"); at >= 0 {
++	if at := strings.IndexAny(template, "\n"); at >= 0 {
+ 		return fmt.Errorf("%q holds a line ending at column %d: glyph fences the @mentions of a rendered line as one line, and behind a line ending GitHub can pair its backticks differently, which leaves a @name live — write the template on one line", template, column(template, at))
+ 	}
+ 	return nil

@@ -1,9 +1,9 @@
 diff --git a/internal/config/line.go b/internal/config/line.go
-index 17d2c41..a38e877 100644
+index 4d0afb9..3ef3f5d 100644
 --- a/internal/config/line.go
 +++ b/internal/config/line.go
-@@ -172,7 +172,7 @@ func stepBlockState(states int, c byte) int {
- 	case '@':
+@@ -194,7 +194,7 @@ func stepBlockState(states int, c byte) int {
+ 	if c == '@' {
  		return states
  	}
 -	blank, digit := c == ' ' || c == '\t', c >= '0' && c <= '9'

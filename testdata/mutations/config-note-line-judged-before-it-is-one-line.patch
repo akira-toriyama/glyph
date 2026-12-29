@@ -1,0 +1,24 @@
+diff --git a/internal/config/config.go b/internal/config/config.go
+index 44f0bfa..179ade7 100644
+--- a/internal/config/config.go
++++ b/internal/config/config.go
+@@ -470,9 +470,6 @@ func Load(data []byte) (*Config, error) {
+ 	}
+ 
+ 	// First: the checks behind it read the template as the one line this makes it.
+-	if err := checkLineIsOneLine(r.Note.Line); err != nil {
+-		return nil, fmt.Errorf("note.line: %w", err)
+-	}
+ 	if err := checkLineOpensAList(r.Note.Line); err != nil {
+ 		return nil, fmt.Errorf("note.line: %w", err)
+ 	}
+@@ -486,6 +483,9 @@ func Load(data []byte) (*Config, error) {
+ 	if err := checkLineLeavesNothingOpen(r.Note.Line, spans); err != nil {
+ 		return nil, fmt.Errorf("note.line: %w", err)
+ 	}
++	if err := checkLineIsOneLine(r.Note.Line); err != nil {
++		return nil, fmt.Errorf("note.line: %w", err)
++	}
+ 	if err := validateLineNames(spans, patterns, trailers); err != nil {
+ 		return nil, fmt.Errorf("note.line: %w", err)
+ 	}

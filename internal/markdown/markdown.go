@@ -339,10 +339,11 @@ func longestBacktickRun(s string) int {
 //
 // Inline parsing is per BLOCK, so the scan runs per paragraph: a code span
 // cannot reach across a blank line, and neither can the backtick bookkeeping
-// below. Line flattens every author-supplied field, so the split is unreachable
-// from there — but this scan decides where mentions stay live, and a safety
-// boundary should not owe its correctness to the builder's flattening, nor to
-// a caller's line discipline.
+// below. No string glyph builds holds a line ending: Line flattens every
+// author-supplied field, and the loader refuses one in note.line
+// (config.checkLineIsOneLine). That refusal is what a mention's safety rests on,
+// because the split is not GitHub's in every shape (paragraphBreak has the four
+// known ones).
 //
 // THIS SCAN KNOWS ONLY BACKTICKS, AND THAT IS A PRECONDITION ON ITS INPUT, not
 // an approximation. CommonMark has other inline constructs that are parsed
@@ -544,20 +545,33 @@ func backtickRun(s string, i int) int {
 // decides here as it does for rule 5, so there is one definition of such a line.
 //
 // A line ends at "\n", at "\r\n" and at a bare "\r", at GitHub as in flatten. Line
-// flattens every field but not its Raw stretches, and a note.line literal can
-// carry a line ending (a TOML basic string, `\r` or `\n`). Measured 2026-11-04 on
-// the bytes `glyph notes` writes, each with "cc @octocat now" in the subject:
-// for line = "- `ping\r\r$subject` x" GitHub ends the paragraph at the two CRs;
-// for "- `ping\r# $subject` x" at the template's heading, and for
+// flattens every field but not its Raw stretches, so a line ending reaches this
+// scan through Raw alone, and no caller writes one there: the loader refuses it
+// in note.line (config.checkLineIsOneLine). Measured 2026-11-04, when a note.line
+// could hold one, on the bytes `glyph notes` wrote, each with "cc @octocat now" in
+// the subject: for line = "- `ping\r\r$subject` x" GitHub ends the paragraph at
+// the two CRs; for "- `ping\r# $subject` x" at the template's heading, and for
 // "- `ping\n- $subject` x" at its second item. In each the backticks pair with
 // nothing and the mention is live unless this scan ends the paragraph there too.
 // One CR, one CRLF, or an indented plain line is no break: the span is real.
 //
-// Blunter than GitHub where that is the safe side: an indented "2." or a "<i>"
-// on the next line continues a paragraph at GitHub and ends one here, so a fence
-// lands inside a real span as visible noise rather than a mention outside a
-// phantom one. TestCodeSpans holds the terminators and the openers, each
-// measured the same way.
+// It is not GitHub's reading in full, and where the two differ a mention can be
+// left live (each measured 2026-12-28 by POST /markdown; config.checkLineIsOneLine
+// has a template for each):
+//
+//   - the run that closes a code block is read as one that opens a span;
+//   - a heading is not ended at the end of its own line;
+//   - a run of three indented four columns or more under a paragraph is read as
+//     the start of a code fence, and it is the paragraph's text;
+//   - an indented "2." or a "<i>" on the next line continues a paragraph at
+//     GitHub and ends one here. That alone costs a fence inside a real span, but
+//     a run the paragraph left unclosed then pairs at GitHub and not here, so
+//     every run behind it pairs with another, and a mention GitHub reads as prose
+//     lies in a span here.
+//
+// Closing them takes the block each line stands in, which is a block parser. The
+// loader's refusal closes all four instead. TestCodeSpans holds the terminators
+// and the openers, each measured the same way.
 func paragraphBreak(s string, from int) int {
 	for i := from; i < len(s); i++ {
 		n := lineEnding(s, i)

@@ -420,11 +420,11 @@ func LoadFile(path string) (*Config, error) {
 // Load parses and validates glyph.toml content. It rejects, rather than
 // repairs: unknown keys, a key spelled in any case but the schema's, an
 // unknown or missing schema, an empty exclude_authors entry, an uncompilable
-// or sigil-less pattern, a malformed note.line, a note.line that opens with
-// no list-item marker, puts "<" at a block start or leaves a tag, a link's
-// brackets or destination, a bare URL or a character reference open where a
-// placeholder begins, a note.line placeholder nothing can bind, a package
-// path git cannot prefix a tag with, a package
+// or sigil-less pattern, a malformed note.line, a note.line that holds a line
+// ending, opens with no list-item marker, puts "<" at a block start or leaves a
+// tag, a link's brackets or destination, a bare URL or a character reference
+// open where a placeholder begins, a note.line placeholder nothing can bind, a
+// package path git cannot prefix a tag with, a package
 // name no read scope group can spell, and a section that does not state
 // exactly one axis are all load failures.
 func Load(data []byte) (*Config, error) {
@@ -469,6 +469,10 @@ func Load(data []byte) (*Config, error) {
 		return nil, err
 	}
 
+	// First: the checks behind it read the template as the one line this makes it.
+	if err := checkLineIsOneLine(r.Note.Line); err != nil {
+		return nil, fmt.Errorf("note.line: %w", err)
+	}
 	if err := checkLineOpensAList(r.Note.Line); err != nil {
 		return nil, fmt.Errorf("note.line: %w", err)
 	}

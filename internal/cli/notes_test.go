@@ -104,15 +104,13 @@ func TestNotesFallbackOpensNoBlockBehindTheBullet(t *testing.T) {
 	}
 }
 
-// TestNotesHTMLBlockBehindATemplateLineEndingIsDisarmed: a note.line literal
-// can carry a line ending inside a backtick span, and a value on its second line
-// is at a block start where rules 1 and 3 do not run (the scan believes the
-// span). GitHub decides blocks first: raw, an HTML comment, a processing
-// instruction or a declaration there ends the paragraph, no span forms and the
-// mention behind it is live (measured 2026-11-08 through POST /markdown on the
-// bytes notes wrote); rule 5's backslash keeps the span and the mention inert.
-func TestNotesHTMLBlockBehindATemplateLineEndingIsDisarmed(t *testing.T) {
-	dir, base := testutil.NewTaggedRepo(t)
+// TestNotesRefusesATemplateOfTwoLines: a note.line that holds a line ending is a
+// config the loader refuses, so notes answers 2 and names the template and where
+// its first line ends. Before the refusal each template loaded, notes exited 0
+// under the subject beside it, and GitHub rendered what it wrote with a live
+// @octocat (measured 2026-12-29 through POST /markdown, mode gfm;
+// config.checkLineIsOneLine says what GitHub reads in each).
+func TestNotesRefusesATemplateOfTwoLines(t *testing.T) {
 	preset, ok := config.Preset("gemoji")
 	if !ok {
 		t.Fatalf("gemoji preset missing")
@@ -121,25 +119,30 @@ func TestNotesHTMLBlockBehindATemplateLineEndingIsDisarmed(t *testing.T) {
 	if !strings.Contains(string(preset), shipped) {
 		t.Fatalf("the gemoji preset no longer carries %q; move this test's edit with it", shipped)
 	}
-	seedConfig(t, dir, strings.Replace(string(preset), shipped, "line = \"- `ping\\n$subject` x\"", 1))
-	testutil.Commit(t, dir, "dependabot[bot]", "<!-- --> cc @octocat now")
-	testutil.Commit(t, dir, "dependabot[bot]", "<? ?> cc @octocat now")
-	testutil.Commit(t, dir, "dependabot[bot]", "<!X> cc @octocat now")
-	t.Chdir(dir)
+	for _, c := range []struct{ name, line, subject, at string }{
+		{"behind an item's code block", "- ``` a\n$subject ``` y", "cc @octocat now", "column 8"},
+		{"behind a heading", "- # a `x\n  $subject ` y", "cc @octocat now", "column 9"},
+		{"in front of a deep indent", "- a ```\n        ```$subject", "@octocat now", "column 8"},
+		{"in front of a list that starts at 2", "- a `` x\n  2. b `` $subject `` d", "cc @octocat now", "column 9"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			dir, base := testutil.NewTaggedRepo(t)
+			seedConfig(t, dir, strings.Replace(string(preset), shipped, "line = "+strconv.Quote(c.line), 1))
+			testutil.Commit(t, dir, "dependabot[bot]", c.subject)
+			t.Chdir(dir)
 
-	if code, _, stderr := runGlyph(t, "lint", "--range", base+"..HEAD"); code != 0 {
-		t.Fatalf("lint --range exited %d, want 0\nstderr: %s", code, stderr)
-	}
-	code, stdout, stderr := runGlyph(t, "notes", "--range", base+"..HEAD")
-	if code != 0 {
-		t.Fatalf("notes exited %d, want 0\nstderr: %s", code, stderr)
-	}
-	want := "## Dependencies\n\n" +
-		"- `ping\n\\<!-- --> cc @octocat now` x\n" +
-		"- `ping\n\\<? ?> cc @octocat now` x\n" +
-		"- `ping\n\\<!X> cc @octocat now` x\n"
-	if stdout != want {
-		t.Fatalf("notes stdout:\n--- got ---\n%s\n--- want ---\n%s", stdout, want)
+			code, stdout, stderr := runGlyph(t, "notes", "--range", base+"..HEAD")
+			if code != int(core.CodeUsage) {
+				t.Fatalf("notes exited %d, want %d\nstdout: %s\nstderr: %s", code, core.CodeUsage, stdout, stderr)
+			}
+			if stdout != "" {
+				t.Errorf("a refused config printed a body:\n%s", stdout)
+			}
+			env := decodeAnnotatedEnvelope(t, stderr)
+			if want := "note.line: " + strconv.Quote(c.line) + " holds a line ending at " + c.at + ": "; env.Code != int(core.CodeUsage) || !strings.Contains(env.Message, want) {
+				t.Errorf("envelope = %+v, want code %d and a message holding %q", env, core.CodeUsage, want)
+			}
+		})
 	}
 }
 
@@ -170,7 +173,7 @@ func TestNotesRefusesATemplateThatOpensAnHTMLBlock(t *testing.T) {
 		t.Errorf("a refused config printed a body:\n%s", stdout)
 	}
 	env := decodeAnnotatedEnvelope(t, stderr)
-	if want := `note.line: "- <div>$subject</div>" puts "<" at a block start, line 1 column 3: `; env.Code != int(core.CodeUsage) || !strings.Contains(env.Message, want) {
+	if want := `note.line: "- <div>$subject</div>" puts "<" at a block start, column 3: `; env.Code != int(core.CodeUsage) || !strings.Contains(env.Message, want) {
 		t.Errorf("envelope = %+v, want code %d and a message holding %q", env, core.CodeUsage, want)
 	}
 }
@@ -192,14 +195,14 @@ func TestNotesRefusesATemplateThatLeavesAConstructOpen(t *testing.T) {
 		t.Fatalf("the gemoji preset no longer carries %q; move this test's edit with it", shipped)
 	}
 	for _, c := range []struct{ name, line, want string }{
-		{"a tag", "- x <$subject", `leaves an HTML tag open where $subject begins, its "<" at line 1 column 5: `},
-		{"link text", "- [$subject](https://example.com)", `leaves a "[" open where $subject begins, line 1 column 3: `},
-		{"closed link text", "- [x]$subject", `puts $subject right behind the "]" at line 1 column 5, which closes a "[": `},
-		{"a link destination", "- [x](https://example.com/$subject)", `leaves a link destination open where $subject begins, its "(" at line 1 column 6: `},
-		{"a link reference definition", "- [x]: $subject", `leaves a link reference definition open where $subject begins, its ":" at line 1 column 6: `},
-		{"a bare URL", "- see https://example.com/$subject", `leaves a bare URL open where $subject begins, the "://" that starts its link at line 1 column 12: `},
-		{"a comment", "- x <!-- a > $subject", `leaves an HTML tag open where $subject begins, its "<" at line 1 column 5: `},
-		{"a character reference", "- &#64;$author", "puts $author behind the character reference at line 1 column 3 with no blank between them: "},
+		{"a tag", "- x <$subject", `leaves an HTML tag open where $subject begins, its "<" at column 5: `},
+		{"link text", "- [$subject](https://example.com)", `leaves a "[" open where $subject begins, column 3: `},
+		{"closed link text", "- [x]$subject", `puts $subject right behind the "]" at column 5, which closes a "[": `},
+		{"a link destination", "- [x](https://example.com/$subject)", `leaves a link destination open where $subject begins, its "(" at column 6: `},
+		{"a link reference definition", "- [x]: $subject", `leaves a link reference definition open where $subject begins, its ":" at column 6: `},
+		{"a bare URL", "- see https://example.com/$subject", `leaves a bare URL open where $subject begins, the "://" that starts its link at column 12: `},
+		{"a comment", "- x <!-- a > $subject", `leaves an HTML tag open where $subject begins, its "<" at column 5: `},
+		{"a character reference", "- &#64;$author", "puts $author behind the character reference at column 3 with no blank between them: "},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			dir, base := testutil.NewTaggedRepo(t)
