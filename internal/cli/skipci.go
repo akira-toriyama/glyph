@@ -33,5 +33,5 @@ func skipWarning(message string) string {
 	if s == "" {
 		return ""
 	}
-	return fmt.Sprintf("the message carries %s, which GitHub obeys even where the message only quotes it: no push or pull_request workflow starts where this is the last commit, and a squash merge copies the message into the commit that lands, so no push workflow starts there either, a release included — unless you mean that, write it without the brackets", s)
+	return fmt.Sprintf("the message carries %s, which GitHub obeys even where the message only quotes it: no push or pull_request workflow starts while this is the last commit pushed, and a squash merge copies the message into the commit that lands, so no push workflow starts there either, a release included — unless you mean that, write it without the brackets", s)
 }
