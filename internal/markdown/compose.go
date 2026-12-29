@@ -49,8 +49,8 @@ import (
 // Flattening sits inside Prose, and first, for the same reason facing the
 // other way: it is what DECIDES the inline context. At GitHub a blank
 // line ends the paragraph and backticks on either side of it cannot pair — but
-// the flattened line is ONE context, where they can. Flattened after the
-// escape, the line loses the context the fence was sized against: this cell
+// the flattened line is ONE context, where they can. Flattened last, "##\rx"
+// renders a heading (rule 5 reads no blank behind the "##"), and this cell
 // was a live mention from a subject the escaper had already declared safe
 // (measured against GitHub 2026-07-21, with preview escaping first):
 //
