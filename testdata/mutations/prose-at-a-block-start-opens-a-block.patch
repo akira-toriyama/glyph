@@ -1,11 +1,11 @@
 diff --git a/internal/markdown/escape.go b/internal/markdown/escape.go
-index ad1bdae..13c05ad 100644
+index 9be42b8..4b3121e 100644
 --- a/internal/markdown/escape.go
 +++ b/internal/markdown/escape.go
-@@ -653,5 +653,5 @@ func escapeProseLine(s string, inSpan []bool, prose, value func(lo, hi int) bool
- 	b.Grow(len(s))
+@@ -567,5 +567,5 @@ func escapeProseLine(s string, prose, value func(lo, hi int) bool) (string, []in
  	pos := make([]int, len(s)+1)
--	opens := blockOpeners(s, prose)
-+	opens := map[int]bool{}
+ 	inSpan := spanBytes(s)
+-	opens, _ := blockOpening(s, prose)
++	var opens []int
  	esc := func(lo, hi, at int) {
  		if value(lo, hi) {

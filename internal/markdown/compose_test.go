@@ -248,6 +248,11 @@ func TestProseAtABlockStartOpensNoBlock(t *testing.T) {
 			{"===", `\===`},
 			{"=", `\=`},
 			{"= =", `\= =`},
+			{"---:", `\---:`},
+			{":-", `\:-`},
+			{"|---", `\|---`},
+			{"---\f", "\\---\f"},
+			{"\v-", "\v\\-"},
 		} {
 			for _, p := range prefixes {
 				if got, want := line(p, c.value, false), p+c.want; got != want {
@@ -313,8 +318,8 @@ func TestProseAtABlockStartOpensNoBlock(t *testing.T) {
 		// rule 3's backslash before the "[" leaves a checkbox, and so does an
 		// authored one; the filter's optional bullet or number is deleted with
 		// the brackets (taskItemAt holds the measurements). Only an item's own
-		// head: behind a quote, with no bullet, or on a continuation line the same
-		// bytes render as text, and they stay as rule 3 alone writes them.
+		// head: behind a quote or with no bullet the same bytes render as text, and
+		// they stay as rule 3 alone writes them.
 		items := []string{"- ", "* ", "+ ", "1. ", "1) ", "> - ", "- 1. ", "   - ", "-   ", "-\t"}
 		others := []string{"> ", "- > ", ""}
 		for _, c := range []struct{ value, item, other string }{
@@ -478,66 +483,13 @@ func TestBlockOpenerOwnership(t *testing.T) {
 		{"a break the template starts and a value ends", []field{raw("- -"), prose("--")}, `- \---`},
 		{"a marker a value's digit and the template's dot make", []field{raw("- "), prose("1"), raw(". x")}, `- 1\. x`},
 		{"a fence the template starts and a value ends", []field{raw("``"), prose("` x")}, "\\``` x"},
-		{"a line terminator in the template starts a block of its own", []field{raw("- a\n  "), prose("## x")}, "- a\n  \\## x"},
-		{"a bare CR does too", []field{raw("- a\r- "), prose("> x")}, "- a\r- \\> x"},
-		{"and the indent goes there as well", []field{raw("- a\n"), prose("    x")}, "- a\nx"},
-		{"block structure outranks a span the scan sees across a line ending", []field{raw("- `ping\n"), prose("## x"), raw("` y")}, "- `ping\n\\## x` y"},
-		// The span map reads the line with rule 5's backslashes in place: the
-		// bare "## <x>" would end the scan's paragraph where GitHub, reading
-		// "\## <x>", continues it and forms the span, so the "<" inside it is code
-		// and a backslash before it would print there (measured 2026-11-04 on both
-		// forms; spansBehindOpeners). A fence's run is the same case with a
-		// backtick: the two-runs pair across the escaped three, which the closer
-		// search reads through its backslash.
-		{"the span map is read behind rule 5's backslashes", []field{raw("- `ping\n"), prose("## <x>"), raw("` y")}, "- `ping\n\\## <x>` y"},
-		{"a fence's escaped run is paired across as GitHub pairs it", []field{raw("- ``a\n"), prose("``` <b>"), raw("\n``")}, "- ``a\n\\``` <b>\n``"},
-		// Two fences a template's line ending separates pair as one span in the
-		// bare bytes. Each takes its backslash, the span is gone, and the tag
-		// between them is prose: left out of rule 1 it is live raw HTML at GitHub.
-		{"a fence's backslash dissolves the span it would pair into", []field{raw("- "), prose("``` <i>"), raw("\n  "), prose("```")}, "- \\``` \\<i>\n  \\```"},
-		// The openers rules 1 and 3 would have disarmed are rule 5's where those
-		// rules do not run: inside a span the scan believes across a template's
-		// line ending. Measured raw, the paragraph ends at the tag or the footnote
-		// definition, no span forms, "</details>" closes the preview's block and
-		// the mention behind it is live; escaped, the span is real and the mention
-		// inert (blockOpenerAt's table).
-		{"an HTML block opener inside a span crossing a line ending", []field{raw("- `ping\n"), prose("</details> cc @octocat now"), raw("` x")}, "- `ping\n\\</details> cc @octocat now` x"},
-		{"a tag that opens a block the same way", []field{raw("- `ping\n"), prose("<div> cc @octocat now"), raw("` x")}, "- `ping\n\\<div> cc @octocat now` x"},
-		// CommonMark's HTML block starts 2 to 5: a comment, a processing
-		// instruction, a declaration and CDATA. Measured 2026-11-08 raw, each
-		// ends the paragraph, forms no span and leaves the mention live; escaped,
-		// one code span with the mention inert.
-		{"an HTML comment there", []field{raw("- `ping\n"), prose("<!-- --> cc @octocat now"), raw("` x")}, "- `ping\n\\<!-- --> cc @octocat now` x"},
-		{"a processing instruction there", []field{raw("- `ping\n"), prose("<? ?> cc @octocat now"), raw("` x")}, "- `ping\n\\<? ?> cc @octocat now` x"},
-		{"a declaration there", []field{raw("- `ping\n"), prose("<!X> cc @octocat now"), raw("` x")}, "- `ping\n\\<!X> cc @octocat now` x"},
-		{"a CDATA section there", []field{raw("- `ping\n"), prose("<![CDATA[x]]> cc @octocat now"), raw("` x")}, "- `ping\n\\<![CDATA[x]]> cc @octocat now` x"},
-		{"a footnote definition there", []field{raw("- `ping\n"), prose("[^1]: cc @octocat now"), raw("` x")}, "- `ping\n\\[^1]: cc @octocat now` x"},
-		// What keeps the span at GitHub and is left as it came: a tag start 7
-		// cannot interrupt a paragraph (it is over-escaped, blockOpenerAt), a
-		// link reference definition is no opener, and these two are no tags.
-		{"a link reference definition keeps the span and takes no backslash", []field{raw("- `ping\n"), prose("[a]: /u cc @octocat now"), raw("` x")}, "- `ping\n[a]: /u cc @octocat now` x"},
-		{"a blank behind the angle bracket is no tag", []field{raw("- `ping\n"), prose("< i cc @octocat now"), raw("` x")}, "- `ping\n< i cc @octocat now` x"},
-		{"a digit behind the angle bracket is no tag", []field{raw("- `ping\n"), prose("<1 cc @octocat now"), raw("` x")}, "- `ping\n<1 cc @octocat now` x"},
-		// The template's own opener on that line ends the paragraph, so the span
-		// the bare bytes suggest is a phantom and the mention behind it is prose.
-		{"the template's own HTML block ends the span the scan would believe", []field{raw("- `ping\n<div>"), prose("cc @octocat now"), raw("` x")}, "- `ping\n<div>cc ``@octocat`` now` x"},
-		// A delimiter row on a template's later line turns the line above into a
-		// table's header; a credit behind it is no row.
-		{"a delimiter row on a template's later line", []field{raw("- release\n  "), prose("---:")}, "- release\n  \\---:"},
-		{"a delimiter row opening on a colon", []field{raw("- release\n  "), prose(":-")}, "- release\n  \\:-"},
-		{"a delimiter row opening on a pipe", []field{raw("- release\n  "), prose("|---")}, "- release\n  \\|---"},
-		{"a delimiter row ending in a form feed", []field{raw("- release\n  "), prose("---\f")}, "- release\n  \\---\f"},
-		{"a delimiter row opening on a vertical tab", []field{raw("- release\n  "), prose("\v-")}, "- release\n  \v\\-"},
-		{"a credit behind a delimiter row disarms it", []field{raw("- release\n  "), prose("---:"), raw(" x")}, "- release\n  ---: x"},
-		{"the template's own delimiter row", []field{raw("- a\n  ---:")}, "- a\n  ---:"},
+		{"the template's own delimiter row", []field{raw("- ---:")}, "- ---:"},
 		// A task-list marker is read at an item's head alone, whoever wrote the
 		// item marker, and only where a value touches the brackets.
 		{"the template's own checkbox stays", []field{raw("- [x] "), prose("y")}, "- [x] y"},
 		{"a checkbox a value completes", []field{raw("- ["), prose(" ] y")}, "- [\\ ] y"},
 		{"a checkbox behind the template's nested item", []field{raw("- - "), prose("[ ] y")}, "- - \\[\\ ] y"},
 		{"a checkbox behind the template's quote inside an item is text", []field{raw("- > "), prose("[ ] y")}, "- > \\[ ] y"},
-		{"an item's head on a template's second line", []field{raw("- a\n- "), prose("[ ] y")}, "- a\n- \\[\\ ] y"},
-		{"a continuation line is no item's head", []field{raw("- a\n  "), prose("[ ] y")}, "- a\n  \\[ ] y"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			var l Line
@@ -568,45 +520,6 @@ func TestBlockOpenerOwnership(t *testing.T) {
 			}
 		}
 	})
-}
-
-// TestRawLineEndingsEndTheParagraphTheFenceReads pins paragraphBreak at Line,
-// where a line ending in a Raw stretch reaches it (a note.line could hold one
-// until config.checkLineIsOneLine). A blank line spelled in CRs ends the
-// paragraph at GitHub, and so does a template line that opens a block: a heading,
-// a second item, a quote, an HTML block. The backticks either side pair with
-// nothing, and an unfenced mention behind them is live: measured at 2f9428a
-// through `glyph notes` on the first two and on this change's first draft
-// (2026-11-04) on the next four (`lint` and `notes` both exit 0 on each). An
-// opener that needs the end of its line (a thematic break, a delimiter row) must
-// find that end at a bare CR as at an LF: the two CR-bounded lines render an
-// <hr> and a <table> with the mention live when the line is read to the next LF
-// (measured 2026-11-08 on a build that did). The last three must keep their
-// span: one line ending is no paragraph break, nor is an indented plain line,
-// and GitHub renders the handle as code there.
-func TestRawLineEndingsEndTheParagraphTheFenceReads(t *testing.T) {
-	for _, c := range []struct{ glue, want string }{
-		{"\r\r", "- `ping\r\r:bug:~ cc ``@octocat`` now` x"},
-		{"\n\r", "- `ping\n\r:bug:~ cc ``@octocat`` now` x"},
-		{"\r# ", "- `ping\r# :bug:~ cc ``@octocat`` now` x"},
-		{"\n- ", "- `ping\n- :bug:~ cc ``@octocat`` now` x"},
-		{"\n> ", "- `ping\n> :bug:~ cc ``@octocat`` now` x"},
-		{"\n<div>", "- `ping\n<div>:bug:~ cc ``@octocat`` now` x"},
-		{"\r***\r", "- `ping\r***\r:bug:~ cc ``@octocat`` now` x"},
-		{"\r  ---:\r", "- `ping\r  ---:\r:bug:~ cc ``@octocat`` now` x"},
-		{"\r\n\r\n", "- `ping\r\n\r\n:bug:~ cc ``@octocat`` now` x"},
-		{"\r", "- `ping\r:bug:~ cc @octocat now` x"},
-		{"\r\n", "- `ping\r\n:bug:~ cc @octocat now` x"},
-		{"\n  ", "- `ping\n  :bug:~ cc @octocat now` x"},
-	} {
-		var l Line
-		l.Raw("- `ping" + c.glue)
-		l.Prose(":bug:~ cc @octocat now")
-		l.Raw("` x")
-		if got := l.String(); got != c.want {
-			t.Errorf("glue %q:\n got %q\nwant %q", c.glue, got, c.want)
-		}
-	}
 }
 
 // TestAReferenceAValueCompletesIsEscaped pins rule 4 across the seam between a

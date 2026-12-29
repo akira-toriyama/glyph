@@ -117,7 +117,7 @@ func TestFlatten(t *testing.T) {
 // stateable, and nothing ships it.
 func escapeMarkup(s string) string {
 	prose := func(lo, hi int) bool { return true }
-	out, _ := escapeProseLine(s, spansBehindOpeners(s, prose), prose, prose)
+	out, _ := escapeProseLine(s, prose, prose)
 	return out
 }
 
@@ -188,21 +188,15 @@ func TestEscapeMarkup(t *testing.T) {
 		{"a tilde fence", "~~~ x", `\~~~ x`},
 		{"a thematic break", "---", `\---`},
 		{"an indent is walked past, and only a Line drops it", "    ## x", `    \## x`},
-		{"each line of the string starts blocks of its own", "a\r\r# b\n> c", "a\r\r\\# b\n\\> c"},
 		{"an opener is not one mid-line", "a ## b - c > d 1. e", "a ## b - c > d 1. e"},
 		{"an authored escape already disarms it", `\## x`, `\## x`},
 		// A table delimiter row makes the line above a header; its shape is read
 		// bluntly, a dash among dashes, colons, pipes and blanks (a VT or FF too).
-		{"a delimiter row under a line", "a\n---:", "a\n\\---:"},
-		{"a delimiter row opening on a colon", "a\n:-", "a\n\\:-"},
-		{"a delimiter row opening on a pipe", "a\n|---", "a\n\\|---"},
-		{"a delimiter row ending in a form feed", "a\n---\f", "a\n\\---\f"},
-		{"a delimiter row opening on a form feed", "a\n\f:-", "a\n\f\\:-"},
-		{"a delimiter row needs a dash", "a\n:|", "a\n:|"},
-		{"a credit behind a delimiter row disarms it", "a\n---: x", "a\n---: x"},
-		// Rule 5 owns these two shapes too, for the span crossing a line ending that
-		// rules 1 and 3 do not reach (TestBlockOpenerOwnership); on one string the
-		// bytes are the same.
+		{"a delimiter row", "---:", "\\---:"},
+		{"a delimiter row opening on a form feed", "\f:-", "\f\\:-"},
+		{"a delimiter row needs a dash", ":|", ":|"},
+		{"text behind a delimiter row disarms it", "---: x", "---: x"},
+		// Two openers at a block start that rules 1 and 3 disarm.
 		{"an HTML block opener", "<div> x", `\<div> x`},
 		{"a footnote definition", "[^1]: x", `\[^1]: x`},
 		{"a task-list marker needs an item, and one string has none", "[ ] x", `\[ ] x`},
@@ -245,11 +239,10 @@ func TestEscapeMarkup(t *testing.T) {
 // argument that ONE pass suffices. escapeMarkup skips the code spans of its
 // INPUT, so if escaping could move the span map, the map it skipped by would be
 // the wrong one and a construct could survive inside a span that no longer
-// exists. On one line it cannot: every inserted byte is a backslash placed in
-// front of a '<', '[', ':', '.', '&' or a block opener, and the one opener that
-// is a backtick is a fence's run with no backtick behind it on the line, which
-// pairs with nothing either way (escape.go, WHY ONE PASS IS ENOUGH;
-// spansBehindOpeners has the one shape that needs more lines to differ).
+// exists. It cannot: every inserted byte is a backslash placed in front of a
+// '<', '[', ':', '.', '&' or a block opener, and the one opener that is a
+// backtick is a fence's run with no backtick behind it on the line, which pairs
+// with nothing either way (escape.go, WHY ONE PASS IS ENOUGH).
 func TestEscapeMarkupLeavesTheCodeSpanMapAlone(t *testing.T) {
 	for _, in := range []string{
 		"fix <http://a/`x> so @octocat can `see` it",
@@ -270,7 +263,6 @@ func TestEscapeMarkupLeavesTheCodeSpanMapAlone(t *testing.T) {
 		"> a `b`",
 		"<div> a `b`",
 		"[^1]: a `b`",
-		"a\n---:\n`b`",
 	} {
 		t.Run(in, func(t *testing.T) {
 			before, after := codeSpans(in), codeSpans(escapeMarkup(in))
@@ -303,6 +295,8 @@ func TestEscapeMarkupLeavesTheCodeSpanMapAlone(t *testing.T) {
 //     backslashes, and no unbroken "http://", "https://", "ftp://" or "www."
 //     survives. The premise is what keeps this honest: inside an author's code
 //     span nothing is escaped, by design, so the invariant would be false there.
+//
+// The input is one line, which is all the escaper is handed (Line's contract).
 func FuzzEscapeMarkupNeutralizes(f *testing.F) {
 	for _, s := range []string{
 		"fix <http://a/`x> so @octocat can `see` it",
@@ -312,7 +306,6 @@ func FuzzEscapeMarkupNeutralizes(f *testing.F) {
 		"speed up </details><h1>OWNED</h1> the loop",
 		`already \<escaped> here`,
 		"www.a.com and WWW.b.com",
-		"a\rb",
 		"",
 		"<",
 		`\`,
@@ -323,14 +316,16 @@ func FuzzEscapeMarkupNeutralizes(f *testing.F) {
 		"``` x",
 		"    x",
 		"---",
-		"a\r\r# b",
-		"a\n---:",
+		"---:",
 		"</details> x",
 		"[^1]: x",
 	} {
 		f.Add(s)
 	}
 	f.Fuzz(func(t *testing.T, s string) {
+		if strings.ContainsAny(s, "\r\n") {
+			t.Skip("not one line")
+		}
 		out := escapeMarkup(s)
 		if !isSubsequence(s, out) {
 			t.Fatalf("escapeMarkup(%q) = %q dropped or rewrote a byte", s, out)

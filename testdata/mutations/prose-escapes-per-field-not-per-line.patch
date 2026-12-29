@@ -1,22 +1,26 @@
 diff --git a/internal/markdown/compose.go b/internal/markdown/compose.go
-index 95cb06f..c20e7ad 100644
+index 666fea7..88dad2b 100644
 --- a/internal/markdown/compose.go
 +++ b/internal/markdown/compose.go
-@@ -169,7 +169,16 @@ func (l *Line) String() string {
- 	// see. Prose is flattened but raw here, and that is enough: the spans of this
- 	// string, read as spansBehindOpeners reads it, are the spans of the escaped
- 	// line (escape.go, WHY ONE PASS IS ENOUGH).
--	inSpan := spansBehindOpeners(assembled, prose, live...)
-+	inSpan := make([]bool, len(assembled))
-+	base := 0
+@@ -164,7 +164,20 @@ func (l *Line) Mention(login, name string) {
+ // consumed.
+ func (l *Line) String() string {
+ 	assembled, prose, value := l.assemble()
+-	escaped, pos := escapeProseLine(assembled, prose, value)
++	var escaped string
++	pos := make([]int, 0, len(assembled)+1)
 +	for _, p := range l.parts {
-+		for _, sp := range codeSpans(p.s) {
-+			for i := sp[0]; i < sp[1] && base+i < len(assembled); i++ {
-+				inSpan[base+i] = true
-+			}
++		owned := func(is func(lo, hi int) bool) func(lo, hi int) bool {
++			base := len(pos)
++			return func(lo, hi int) bool { return is(base+max(lo, 0), base+min(hi, len(p.s))) }
 +		}
-+		base += len(p.s)
++		field, at := escapeProseLine(p.s, owned(prose), owned(value))
++		for _, i := range at[:len(p.s)] {
++			pos = append(pos, len(escaped)+i)
++		}
++		escaped += field
 +	}
++	pos = append(pos, len(escaped))
  
- 	// A handle carries none of the bytes escapeProseLine rewrites, so its own
- 	// bytes are untouched; only its OFFSET moves.
+ 	// Mention's exemptions, found again in the escaped line through pos. A
+ 	// handle carries none of the bytes escapeProseLine rewrites, so its own

@@ -1,17 +1,17 @@
 diff --git a/internal/markdown/markdown.go b/internal/markdown/markdown.go
-index 95c9b8a..5181014 100644
+index 6054d18..1b5df10 100644
 --- a/internal/markdown/markdown.go
 +++ b/internal/markdown/markdown.go
-@@ -366,12 +366,6 @@ func paragraphSpans(p string, offset int) [][2]int {
+@@ -352,12 +352,6 @@ func codeSpans(s string) [][2]int {
  			i += 2
  		case '`':
- 			n := backtickRun(p, i)
+ 			n := backtickRun(s, i)
 -			if n > maxBacktickRun {
 -				// cmark cannot open a span with this run, so there is no span
 -				// here to believe in. Spend the run as literal text.
 -				i += n
 -				continue
 -			}
- 			end := search.closer(p, i+n, n)
+ 			end := search.closer(s, i+n, n)
  			if end < 0 {
  				// No partner: this run is literal text. Resume AFTER it — it is

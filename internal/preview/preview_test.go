@@ -253,10 +253,10 @@ func TestRenderEscapesSubject(t *testing.T) {
 	}
 }
 
-// TestRenderEscapesTheCellTheRendererWillSee pins the ordering inside
+// TestRenderEscapesTheCellTheRendererWillSee pins the one-line reading in
 // escapeCell, which is a safety property and not a style choice: mention-safety
 // belongs to the rendered inline context, and flattening is what MAKES the
-// context. The subject below is two paragraphs to the escaper — backticks on
+// context. To a paragraph scan the subject below is two of them — backticks on
 // either side of a blank line cannot pair, so it sees a code span around the
 // mention and leaves it alone — and one line to GitHub, where the same
 // backticks pair differently, the span lands somewhere else, and the mention
