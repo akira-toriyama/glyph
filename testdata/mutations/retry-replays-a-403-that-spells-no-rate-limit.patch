@@ -1,0 +1,13 @@
+diff --git a/internal/github/github.go b/internal/github/github.go
+index 75b2bae..6db6db2 100644
+--- a/internal/github/github.go
++++ b/internal/github/github.go
+@@ -627,7 +627,7 @@ func retryable(err error) bool {
+ 	}
+ 	if se, ok := errors.AsType[*statusError](err); ok {
+ 		return se.status >= 500 || se.status == http.StatusTooManyRequests ||
+-			(se.status == http.StatusForbidden && se.rateLimited)
++			se.status == http.StatusForbidden
+ 	}
+ 	ce := core.AsError(err)
+ 	return ce != nil && ce.Code == core.CodeAPI

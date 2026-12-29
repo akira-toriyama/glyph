@@ -276,6 +276,69 @@ func TestTagExistsAsksForTheWholeName(t *testing.T) {
 	}
 }
 
+// TestAReleaseWriteReportsARefusal: a 403 with no rate limit in it comes back
+// as a *RefusedError, which is what lets the caller ask whether its commit is
+// still the branch's tip. A rate limit says nothing about the target, and no
+// other failure is a refusal.
+func TestAReleaseWriteReportsARefusal(t *testing.T) {
+	params := ReleaseParams{TagName: "v1.0.0", Target: "s", Draft: true}
+	writes := map[string]func(*Client) error{
+		"create": func(c *Client) error {
+			_, err := c.CreateRelease(context.Background(), "o", "r", params)
+			return err
+		},
+		"update": func(c *Client) error {
+			_, err := c.UpdateRelease(context.Background(), "o", "r", 11, params)
+			return err
+		},
+	}
+	for name, tc := range map[string]struct {
+		status  int
+		header  string
+		value   string
+		refused bool
+	}{
+		"403":                         {http.StatusForbidden, "X-RateLimit-Remaining", "4000", true},
+		"403 with no calls left":      {http.StatusForbidden, "X-RateLimit-Remaining", "0", false},
+		"403 with a Retry-After":      {http.StatusForbidden, "Retry-After", "0", false},
+		"422 over a bad target":       {http.StatusUnprocessableEntity, "X-RateLimit-Remaining", "4000", false},
+		"503 that outlives a re-send": {http.StatusServiceUnavailable, "Retry-After", "0", false},
+	} {
+		for verb, write := range writes {
+			t.Run(verb+" "+name, func(t *testing.T) {
+				c := newClient(t, "", func(w http.ResponseWriter, r *http.Request) {
+					if r.Method == http.MethodGet {
+						fmt.Fprint(w, `{"id":11,"tag_name":"v1.0.0","draft":true}`)
+						return
+					}
+					w.Header().Set(tc.header, tc.value)
+					w.WriteHeader(tc.status)
+					fmt.Fprint(w, `{"message":"Resource not accessible by integration"}`)
+				})
+				err := write(c)
+				wantAPIError(t, err, fmt.Sprint(tc.status))
+				if _, refused := errors.AsType[*RefusedError](err); refused != tc.refused {
+					t.Errorf("a refusal = %t, want %t: %v", refused, tc.refused, err)
+				}
+			})
+		}
+	}
+}
+
+// TestBranchTipReadsTheBranch: the branch's whole name goes into the path, a
+// slash in it included, and the answer is the commit's sha.
+func TestBranchTipReadsTheBranch(t *testing.T) {
+	c := newClient(t, "", func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/repos/o/r/git/ref/heads/release/next" {
+			t.Errorf("path = %q", r.URL.Path)
+		}
+		fmt.Fprint(w, `{"ref":"refs/heads/release/next","object":{"sha":"72d7a86","type":"commit"}}`)
+	})
+	if tip, err := c.BranchTip(context.Background(), "o", "r", "release/next"); err != nil || tip != "72d7a86" {
+		t.Fatalf("BranchTip = %q, %v, want 72d7a86", tip, err)
+	}
+}
+
 // TestCreateReleaseFailureIsAPIError: a rejected write (422 — e.g. an
 // already-existing tag) is an ordinary CodeAPI failure carrying GitHub's
 // message, and it must NOT read as the walk's commit-unknown branch.
