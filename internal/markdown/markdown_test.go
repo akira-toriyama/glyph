@@ -141,9 +141,7 @@ import (
 // stops a caller from escaping twice. The fixed point is structural rather than
 // lucky: the fence puts a backtick immediately in front of the at-sign, and a
 // backtick in front of an at-sign is not a mention (GitHub agrees — see the
-// probe table above), so escaping again has nothing left to match. Where the
-// fence itself moves a code span, escapeMentionsSkipping reads the line again
-// before it returns.
+// probe table above), so escaping again has nothing left to match.
 // escapeMentions is the no-exemption arm, kept here because production always
 // goes through compose with Line.Mention's live ranges — the tests are the one
 // caller that wants the bare wrapper.
@@ -226,12 +224,6 @@ func TestEscapeMentions(t *testing.T) {
 		{"glued at-token chain", "cc @user@octocat now", "cc `@user@octocat` now"},
 		{"fediverse handle", "ping @user@mastodon.social daily", "ping `@user@mastodon`.social daily"},
 
-		// A blank line ends the paragraph, so backticks on either side of one
-		// never pair and the mention between them is live prose. No caller
-		// passes multi-line text today; the pass must not depend on that.
-		{"backticks across a blank line shield nothing", "`ping\n\n@octocat`", "`ping\n\n``@octocat`` `"},
-		{"backticks across two CRs shield nothing", "`ping\r\r@octocat`", "`ping\r\r``@octocat`` `"},
-
 		// A trailing hyphen is not part of a GitHub username, and letting the
 		// match eat it also ate the delimiter the next mention needs — the
 		// second mention then stayed live (fuzz counterexample "@0-@0").
@@ -280,21 +272,6 @@ func TestEscapeMentions(t *testing.T) {
 		// literal text at GitHub and the mention inside it is live. glyph
 		// reproduces the memo and fences it.
 		{"a span the memo dissolves is not trusted", "`` `a` `x @octocat y`", "`` `a` `x ```@octocat``` y`"},
-
-		// A fence written on a line that opened a code fence makes that line text,
-		// and the paragraph above runs on into it. The runs then pair across the
-		// line ending, and an at-sign the first reading shielded with a literal
-		// backtick stands behind a span's closer: "a ```\n```@octocat now
-		// ````@bob````" renders a live @octocat, which GitHub had read as the
-		// fence's info string (measured 2026-12-28, as is each want here: inert).
-		{"a fence turns a code fence's line into text", "a ```\n```@octocat now @bob", "a ```\n``` `````@octocat````` now ````@bob````"},
-		{"and does at a bare CR", "a ```\r```@octocat now @bob", "a ```\r``` `````@octocat````` now ````@bob````"},
-		{"and moves a span on the lines behind it", "a ` b\n``` @bob\n`@octocat", "a ` b\n``` ````@bob````\n` `````@octocat`````"},
-		// No fence is written on these two, so the line opens its code block still:
-		// the backtick shields the one, and a later run covers the other.
-		{"a code fence's line with no fence written on it stays one", "a ```\n```@octocat", "a ```\n```@octocat"},
-		{"nor on one a later run closes", "a\n``` @octocat\nb ``` c", "a\n``` @octocat\nb ``` c"},
-		{"a tilde fence keeps its line whatever is written on it", "a ~~~\n~~~@octocat now @bob", "a ~~~\n~~~`@octocat` now `@bob`"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -381,50 +358,6 @@ func TestCodeSpans(t *testing.T) {
 		{"escaped backslash leaves the backtick live", "\\\\`a`", []string{"`a`"}},
 		{"empty span", "``", nil},
 		{"trailing backslash does not run off the end", "a \\", nil},
-		{"a span may cross a plain newline", "`a\nb`", []string{"`a\nb`"}},
-		{"a span cannot cross a blank line", "`a\n\nb`", nil},
-		{"a blank line of spaces still breaks it", "`a\n \t\n b`", nil},
-		{"the break bounds the search, not the scan", "`a\n\nb `c` d", []string{"`c`"}},
-
-		// A bare CR and a CRLF end a line as an LF does, one ending to a pair.
-		// Measured 2026-11-04, each with an @octocat behind the terminators: a code
-		// span across one line ending, two paragraphs across a blank line however
-		// it is spelled.
-		{"a span may cross a bare CR", "`a\rb`", []string{"`a\rb`"}},
-		{"a span may cross a CRLF", "`a\r\nb`", []string{"`a\r\nb`"}},
-		{"a span cannot cross two CRs", "`a\r\rb`", nil},
-		{"a span cannot cross LF then CR", "`a\n\rb`", nil},
-		{"a span cannot cross two CRLFs", "`a\r\n\r\nb`", nil},
-		{"a span cannot cross CR then LF apart", "`a\r \nb`", nil},
-		{"a blank line of blanks between CRs still breaks it", "`a\r \t\rb`", nil},
-		{"the CR break bounds the search, not the scan", "`a\r\rb `c` d", []string{"`c`"}},
-
-		// A line that opens a block ends the paragraph as a blank line does, and
-		// blockOpenerAt decides which (rule 5's shapes, one definition). Measured
-		// 2026-11-04 with an @octocat behind each opener: a heading, an item, a
-		// quote, an HTML block and a footnote definition each end the span at
-		// GitHub; an indented "2." does not, and is ended here anyway, one of the
-		// four shapes this scan misreads (paragraphBreak). An escaped opener and an
-		// indented plain line continue the paragraph.
-		{"a span cannot cross a heading line", "`a\n# b`", nil},
-		{"a span cannot cross an item line", "`a\n- b`", nil},
-		{"a span cannot cross a quote line after a CR", "`a\r> b`", nil},
-		{"a span cannot cross an HTML block line", "`a\n</details> b`", nil},
-		{"a span cannot cross an HTML comment line", "`a\n<!-- b`", nil},
-		{"a span cannot cross a processing instruction line", "`a\n<? b`", nil},
-		{"a span cannot cross a declaration line", "`a\n<!X b`", nil},
-		{"a span cannot cross a footnote definition", "`a\n[^1]: b`", nil},
-		{"a span cannot cross a delimiter row", "`a\n---:\nb`", nil},
-		{"a span cannot cross a fence line", "`a\n```\nb`", nil},
-		// An opener that needs the end of its line finds it at a bare CR too.
-		{"a span cannot cross a thematic break between CRs", "`a\r***\rb`", nil},
-		{"a span cannot cross a delimiter row between CRs", "`a\r  ---:\rb`", nil},
-		{"a span cannot cross a setext underline between CRs", "`a\r===\rb`", nil},
-		{"an escaped opener continues the paragraph", "`a\n\\# b`", []string{"`a\n\\# b`"}},
-		{"an ordered marker escaped on its dot continues it", "`a\n1\\. b`", []string{"`a\n1\\. b`"}},
-		{"an indented plain line continues it", "`a\n  b`", []string{"`a\n  b`"}},
-		{"an indented 2. ends it here, not at GitHub", "`a\n  2. b`", nil},
-		{"the opener bounds the search, not the scan", "`a\n- b `c` d", []string{"`c`"}},
 
 		// cmark's closer search is memoized: a search that runs off the end of
 		// the block records, per run length, where the last run of that length
@@ -437,7 +370,6 @@ func TestCodeSpans(t *testing.T) {
 		{"...and only for that length", "``` `a` `b` ``c``", []string{"`a`", "``c``"}},
 		{"an opener finds its own length across the others", "`` `a` ``b``", []string{"`` `a` ``"}},
 		{"no unmatched run, no memo", "`a` `b` `c`", []string{"`a`", "`b`", "`c`"}},
-		{"the memo does not cross a paragraph", "`` `a` `b`\n\n`c` `d`", []string{"`a`", "`c`", "`d`"}},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -488,6 +420,8 @@ func TestCodeSpans(t *testing.T) {
 // author-owned span whose contents the oracle would have to recognize as
 // already inert. Roughly every input without a matched pair of backticks
 // qualifies, which is most of them and all of the t-fbg3 family.
+//
+// The input is one line, which is all the fence is handed (Line's contract).
 func FuzzEscapeMentionsNeverLeaksAMention(f *testing.F) {
 	f.Add("pin release + update-tap callers to @v1")
 	f.Add("accept a lone ` in the subject, as @octocat asked")
@@ -500,13 +434,15 @@ func FuzzEscapeMentionsNeverLeaksAMention(f *testing.F) {
 	f.Add("mail dev@example.com when actions/checkout@v5 breaks")
 	f.Add("対応は@v1へ")
 	f.Add("cc @a- and @b-@c")
-	f.Add("`ping\n\n@octocat`")
 	f.Add("`` `a` `x @octocat y`")
 	f.Add("credit _@octocat_ for the repro")
 	f.Add("mail foo_@example.com now")
 	f.Add("cc @0_@0_ now")
 	f.Add("")
 	f.Fuzz(func(t *testing.T, s string) {
+		if strings.ContainsAny(s, "\r\n") {
+			t.Skip("not one line")
+		}
 		got := escapeMentions(s)
 
 		if again := escapeMentions(got); again != got {

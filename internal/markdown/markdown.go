@@ -161,76 +161,26 @@ var mention = regexp.MustCompile("(^|[^A-Za-z0-9`])@(" + username + "(?:@" + use
 // sizing and the code-span scan below still model the whole string exactly;
 // only the final "wrap it" decision consults them.
 //
-// THE PASS RUNS TWICE, because its own fences can change how a line reads. A
-// line opens a backtick code fence only while no backtick stands behind its run
-// (blockOpenerAt), and such a line ends the paragraph above it. Fence a mention
-// on it and the line is text: the two paragraphs are one, the runs in them pair
-// anew, and a mention the first pass read as shielded is live. Measured
-// 2026-12-28, the first line being what one pass writes for the input under it:
-//
-//	a ```\n```@octocat now ````@bob````          LIVE MENTION (@octocat)
-//	a ```\n```@octocat now @bob                  safe; @octocat is the info string
-//	a ```\n``` `````@octocat````` now ````@bob````  safe (<code>), what two passes write
-//
-// The second pass reads the string the first one wrote, and no third is needed.
-// A line that still opens a fence there holds no mention the second pass could
-// reach: its run is the first of a paragraph, so either nothing closes the run,
-// and the first pass fenced every mention behind it, or the same later run closes
-// it in both passes and covers them. So the second pass changes no line's reading,
-// and the string it returns is one it read exactly.
+// One pass is enough, because a fence moves no pair of the author's: it is longer
+// than every authored run on the line, so it pairs with a fence alone.
 func escapeMentionsSkipping(s string, live [][2]int) string {
 	if !strings.Contains(s, "@") {
 		return s
 	}
-	once, pos := fencePass(s, live)
-	twice, _ := fencePass(once, moved(live, pos))
-	return twice
-}
-
-// fencePass is one pass of escapeMentionsSkipping: it reads the code spans of s
-// and wraps every would-be mention outside them. pos[i] is the offset in the
-// result of input byte i (and pos[len(s)] the end).
-func fencePass(s string, live [][2]int) (string, []int) {
-	f := fencer{s: s, fence: strings.Repeat("`", longestBacktickRun(s)+1), live: live}
+	fence := strings.Repeat("`", longestBacktickRun(s)+1)
+	var b strings.Builder
+	last := 0
 	for _, span := range codeSpans(s) {
-		f.prose(span[0])
-		f.copy(span[1])
+		fenceMentions(&b, s, last, span[0], fence, live)
+		b.WriteString(s[span[0]:span[1]])
+		last = span[1]
 	}
-	f.prose(len(s))
-	return f.b.String(), append(f.pos, f.b.Len())
+	fenceMentions(&b, s, last, len(s), fence, live)
+	return b.String()
 }
 
-// moved returns the ranges of a string in the coordinates of the longer string a
-// pass wrote from it, pos being that pass's map. A range's end is found from its
-// last byte: what the pass wrote behind that byte is not the range's.
-func moved(ranges [][2]int, pos []int) [][2]int {
-	var out [][2]int
-	for _, r := range ranges {
-		out = append(out, [2]int{pos[r[0]], pos[r[1]-1] + 1})
-	}
-	return out
-}
-
-// fencer writes s with its mentions fenced, front to back. len(pos) is how far
-// it has read.
-type fencer struct {
-	s     string
-	fence string
-	live  [][2]int
-	b     strings.Builder
-	pos   []int
-}
-
-// copy writes s up to the byte at to as it stands.
-func (f *fencer) copy(to int) {
-	for i := len(f.pos); i < to; i++ {
-		f.pos = append(f.pos, f.b.Len())
-		f.b.WriteByte(f.s[i])
-	}
-}
-
-// prose writes s up to the byte at to, a stretch GitHub renders as prose,
-// wrapping every would-be mention in the fence, except a mention whose name sits
+// fenceMentions copies s[from:to] — a stretch GitHub renders as prose — into b,
+// wrapping every would-be mention in fence, except a mention whose name sits
 // wholly inside a live range (skipped: its bytes flow through raw with the
 // surrounding prose). Wholly, not partly: a partial overlap means prose glued
 // itself onto the exempt name — template text extending it, or a chain token
@@ -241,27 +191,28 @@ func (f *fencer) copy(to int) {
 // space is needed: the neighbor that can fuse with the fence is the code-span
 // delimiter just outside the stretch, which a pattern run over the stretch
 // alone would report as "start of text" and miss.
-func (f *fencer) prose(to int) {
-	from := len(f.pos)
-	for _, m := range mention.FindAllStringSubmatchIndex(f.s[from:to], -1) {
+func fenceMentions(b *strings.Builder, s string, from, to int, fence string, live [][2]int) {
+	last := from
+	for _, m := range mention.FindAllStringSubmatchIndex(s[from:to], -1) {
 		// Group 1 ends on the at-sign (it is empty at the start of the
 		// stretch); group 2 ends on the last character of the name.
 		at, end := from+m[3], from+m[5]
-		if insideLive(f.live, from+m[4], end) {
+		if insideLive(live, from+m[4], end) {
 			continue // the bytes up to and past it are copied by the next write
 		}
-		f.copy(at)
-		if isBacktick(f.s, at-1) || escapesTheNextByte(f.s, at) {
-			f.b.WriteByte(' ')
+		b.WriteString(s[last:at])
+		if isBacktick(s, at-1) || escapesTheNextByte(s, at) {
+			b.WriteByte(' ')
 		}
-		f.b.WriteString(f.fence)
-		f.copy(end)
-		f.b.WriteString(f.fence)
-		if isBacktick(f.s, end) {
-			f.b.WriteByte(' ')
+		b.WriteString(fence)
+		b.WriteString(s[at:end])
+		b.WriteString(fence)
+		if isBacktick(s, end) {
+			b.WriteByte(' ')
 		}
+		last = end
 	}
-	f.copy(to)
+	b.WriteString(s[last:to])
 }
 
 // insideLive reports whether [start, end) lies entirely within one live range.
@@ -337,13 +288,10 @@ func longestBacktickRun(s string) int {
 // codeSpans reports the byte ranges of s that GitHub renders as inline code
 // spans, delimiters included. Everything else is prose, where a mention lives.
 //
-// Inline parsing is per BLOCK, so the scan runs per paragraph: a code span
-// cannot reach across a blank line, and neither can the backtick bookkeeping
-// below. No string glyph builds holds a line ending: Line flattens every
-// author-supplied field, and the loader refuses one in note.line
-// (config.checkLineIsOneLine). That refusal is what a mention's safety rests on,
-// because the split is not GitHub's in every shape (paragraphBreak has the four
-// known ones).
+// Inline parsing is per block, and s is one line (Line's contract), so s is one
+// inline context: the scan reads no line ending and no block. A mention's safety
+// rests on that. Behind a line ending the runs GitHub pairs are not the ones this
+// scan pairs.
 //
 // THIS SCAN KNOWS ONLY BACKTICKS, AND THAT IS A PRECONDITION ON ITS INPUT, not
 // an approximation. CommonMark has other inline constructs that are parsed
@@ -369,20 +317,6 @@ func longestBacktickRun(s string) int {
 //
 // The blindness in the other direction — fencing a mention inside an autolinked
 // URL — is cosmetic and stays.
-func codeSpans(s string) [][2]int {
-	var spans [][2]int
-	for from := 0; ; {
-		to := paragraphBreak(s, from)
-		if to < 0 {
-			return append(spans, paragraphSpans(s[from:], from)...)
-		}
-		spans = append(spans, paragraphSpans(s[from:to], from)...)
-		from = to + lineEnding(s, to)
-	}
-}
-
-// paragraphSpans finds the code spans of one paragraph, reporting them in the
-// coordinates of the whole string (offset is where the paragraph starts).
 //
 // This is a hand-written scan because the rule cannot be written as a regexp.
 // The obvious one ("`[^`]*`" — a backtick, non-backticks, a backtick) is wrong
@@ -406,25 +340,25 @@ func codeSpans(s string) [][2]int {
 // carry no meaning, so a "\`" closes it ("`foo\`bar`" is the code "foo\" followed
 // by prose). Hence: honor escapes while looking for an opener (here), ignore
 // them while looking for the closer (in backtickSearch.closer).
-func paragraphSpans(p string, offset int) [][2]int {
+func codeSpans(s string) [][2]int {
 	var spans [][2]int
 	search := backtickSearch{lastRun: map[int]int{}}
-	for i := 0; i < len(p); {
-		switch p[i] {
+	for i := 0; i < len(s); {
+		switch s[i] {
 		case '\\':
 			// Skip the escaped byte. Safe on UTF-8 input: a continuation byte
 			// is >= 0x80, never a backtick or a backslash, so stepping into the
 			// middle of a rune can neither fabricate nor hide a delimiter.
 			i += 2
 		case '`':
-			n := backtickRun(p, i)
+			n := backtickRun(s, i)
 			if n > maxBacktickRun {
 				// cmark cannot open a span with this run, so there is no span
 				// here to believe in. Spend the run as literal text.
 				i += n
 				continue
 			}
-			end := search.closer(p, i+n, n)
+			end := search.closer(s, i+n, n)
 			if end < 0 {
 				// No partner: this run is literal text. Resume AFTER it — it is
 				// spent, and re-reading its backticks would let a shorter suffix
@@ -433,7 +367,7 @@ func paragraphSpans(p string, offset int) [][2]int {
 				i += n
 				continue
 			}
-			spans = append(spans, [2]int{offset + i, offset + end})
+			spans = append(spans, [2]int{i, end})
 			i = end
 		default:
 			i++
@@ -500,17 +434,17 @@ type backtickSearch struct {
 // just past it, or -1 when the opener has no partner. A run of another length
 // is skipped WHOLE: three backticks cannot close one, and neither can any
 // single backtick taken out of them. n is at most maxBacktickRun, since
-// paragraphSpans spends a wider opener as literal text, so a wider run met
+// codeSpans spends a wider opener as literal text, so a wider run met
 // here closes nothing.
-func (b *backtickSearch) closer(p string, from, n int) int {
+func (b *backtickSearch) closer(s string, from, n int) int {
 	if b.exhausted && b.lastRun[n] <= from {
 		return -1
 	}
-	for i := from; i < len(p); i++ {
-		if p[i] != '`' {
+	for i := from; i < len(s); i++ {
+		if s[i] != '`' {
 			continue
 		}
-		m := backtickRun(p, i)
+		m := backtickRun(s, i)
 		b.lastRun[m] = i
 		if m == n {
 			return i + m
@@ -536,80 +470,4 @@ func backtickRun(s string, i int) int {
 		n++
 	}
 	return n
-}
-
-// paragraphBreak returns the index of the line ending at which the paragraph
-// holding s[from] ends, or -1 when the text runs to its end unbroken. It ends
-// where GitHub ends it inside the assembled string: before a blank line (spaces
-// and tabs only), and before a line that opens a block, which blockOpenerAt
-// decides here as it does for rule 5, so there is one definition of such a line.
-//
-// A line ends at "\n", at "\r\n" and at a bare "\r", at GitHub as in flatten. Line
-// flattens every field but not its Raw stretches, so a line ending reaches this
-// scan through Raw alone, and no caller writes one there: the loader refuses it
-// in note.line (config.checkLineIsOneLine). Measured 2026-11-04, when a note.line
-// could hold one, on the bytes `glyph notes` wrote, each with "cc @octocat now" in
-// the subject: for line = "- `ping\r\r$subject` x" GitHub ends the paragraph at
-// the two CRs; for "- `ping\r# $subject` x" at the template's heading, and for
-// "- `ping\n- $subject` x" at its second item. In each the backticks pair with
-// nothing and the mention is live unless this scan ends the paragraph there too.
-// One CR, one CRLF, or an indented plain line is no break: the span is real.
-//
-// It is not GitHub's reading in full, and where the two differ a mention can be
-// left live (each measured 2026-12-28 by POST /markdown; config.checkLineIsOneLine
-// has a template for each):
-//
-//   - the run that opens or closes a code block is read as one that opens a span;
-//   - a heading is not ended at the end of its own line;
-//   - a run of three indented four columns or more under a paragraph is read as
-//     the start of a code fence, and it is the paragraph's text;
-//   - an indented "2." or a "<i>" on the next line continues a paragraph at
-//     GitHub and ends one here. That alone costs a fence inside a real span, but
-//     a run the paragraph left unclosed then pairs at GitHub and not here, so
-//     every run behind it pairs with another, and a mention GitHub reads as prose
-//     lies in a span here.
-//
-// Closing them takes the block each line stands in, which is a block parser. The
-// loader's refusal closes all four instead. TestCodeSpans holds the terminators
-// and the openers, each measured the same way.
-func paragraphBreak(s string, from int) int {
-	for i := from; i < len(s); i++ {
-		n := lineEnding(s, i)
-		if n == 0 {
-			continue
-		}
-		if endsParagraph(s, i+n) {
-			return i
-		}
-		i += n - 1
-	}
-	return -1
-}
-
-// endsParagraph reports whether the line starting at s[i] ends the paragraph
-// above it: it is blank, or its first byte past the indent opens a block.
-func endsParagraph(s string, i int) bool {
-	for i < len(s) && (s[i] == ' ' || s[i] == '\t') {
-		i++
-	}
-	if i == len(s) || lineEnding(s, i) > 0 {
-		return true
-	}
-	to := i
-	for to < len(s) && lineEnding(s, to) == 0 {
-		to++
-	}
-	_, ok := blockOpenerAt(s[:to], i)
-	return ok
-}
-
-// lineEnding returns the width of the line ending at s[i], 0 for none.
-func lineEnding(s string, i int) int {
-	switch {
-	case strings.HasPrefix(s[i:], "\r\n"):
-		return 2
-	case s[i] == '\n', s[i] == '\r':
-		return 1
-	}
-	return 0
 }
