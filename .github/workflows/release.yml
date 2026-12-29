@@ -36,14 +36,15 @@ name: glyph-release
 # id only, never by tag name. On a none verdict glyph deletes residual
 # glyph-managed drafts (the draft state converges to the verdict) and exits 1,
 # which this workflow folds into a success no-op — the soft no-release code
-# is handled here once, so callers never script around it. A run GitHub refuses
-# its draft because main has moved on takes the same exit: the newer commit's
-# run writes the draft (glyph docs/DESIGN.md §4). A walk that could
-# not READ its range fails loud instead: glyph exits 4 before touching any
-# draft, because an empty (or short) fold from a walk that could not look is
-# not evidence about the range, and that exit propagates as a red run whose
-# error names what the walk could not read. No new branch here — every
-# non-0/1 status already falls through as a failure, deliberately.
+# is handled here once, so callers never script around it. A run that main has
+# moved on from takes the same exit when a draft already points at a later
+# commit, as on "Re-run all jobs" of an old run, and when GitHub refuses its
+# draft: the newer commit's run writes the draft (glyph docs/DESIGN.md §4). A
+# walk that could not READ its range fails loud instead: glyph exits 4 before
+# touching any draft, because an empty (or short) fold from a walk that could
+# not look is not evidence about the range, and that exit propagates as a red
+# run whose error names what the walk could not read. No new branch here —
+# every non-0/1 status already falls through as a failure, deliberately.
 #
 # The build stays the repo's own script — package.sh for an app bundle,
 # build.sh for a bare binary, each run on a macOS runner with Xcode and the

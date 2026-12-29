@@ -28,10 +28,14 @@ const placeholderTag = "Unreleased"
 // Draft is the slice of a release this package reads. ID is the identity
 // drafts are kept and deleted by (tag-name resolution can hit a published
 // release sharing the tag — cli/cli#9367). Body is the release's current
-// body, read only off the draft a plan keeps (ComposeBody).
+// body, read only off the draft a plan keeps (ComposeBody). Target is the
+// commit or ref the release points at, which no plan reads: it is what the
+// caller judges a run's writes by before it makes them (internal/cli's
+// behindDraft).
 type Draft struct {
 	ID      int64
 	TagName string
+	Target  string
 	Draft   bool
 	Body    string
 }

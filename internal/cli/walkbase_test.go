@@ -83,9 +83,10 @@ func TestSinceTagFrozenCoordinateSeesItsOwnTags(t *testing.T) {
 // a range that folds ABOVE none: baselined on v0.2.0, the tag HEAD does not
 // contain, the walk folded none and DELETED the draft, hand region and all
 // (measured at adfc5e1); over the release HEAD holds it steps to the version
-// v0.2.0 already published, and the floor refuses before any write. A range
-// that folds none still converges the draft away under either rule — the
-// stale writer DESIGN §4 narrows and does not close.
+// v0.2.0 already published, and the floor refuses before any write. The floor
+// needs no $GITHUB_REF, which this run has none of; under one, a draft at a
+// later commit stops the run whatever its range folds to
+// (TestReleaseBehindADraftWritesNothing).
 func TestReleaseAtAnOlderCommitRefusesAtTheFloor(t *testing.T) {
 	dir, _ := testutil.NewTaggedRepo(t) // tags v0.1.0
 	testutil.Commit(t, dir, "akira-toriyama", ":sparkles:^ second")

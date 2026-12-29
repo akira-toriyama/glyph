@@ -1002,10 +1002,11 @@ what the notes hold, so the two part ways: a fix no section takes is a version
 with no notes, and a `dependabot[bot]` commit an author section holds is notes
 with no version (`TestNotesNoReleaseIsTheSectionsCondition`). `preview`
 deliberately exits **0** on a `none` fold ("this PR moves nothing" is exactly
-what a reviewer asked). `release` has one more condition: GitHub refused its
-draft, and the branch has moved on from the run's commit, so the newer commit's
-run writes the draft. The verdict then keeps its level and next version, and
-its action is `none`, with no tag
+what a reviewer asked). `release` has one more condition: the branch has moved on
+from the run's commit, and either a draft already points at a later commit or
+GitHub refused the run its draft. The newer commit's run writes the draft. The
+verdict then keeps its level and next version, and its action is `none`, with no
+tag
 ([DESIGN §4](DESIGN.md#4-squash-safe-mechanism--release-time-re-read-stateless)).
 `internal/core/errors.go: CodeNoRelease`, `internal/cli/superseded.go`
 

@@ -24,13 +24,15 @@ import (
 // (the ONLY safe update/delete key — tag-name resolution can hit a published
 // release sharing a draft's intended tag, cli/cli#9367), the intended tag,
 // whether it is still an unpublished draft, the html_url a human reviews and
-// publishes at, and the body — which the upsert must READ before it writes,
+// publishes at, the body — which the upsert must READ before it writes,
 // because a draft body can carry a human's hand-written notes above the hand
 // marker (DESIGN §4, "The hand region above the hand marker survives every
-// upsert").
+// upsert") — and the target: what the draft's tag would be cut on, a sha where
+// glyph wrote it and any ref a human typed otherwise.
 type Release struct {
 	ID          int64
 	TagName     string
+	Target      string
 	Draft       bool
 	PublishedAt string // RFC3339, empty for a release never published; it survives a write that turns the release back into a draft
 	URL         string
@@ -55,6 +57,7 @@ type ReleaseParams struct {
 type apiRelease struct {
 	ID          int64  `json:"id"`
 	TagName     string `json:"tag_name"`
+	Target      string `json:"target_commitish"`
 	Draft       bool   `json:"draft"`
 	PublishedAt string `json:"published_at"`
 	URL         string `json:"html_url"`
@@ -354,6 +357,28 @@ func (c *Client) BranchTip(ctx context.Context, owner, repo, branch string) (str
 		return "", flatten(err)
 	}
 	return ref.Object.SHA, nil
+}
+
+// Descends reports whether sha is a later commit on from's line of history:
+// from is its ancestor, and not sha itself
+// (GET /repos/{owner}/{repo}/compare/{from}...{sha}). A commit the repository
+// does not hold descends from nothing.
+//
+// It asks for the second page of one commit each because GitHub sends the
+// changed files, up to 300 with their patches, on the first page only: over 46
+// commits of glyph's own history that is 12 kB where the first page is 867 kB
+// (measured 2026-12-29).
+func (c *Client) Descends(ctx context.Context, owner, repo, sha, from string) (bool, error) {
+	u := fmt.Sprintf("%s/repos/%s/%s/compare/%s...%s?per_page=1&page=2",
+		c.baseURL, url.PathEscape(owner), url.PathEscape(repo), url.PathEscape(from), url.PathEscape(sha))
+	var cmp struct {
+		Status string `json:"status"`
+	}
+	err := c.getOne(ctx, u, &cmp)
+	if se, ok := errors.AsType[*statusError](err); ok && se.status == http.StatusNotFound {
+		return false, nil
+	}
+	return cmp.Status == "ahead", flatten(err)
 }
 
 func (c *Client) releaseURL(owner, repo string, id int64) string {

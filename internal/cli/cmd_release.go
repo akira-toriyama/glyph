@@ -107,9 +107,10 @@ func newReleaseCmd() *cobra.Command {
 			"off any residual glyph-managed draft is deleted (the draft state converges\n" +
 			"to the verdict); with it on, the draft converges to the Unreleased\n" +
 			"placeholder (<path>/Unreleased per line under [[packages]]). It exits 1\n" +
-			"too, with action none and no tag, when GitHub refuses the draft and the\n" +
-			"branch in $GITHUB_REF has moved on from this checkout's HEAD: the newer\n" +
-			"commit's own run writes the draft. A walk that\n" +
+			"too, with action none and no tag, when the branch in $GITHUB_REF has moved\n" +
+			"on from this checkout's HEAD and the draft is a newer commit's: a draft\n" +
+			"already points at a later commit (an old workflow run started again), or\n" +
+			"GitHub refuses this run's. A walk that\n" +
 			"could NOT read its range (a wrong --repo, a merged pull whose merge point\n" +
 			"nothing resolved, a merge commit or a message no pattern claims that\n" +
 			"GitHub has not indexed, a truncated pull listing, a shallow checkout, or\n" +
@@ -342,6 +343,29 @@ func releaseRun(ctx context.Context, o releaseOptions) error {
 		}
 	}
 
+	// superseded ends a run that leaves the drafts to a newer commit's run: the
+	// verdict with no draft but those of the urls this run did write.
+	superseded := func(reason string, urls []string) error {
+		result := newReleaseResult(cfg, w, rows, unwritten(verdicts), target, len(urls) > 0, moving)
+		result.Reason = reason
+		if o.json {
+			printCompact(result)
+			return releaseExit(0, reason, true)
+		}
+		for _, u := range urls {
+			fmt.Fprintln(out, u)
+		}
+		return releaseExit(0, reason, false)
+	}
+	// Above the dry-run fork: a dry run previews the real run, action included.
+	reason, berr := behindDraft(ctx, gh, owner, repoName, run, target)
+	if berr != nil {
+		return berr
+	}
+	if reason != "" {
+		return superseded(reason, nil)
+	}
+
 	result := newReleaseResult(cfg, w, rows, verdicts, target, len(upserts) > 0, moving)
 	if o.dryRun {
 		return renderDryRun(run, upserts, target, result, moving, o.json)
@@ -353,16 +377,7 @@ func releaseRun(ctx context.Context, o releaseOptions) error {
 		if serr != nil {
 			return serr
 		}
-		result = newReleaseResult(cfg, w, rows, unwritten(verdicts), target, len(urls) > 0, moving)
-		result.Reason = reason
-		if o.json {
-			printCompact(result)
-			return releaseExit(0, reason, true)
-		}
-		for _, u := range urls {
-			fmt.Fprintln(out, u)
-		}
-		return releaseExit(0, reason, false)
+		return superseded(reason, urls)
 	}
 	if err != nil {
 		return err
@@ -615,10 +630,10 @@ func newReleaseResult(cfg *config.Config, w walk.Result, rows []bump.Row, verdic
 
 // releaseExit is the exit once stdout is written: nil when a line moves, and
 // otherwise the uniform soft no-release (1) — a maintained placeholder
-// (draft_on_none) keeps a door open, it does not release, and a superseded run
-// (supersededBy) passes no moving line — quiet when stdout
-// carries the verdict (the JSON, or at least one draft's block or URL) and
-// the envelope otherwise.
+// (draft_on_none) keeps a door open, it does not release, and a run whose
+// drafts are a newer commit's to write (behindDraft, supersededBy) passes no
+// moving line — quiet when stdout carries the verdict (the JSON, or at least
+// one draft's block or URL) and the envelope otherwise.
 func releaseExit(moving int, reason string, verdictOnStdout bool) error {
 	if moving > 0 {
 		return nil
@@ -633,7 +648,7 @@ func releaseExit(moving int, reason string, verdictOnStdout bool) error {
 func planInput(releases []github.Release) []draftplan.Draft {
 	out := make([]draftplan.Draft, 0, len(releases))
 	for _, r := range releases {
-		out = append(out, draftplan.Draft{ID: r.ID, TagName: r.TagName, Draft: r.Draft, Body: r.Body})
+		out = append(out, draftplan.Draft{ID: r.ID, TagName: r.TagName, Target: r.Target, Draft: r.Draft, Body: r.Body})
 	}
 	return out
 }
