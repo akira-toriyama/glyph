@@ -7,7 +7,14 @@
 // (the sigil beside the code decides the version, DESIGN §2), not notes.
 // table.json is the dictionary's one home and is served byte for byte, so
 // the file on GitHub and the command's stdout are the same bytes — a test
-// holds the file to the encoder's canonical form. No I/O beyond the embed.
+// holds the file to its canonical form. No I/O beyond the embed.
+//
+// That form is a JSON array with one entry per line, because the reader cuts
+// the output: of 591 `glyph emoji` calls in 14 days of Claude Code sessions
+// (counted 2026-12-29), 247 piped it to head. An entry then took 6 to 12
+// lines, so 242 of the 247 saw at most 9 of the 26 entries, and none saw
+// `:bug:`, the 22nd. On one line each, all 26 fit in `head -30`, and a line
+// grep finds is a whole entry.
 package emoji
 
 import (

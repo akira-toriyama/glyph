@@ -1,13 +1,9 @@
 diff --git a/internal/emoji/table.json b/internal/emoji/table.json
-index e81f3c4..189aff1 100644
+index 441f457..5e09c4f 100644
 --- a/internal/emoji/table.json
 +++ b/internal/emoji/table.json
-@@ -199,7 +199,7 @@
-   {
-     "code": ":art:",
-     "emoji": "🎨",
--    "name": "polish",
-+    "name": "refactor",
-     "description": "Code hygiene with neither behaviour nor structure changed: formatting, lint and compiler warnings, naming, comment tidy, typos in code.",
-     "absorbs": [
-       ":broom:",
+@@ -25,3 +25,3 @@
+ {"code":":recycle:","emoji":"♻","name":"refactor","description":"Restructure code with observable behaviour unchanged: move logic, split or merge types, change internal contracts. Surface-only changes are polish.","absorbs":[":building_construction:",":thread:"]},
+-{"code":":art:","emoji":"🎨","name":"polish","description":"Code hygiene with neither behaviour nor structure changed: formatting, lint and compiler warnings, naming, comment tidy, typos in code.","absorbs":[":broom:",":rotating_light:"]},
++{"code":":art:","emoji":"🎨","name":"refactor","description":"Code hygiene with neither behaviour nor structure changed: formatting, lint and compiler warnings, naming, comment tidy, typos in code.","absorbs":[":broom:",":rotating_light:"]},
+ {"code":":construction:","emoji":"🚧","name":"checkpoint","description":"A step that is not coherent on its own and lands only inside a pull request that finishes it. Always `=`; the squash keeps the PR title."}

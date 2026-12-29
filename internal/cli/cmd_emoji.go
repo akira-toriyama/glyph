@@ -11,12 +11,13 @@ func newEmojiCmd() *cobra.Command {
 	return &cobra.Command{
 		Use:   "emoji",
 		Short: "Print the gemoji dictionary: which shortcode each kind of change is written as",
-		Long: "emoji prints glyph's dictionary of GitHub emoji shortcodes as a JSON array —\n" +
-			"for each kind of change, the one code to write at the head of the subject,\n" +
-			"the emoji GitHub renders it as, the kind's name, when to pick it over its\n" +
-			"neighbours, and the gitmoji codes whose meaning it absorbed. The array is\n" +
-			"ORDERED: read top to bottom and stop at the first description that fits,\n" +
-			"exactly as the repository's [[patterns]] resolve a message.\n\n" +
+		Long: "emoji prints glyph's dictionary of GitHub emoji shortcodes as a JSON array\n" +
+			"with one entry per line. An entry is one kind of change: the one code to\n" +
+			"write at the head of the subject, the emoji GitHub renders it as, the kind's\n" +
+			"name, when to pick it over its neighbours, and the gitmoji codes whose\n" +
+			"meaning it absorbed. The array is ORDERED: read top to bottom and stop at\n" +
+			"the first description that fits, exactly as the repository's [[patterns]]\n" +
+			"resolve a message.\n\n" +
 			"It is advice, not grammar. lint never reads it — any `:name:` the\n" +
 			"repository's pattern accepts is legal, listed or not — and the sigil beside\n" +
 			"the code is what decides the version; the dictionary carries no semver\n" +
@@ -24,8 +25,8 @@ func newEmojiCmd() *cobra.Command {
 			"glyph.toml, so it answers anywhere.\n\n" +
 			"The output is the shipped file byte for byte, so the same bytes are at\n" +
 			"internal/emoji/table.json in the glyph repository for a session with no\n" +
-			"binary at hand. Search it with jq or fzf rather than with flags — there are\n" +
-			"none.",
+			"binary at hand. Search it with grep, jq or fzf rather than with flags —\n" +
+			"there are none.",
 		Example: "  glyph emoji | jq -r '.[] | \"\\(.code)\\t\\(.emoji)  \\(.name) — \\(.description)\"' | fzf\n" +
 			"  glyph emoji | jq -r '.[] | select(.absorbs[]? == \":green_heart:\") | .code'   # what replaced a gitmoji code",
 		Args: noArgs,

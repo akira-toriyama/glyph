@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -38,21 +39,26 @@ func table(t *testing.T) []Entry {
 	return entries
 }
 
-// TestTableIsCanonical holds table.json to the bytes the JSON encoder would
-// write for it (2-space indent, HTML escaping off, one trailing newline), so
-// the file on GitHub and `glyph emoji`'s stdout are the same bytes without
-// the command re-encoding anything. Edit the file, then run this: it names
-// the first line that differs.
+// TestTableIsCanonical holds table.json to one form: the brackets on lines of
+// their own, and between them each entry on one line, as the JSON encoder
+// writes it with HTML escaping off (the package comment says why one line).
+// The file on GitHub and `glyph emoji`'s stdout are then the same bytes
+// without the command re-encoding anything. Edit the file, then run this: it
+// names the first line that differs.
 func TestTableIsCanonical(t *testing.T) {
-	var b bytes.Buffer
-	e := json.NewEncoder(&b)
-	e.SetEscapeHTML(false)
-	e.SetIndent("", "  ")
-	if err := e.Encode(table(t)); err != nil {
-		t.Fatalf("encode: %v", err)
+	var lines []string
+	for _, en := range table(t) {
+		var b bytes.Buffer
+		e := json.NewEncoder(&b)
+		e.SetEscapeHTML(false)
+		if err := e.Encode(en); err != nil {
+			t.Fatalf("encode %s: %v", en.Code, err)
+		}
+		lines = append(lines, strings.TrimSuffix(b.String(), "\n"))
 	}
-	if got, want := JSON(), b.Bytes(); !bytes.Equal(got, want) {
-		t.Fatalf("table.json is not in canonical form — re-encode it (2-space indent, no HTML escaping, one trailing newline); first differing line: %q", firstDiffLine(string(got), string(want)))
+	want := "[\n" + strings.Join(lines, ",\n") + "\n]\n"
+	if got := string(JSON()); got != want {
+		t.Fatalf("table.json is not in canonical form — write one entry per line (no indent, no space between tokens, no HTML escaping, one trailing newline); first differing line: %q", firstDiffLine(got, want))
 	}
 }
 
@@ -83,6 +89,33 @@ func TestOneMeaningOneEmoji(t *testing.T) {
 			}
 			codes[a] = true
 		}
+	}
+}
+
+// TestBoomIsNamedButNotOffered: the dictionary leaves `:boom:` out because
+// breaking is the sigil's job (DESIGN §2), and its output has to say so. When
+// only DESIGN did, 86 of 985 commits in eight fleet repositories were headed
+// `:boom:` (counted 2026-12-29, since 2026-12-01). It must not be an entry or
+// an absorbed code, because a reader of `.[].code` or `.absorbs` would take it
+// for one to write or for one with a single replacement. So a description names
+// it, on a line that `grep boom` and `grep breaking` both find.
+func TestBoomIsNamedButNotOffered(t *testing.T) {
+	named := false
+	for _, en := range table(t) {
+		if en.Code == ":boom:" {
+			t.Error(":boom: is an entry; breaking is the sigil's job, not a kind")
+		}
+		if slices.Contains(en.Absorbs, ":boom:") {
+			t.Errorf("%s absorbs :boom:, which no single code replaces", en.Code)
+		}
+		if strings.Contains(en.Description, "never `:boom:`") &&
+			strings.Contains(en.Description, "breaking") &&
+			strings.Contains(en.Description, "`!`") {
+			named = true
+		}
+	}
+	if !named {
+		t.Error("no description says that a breaking change takes `!` and never `:boom:`")
 	}
 }
 
