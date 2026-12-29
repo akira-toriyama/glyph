@@ -1,0 +1,9 @@
+diff --git a/internal/emoji/table.json b/internal/emoji/table.json
+index 441f457..f1e64bf 100644
+--- a/internal/emoji/table.json
++++ b/internal/emoji/table.json
+@@ -23,3 +23,3 @@
+ {"code":":bug:","emoji":"🐛","name":"fix","description":"Behaviour was wrong — against the spec, the docs, or plain intent — and now is right. Severity is not a kind: a hotfix and a one-liner are both fix.","absorbs":[":ambulance:",":adhesive_bandage:"]},
+-{"code":":sparkles:","emoji":"✨","name":"feature","description":"A capability that did not exist: a new command, flag, key, screen, option, integration. Changing what an existing capability does is fix (it was wrong) or refactor (same behaviour). Breaking is not a kind: a breaking change takes the code of what it does and the `!` sigil (`:fire:!` for a removal, `:sparkles:!` for a feature), never `:boom:`."},
++{"code":":sparkles:","emoji":"✨","name":"feature","description":"A capability that did not exist: a new command, flag, key, screen, option, integration. Changing what an existing capability does is fix (it was wrong) or refactor (same behaviour)."},
+ {"code":":recycle:","emoji":"♻","name":"refactor","description":"Restructure code with observable behaviour unchanged: move logic, split or merge types, change internal contracts. Surface-only changes are polish.","absorbs":[":building_construction:",":thread:"]},

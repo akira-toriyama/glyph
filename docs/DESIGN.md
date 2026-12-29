@@ -1203,9 +1203,12 @@ feature that breaks is `:sparkles:!`; README's example moved accordingly);
 `:globe_with_meridians:` — the fleet is English only with no stored translations
 (doc-consistency-policy); `:twisted_rightwards_arrows:` — the presets skip merge
 commits, so nothing is ever written with it; `:rotating_light:` as a kind of its
-own — a warning fix is polish. The rest of gitmoji's 75 that the fleet never
-used (`:poop:`, `:beers:`, `:egg:` …) are neither entries nor absorbed: absence
-is the whole statement.
+own — a warning fix is polish. For `:boom:` the dictionary's own output says so
+too: the description of `:sparkles:` tells a breaking change to take the code of
+what it does and `!`, never `:boom:` (`TestBoomIsNamedButNotOffered`,
+`emoji-boom-left-out-without-a-word.patch`). The rest of gitmoji's 75 that the
+fleet never used (`:poop:`, `:beers:`, `:egg:` …) are neither entries nor
+absorbed: absence is the whole statement.
 
 **The dictionary's renderability has an oracle: GitHub's `GET /emojis` answer.**
 Renderability has an oracle, because the one failure that matters — a listed
