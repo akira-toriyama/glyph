@@ -590,6 +590,67 @@ output
 packages repository before the verdict runs (`glyph doctor` names the pair
 before the push).
 
+GoReleaser's files are attached by such a job, so they are on the draft before
+the publish, and the repository can have immutable releases enabled. The job
+goes under `jobs:` in the caller above:
+
+```yaml
+  assets:
+    needs: release
+    if: needs.release.outputs.next != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write  # the files of the draft
+      id-token: write  # the signature of the attestation
+      attestations: write
+    steps:
+      - uses: akira-toriyama/.github/actions/go-release@v2
+        with:
+          tag: ${{ needs.release.outputs.next }}
+          dry-run: ${{ github.event.inputs.dry_run == 'true' }}
+```
+
+The `if:` skips the job when no release is due, and when the branch and its
+draft have moved on to a later commit: `next` is empty in both cases. The
+`go-release` action builds one Go command-line tool into four archives,
+`checksums.txt` and a Homebrew cask, attests the six files and attaches them.
+A dry run builds and checks them, and writes nothing to GitHub.
+[The action's page](https://github.com/akira-toriyama/.github/blob/main/docs/go-release.md)
+lists what the repository must hold and the runs that measured the job. Publish
+the draft only after this job has succeeded for the commit that the draft
+points at: until then the draft can hold the files of an earlier commit.
+
+For a repository that the action does not fit, write the job's steps yourself.
+Add `&& github.event.inputs.dry_run != 'true'` to the job's `if:`, because
+`next` names the version in a dry run too. The steps have to do this:
+
+- **Make the tag in the job.** GoReleaser refuses a version whose tag is not on
+  the commit it builds (v2.20.6, measured 2026-12-29), and the draft's tag does
+  not exist before the publish. After a checkout with `fetch-depth: 0`, run
+  `git tag "$next"` and do not push the tag. Then run
+  `goreleaser release --clean --skip=publish,announce` with
+  `GORELEASER_CURRENT_TAG` set to the same version.
+- **Attest the files before you attach them**, with
+  `actions/attest-build-provenance` in this job. Each file of the release then
+  passes `gh attestation verify <file> --repo <owner>/<repo>`.
+- **Refuse a draft that points at another commit.** "Re-run failed jobs" on an
+  older run starts this job alone, with the `next` of that run. Compare
+  `gh release view "$next" --json targetCommitish --jq .targetCommitish` with
+  `$GITHUB_SHA` before you change the draft's files.
+- **Delete the files that the draft holds, then upload.** The draft keeps its
+  files when glyph moves it to the next version. `--clobber` replaces only a
+  file of the same name, and the names of GoReleaser's archives hold the
+  version. Run `gh release delete-asset "$next" <file> --yes` for each file on
+  the draft, then `gh release upload "$next" <files> --clobber`.
+- **Send the cask to the tap after the publish.** The URLs in the cask answer
+  404 while the release is a draft (measured 2026-12-29). So attach the cask,
+  which GoReleaser writes to `dist/homebrew/Casks/`, with the other files, and
+  let a workflow on `release: types: [published]` copy it from the release to
+  the tap. For the action's cask that workflow is
+  [`update-tap.yml`](https://github.com/akira-toriyama/.github/blob/main/.github/workflows/update-tap.yml),
+  whose header holds the caller to copy.
+
 **4. Open a pull request.** With two or more commits besides merge commits,
 the squash lands the pull's title as the subject on `main`; the version and
 the notes still come from the pull's own commits, which `lint.yml`'s range
