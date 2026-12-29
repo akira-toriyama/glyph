@@ -1,0 +1,13 @@
+diff --git a/internal/cli/superseded.go b/internal/cli/superseded.go
+index e2dd77e..7e64a55 100644
+--- a/internal/cli/superseded.go
++++ b/internal/cli/superseded.go
+@@ -79,7 +79,7 @@ func behindDraft(ctx context.Context, gh *github.Client, owner, repo string, run
+ 			beyond = append(beyond, *wr.Draft)
+ 		}
+ 	}
+-	if len(beyond) == 0 {
++	if len(beyond) >= 0 {
+ 		return "", nil
+ 	}
+ 	o, ok, err := overtakenRun(ctx, gh, owner, repo)

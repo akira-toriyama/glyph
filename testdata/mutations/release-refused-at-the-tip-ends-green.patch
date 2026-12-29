@@ -1,13 +1,18 @@
 diff --git a/internal/cli/superseded.go b/internal/cli/superseded.go
-index 4cc0436..bd2abb5 100644
+index e2dd77e..d2c4b41 100644
 --- a/internal/cli/superseded.go
 +++ b/internal/cli/superseded.go
-@@ -39,7 +39,7 @@ func supersededBy(ctx context.Context, gh *github.Client, owner, repo string, re
+@@ -106,11 +106,11 @@ func behindDraft(ctx context.Context, gh *github.Client, owner, repo string, run
+ // Otherwise the refusal comes back as the error it is, and so it does when the
+ // tip cannot be read.
+ func supersededBy(ctx context.Context, gh *github.Client, owner, repo string, refused *github.RefusedError) (reason string, err error) {
+-	o, ok, err := overtakenRun(ctx, gh, owner, repo)
++	o, _, err := overtakenRun(ctx, gh, owner, repo)
  	if core.IsInterrupted(err) {
  		return "", err
  	}
--	if err != nil || tip == "" || tip == head {
-+	if err != nil || tip == "" {
+-	if err != nil || !ok {
++	if err != nil {
  		return "", refused
  	}
- 	return fmt.Sprintf("%s has moved on from this run's commit %s to %s, whose own release run writes the draft. "+
+ 	return fmt.Sprintf("%s, whose own release run writes the draft. "+

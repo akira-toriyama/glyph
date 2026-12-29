@@ -1,0 +1,13 @@
+diff --git a/internal/cli/superseded.go b/internal/cli/superseded.go
+index e2dd77e..497f8ae 100644
+--- a/internal/cli/superseded.go
++++ b/internal/cli/superseded.go
+@@ -89,7 +89,7 @@ func behindDraft(ctx context.Context, gh *github.Client, owner, repo string, run
+ 	for _, d := range beyond {
+ 		later, err := gh.Descends(ctx, owner, repo, d.Target, target)
+ 		if err != nil {
+-			return "", err
++			return "", nil
+ 		}
+ 		if later {
+ 			return fmt.Sprintf("%s, and the draft %s (release id %d) already points at the later commit %s. "+
