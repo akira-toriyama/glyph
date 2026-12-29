@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/akira-toriyama/glyph/v8/internal/core"
@@ -336,6 +337,37 @@ func TestBranchTipReadsTheBranch(t *testing.T) {
 	})
 	if tip, err := c.BranchTip(context.Background(), "o", "r", "release/next"); err != nil || tip != "72d7a86" {
 		t.Fatalf("BranchTip = %q, %v, want 72d7a86", tip, err)
+	}
+}
+
+// TestDescendsReadsTheComparison: only GitHub's "ahead" says that sha is past
+// from, and the request asks for the page that carries no changed files.
+func TestDescendsReadsTheComparison(t *testing.T) {
+	statuses := map[string]string{"later": "ahead", "same": "identical", "earlier": "behind", "elsewhere": "diverged"}
+	c := newClient(t, "", func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.RawQuery != "per_page=1&page=2" {
+			t.Errorf("query = %q", r.URL.RawQuery)
+		}
+		sha, ok := strings.CutPrefix(r.URL.Path, "/repos/o/r/compare/run...")
+		if !ok {
+			t.Errorf("path = %q", r.URL.Path)
+		}
+		switch status := statuses[sha]; {
+		case status != "":
+			fmt.Fprintf(w, `{"status":%q,"commits":[]}`, status)
+		case sha == "unknown":
+			w.WriteHeader(http.StatusNotFound)
+		default:
+			w.WriteHeader(http.StatusTeapot)
+		}
+	})
+	for sha, want := range map[string]bool{"later": true, "same": false, "earlier": false, "elsewhere": false, "unknown": false} {
+		if got, err := c.Descends(context.Background(), "o", "r", sha, "run"); err != nil || got != want {
+			t.Errorf("Descends(%s) = %t, %v, want %t", sha, got, err, want)
+		}
+	}
+	if got, err := c.Descends(context.Background(), "o", "r", "failed", "run"); err == nil || got {
+		t.Errorf("Descends over a failure = %t, %v, want an error", got, err)
 	}
 }
 

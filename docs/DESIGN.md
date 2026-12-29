@@ -2331,8 +2331,8 @@ would add a failure mode and an "unknown" arm for wording alone, and whether a
 listed release is the line's own or a mistake is a question glyph cannot answer
 whatever the setting says.
 
-**The walk-base rule has three prices, each measured on a stand-in API.** The
-rule has three prices, each measured 2026-09-29 on a stand-in API: the three
+**The walk-base rule has two prices, each measured on a stand-in API.** The
+rule has two prices, each measured 2026-09-29 on a stand-in API: the two
 blocks below.
 
 **A topic branch answers as of its fork point.** Forked between v1.0.0 and
@@ -2358,16 +2358,66 @@ keeps main's tree, with the same v1.2.2 (measured 2026-10-04 with
 `release --dry-run`: on both shapes two patches were refused and a minor then
 drafted v1.3.0; after either merge the next patch drafted v1.2.2).
 
-**A stale writer is narrowed, not closed.** A release run behind its ref's tip
-still writes from its older range, under either rule: at a docs-only `=` commit
-behind a published v0.2.0 the range folds none, and the standing v0.3.0 draft
-is deleted, hand region included; with no release between the run and the tip,
-the v0.2.0 draft is retagged down to v0.1.1 at the older sha. This rule closes
-only the case above — a range folding above none, behind a release published
-from glyph's verdict. Closing the rest needs a guard on the run's sha against
-its ref's tip, and no fleet incident asks for one — recorded here, on the
-precedent of the laptop hole the authority rule names. The next decision covers
-the stale writer that GitHub refuses.
+**A run whose commit a draft has already passed writes nothing, and ends at 1.**
+(t-z5vb) GitHub re-runs a push's run at that push's commit, so "Re-run all jobs"
+on an old run folds a shorter range than the one the draft was written from. A
+run that writes on that range takes the draft back to an older commit and an
+older version: the v2.0.0 draft at main's tip became v1.1.0 at the commit of an
+earlier push, and stayed so until the next push (measured 2026-12-28 at v8.1.2
+on a since-archived harness). At a docs-only `=` commit behind a published
+v0.2.0 the range folds none, and the standing v0.3.0 draft is deleted, hand
+region included (measured 2026-09-29 on a stand-in API). A push's run that the
+next push's run overtakes is the same writer, in a caller whose release runs are
+not queued behind one another.
+
+So `release` compares its target with the commit that each draft it would
+rewrite or delete points at, before the first write:
+
+- **A draft at the target or at a commit its history holds is this run's to
+  write.** Git answers that from the checkout, so an ordinary push, and the
+  newest run started again, cost no request.
+- **For any other draft, `release` asks GitHub for the branch's tip.** A run at
+  the tip writes: after a reset of the branch to an older commit, the draft
+  points at a commit the branch dropped, and this run corrects it.
+- **Behind the tip, `release` asks GitHub how the two commits compare.** A push
+  that lands after the checkout is not in the clone, so git cannot answer. Where
+  the draft's commit is the later one, the run writes nothing. Where the two
+  are on different histories, it writes.
+
+One such draft stops the whole run, every line of a `[[packages]]` repository
+included: the run that wrote it read a range that holds this one. The verdict is
+the refused run's, below: exit 1, the level and the next version the walk read,
+`action` none, and no `tag`, so no caller attaches this run's files to a later
+commit's draft. A dry run answers the same, because its `action` is what the
+real run would do. A read that fails ends the run at 4 with nothing written. The
+published floor and the body limit still refuse first, at 4. Mutation rows
+`release-old-run-takes-the-draft-back`,
+`release-reset-branch-keeps-the-dropped-commits-draft`,
+`release-push-asks-github-about-a-draft-in-its-history`,
+`release-draft-on-another-history-stops-the-run`,
+`release-unread-comparison-lets-an-old-run-write` and
+`release-dry-run-previews-a-write-the-real-run-skips`.
+
+Measured 2026-12-29 on glyph-livefire, with the draft at main's tip and "Re-run
+all jobs" on a run of the commit before it: v8.1.2 moved the draft back to that
+commit (run 52480740713, attempt 2), and glyph with this check left the draft's
+tag, target, body and attached file as they were (run 52481607424, attempt 2).
+The run at the tip updated the draft both times it ran (run 52482698472,
+attempts 1 and 2).
+
+Three prices are left. The drafts are listed once, so a newer run that writes
+between that listing and this run's write is still overwritten; a caller whose
+`concurrency` group queues its release runs, as README's does, never has two at
+once. Without `$GITHUB_REF` no branch is named, so a release run by hand from an
+old checkout still takes the draft back. And a draft that a human pointed at a
+branch instead of a commit is not compared.
+
+- **Rejected: refuse a run whose commit is not the branch's tip.** The next
+  decision has the reason: behind a tip whose push started no run, nothing would
+  write the draft.
+- **Rejected: refuse in the jobs that attach the files.** They read the draft
+  after glyph has moved it, so a refusal there leaves a draft whose files belong
+  to another commit than its target.
 
 **A run whose commit is no longer its branch's tip, and whose draft GitHub
 refuses, ends at 1.** (t-b81s) GitHub refuses a workflow's `GITHUB_TOKEN` a draft
@@ -2418,10 +2468,9 @@ refused run is green, and the draft waits for the next push. Mutation rows
 `release-write-rate-limit-reads-as-a-refusal`.
 
 - **Rejected: ask for the tip before every write, and write nothing behind it.**
-  It would close the stale writer above as well, and it takes the draft away
-  from runs GitHub lets write: behind a tip whose push started no run (a
-  `[skip ci]` commit, a push made with a `GITHUB_TOKEN`) nothing would write the
-  draft at all.
+  It takes the draft away from runs GitHub lets write: behind a tip whose push
+  started no run (a `[skip ci]` commit, a push made with a `GITHUB_TOKEN`)
+  nothing would write the draft at all.
 - **Rejected: send the refused update without its target.** GitHub takes it
   (measured the same day), and the draft then lists commits past the commit its
   tag would be cut on.
@@ -4994,10 +5043,11 @@ mutation row `packages-walk-refusal-names-one-tag-for-every-line`).
 **The published floor is per prefix.**
 
 **Exit `1` (no release) is answered only when every line folds to none.** One
-line moving is a release, unless GitHub refused a line its draft and the branch
-has moved on (§4, "A run whose commit is no longer its branch's tip, and whose
-draft GitHub refuses, ends at 1"). No new integer: the exit-code contract is frozen (§5),
-and every mixed outcome is legible in the machine verdict.
+line moving is a release, unless the branch has moved on and the draft is a
+newer commit's run's to write (§4, "A run whose commit a draft has already
+passed writes nothing, and ends at 1" and the decision after it). No new integer:
+the exit-code contract is frozen (§5), and every mixed outcome is legible in the
+machine verdict.
 
 **The machine verdict gains a per-line `packages` array; scalars stay
 single-line.** The machine verdict gains a per-line `packages` array (each

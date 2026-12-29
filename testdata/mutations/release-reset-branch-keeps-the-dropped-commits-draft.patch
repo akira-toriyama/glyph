@@ -1,0 +1,13 @@
+diff --git a/internal/cli/superseded.go b/internal/cli/superseded.go
+index e2dd77e..fc2e5d8 100644
+--- a/internal/cli/superseded.go
++++ b/internal/cli/superseded.go
+@@ -47,7 +47,7 @@ func overtakenRun(ctx context.Context, gh *github.Client, owner, repo string) (o
+ 	if err != nil {
+ 		return overtaken{}, false, err
+ 	}
+-	return overtaken{branch: branch, head: head, tip: tip}, tip != "" && tip != head, nil
++	return overtaken{branch: branch, head: head, tip: tip}, tip != "", nil
+ }
+ 
+ // behindDraft reports, as the reason to give, that a draft this run would

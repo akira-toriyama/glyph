@@ -1,0 +1,13 @@
+diff --git a/internal/cli/cmd_release.go b/internal/cli/cmd_release.go
+index c15274c..681969e 100644
+--- a/internal/cli/cmd_release.go
++++ b/internal/cli/cmd_release.go
+@@ -362,7 +362,7 @@ func releaseRun(ctx context.Context, o releaseOptions) error {
+ 	if berr != nil {
+ 		return berr
+ 	}
+-	if reason != "" {
++	if reason != "" && !o.dryRun {
+ 		return superseded(reason, nil)
+ 	}
+ 

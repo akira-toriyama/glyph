@@ -81,34 +81,48 @@ func TestReleaseOutputsAreWiredThroughAllThreeLayers(t *testing.T) {
 	}
 }
 
-// TestReleaseSupersededRunIsAGreenNoOp: a run GitHub refuses its draft because
-// main has moved on exits 1 with a level and a next version in its envelope,
-// the one shape of exit 1 that carries them (DESIGN §4, "A run whose commit is
-// no longer its branch's tip, and whose draft GitHub refuses, ends at 1"). The
-// step stays green, `release` is false, so nothing is built or attached, and
-// `next` is empty, which is what a caller's own upload job gates on.
+// TestReleaseSupersededRunIsAGreenNoOp: a run that main has moved on from exits
+// 1 with a level and a next version in its envelope when the draft is a newer
+// commit's, the one shape of exit 1 that carries them (DESIGN §4, "A run whose
+// commit a draft has already passed writes nothing, and ends at 1" and the
+// decision after it). The step stays green, `release` is false, so nothing is
+// built or attached, and a caller's own upload job finds nothing to attach to:
+// it gates on `next`, which is empty, or takes each `tag` out of `packages`,
+// where no line carries one.
 func TestReleaseSupersededRunIsAGreenNoOp(t *testing.T) {
 	requireTool(t, "jq")
 	script := extractRun(t, repoFile(t, filepath.Join(".github", "workflows", "release.yml")), "Compose the verdict and upsert the rolling DRAFT")
-	const envelope = `{"current":"v2.0.1","level":"patch","next":"v2.0.2","action":"none","commits":[],"pulls":[],"reason":"main has moved on"}`
-	bin, temp := t.TempDir(), t.TempDir()
-	output := filepath.Join(temp, "output")
-	writeStub(t, bin, "glyph", "printf '%s' "+shq(envelope)+"\nexit 1\n")
+	const line = `{"path":"haiku","current":"v0.1.0","level":"minor","next":"v0.2.0","action":"none","commits":[],"reason":"a poem"}`
+	for name, tc := range map[string]struct{ envelope, want string }{
+		"one line": {
+			`{"current":"v2.0.1","level":"patch","next":"v2.0.2","action":"none","commits":[],"pulls":[],"reason":"main has moved on"}`,
+			"release=false\nlevel=patch\ncurrent=v2.0.1\naction=none\npackages=\nnext=\n",
+		},
+		"packages": {
+			`{"current":"","level":"","action":"","packages":[` + line + `],"commits":[],"pulls":[],"reason":"main has moved on"}`,
+			"release=false\nlevel=\ncurrent=\naction=\npackages=[" + line + "]\nnext=\n",
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			bin, temp := t.TempDir(), t.TempDir()
+			output := filepath.Join(temp, "output")
+			writeStub(t, bin, "glyph", "printf '%s' "+shq(tc.envelope)+"\nexit 1\n")
 
-	run := runStep(t, script, unspecifiedShell, t.TempDir(), []string{
-		"PATH=" + bin + string(os.PathListSeparator) + os.Getenv("PATH"),
-		"RUNNER_TEMP=" + temp,
-		"GITHUB_OUTPUT=" + output,
-		"GH_TOKEN=stub",
-		"INSTALL_NOTES=",
-		"DRY_RUN=false",
-	})
-	if run.exit != 0 || !strings.Contains(run.stdout, "::notice::main has moved on") {
-		t.Errorf("want a green step whose notice is the reason:\n%s", run)
-	}
-	const want = "release=false\nlevel=patch\ncurrent=v2.0.1\naction=none\npackages=\nnext=\n"
-	if got := readIfAny(t, output); got != want {
-		t.Errorf("GITHUB_OUTPUT holds %q, want %q", got, want)
+			run := runStep(t, script, unspecifiedShell, t.TempDir(), []string{
+				"PATH=" + bin + string(os.PathListSeparator) + os.Getenv("PATH"),
+				"RUNNER_TEMP=" + temp,
+				"GITHUB_OUTPUT=" + output,
+				"GH_TOKEN=stub",
+				"INSTALL_NOTES=",
+				"DRY_RUN=false",
+			})
+			if run.exit != 0 || !strings.Contains(run.stdout, "::notice::main has moved on") {
+				t.Errorf("want a green step whose notice is the reason:\n%s", run)
+			}
+			if got := readIfAny(t, output); got != tc.want {
+				t.Errorf("GITHUB_OUTPUT holds %q, want %q", got, tc.want)
+			}
+		})
 	}
 }
 

@@ -1,0 +1,13 @@
+diff --git a/internal/github/release.go b/internal/github/release.go
+index 2835149..6d22cc9 100644
+--- a/internal/github/release.go
++++ b/internal/github/release.go
+@@ -378,7 +378,7 @@ func (c *Client) Descends(ctx context.Context, owner, repo, sha, from string) (b
+ 	if se, ok := errors.AsType[*statusError](err); ok && se.status == http.StatusNotFound {
+ 		return false, nil
+ 	}
+-	return cmp.Status == "ahead", flatten(err)
++	return cmp.Status != "" && cmp.Status != "behind", flatten(err)
+ }
+ 
+ func (c *Client) releaseURL(owner, repo string, id int64) string {

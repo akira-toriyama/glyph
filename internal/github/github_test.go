@@ -404,6 +404,7 @@ func TestOnlyDocumentedMethodsCarryAStatusOut(t *testing.T) {
 		"CommitPulls":   func(c *Client) error { _, err := c.CommitPulls(ctx, "o", "r", "s"); return err },
 		"CreateRelease": func(c *Client) error { _, err := c.CreateRelease(ctx, "o", "r", params); return err },
 		"DeleteRelease": func(c *Client) error { _, err := c.DeleteRelease(ctx, "o", "r", 11); return err },
+		"Descends":      func(c *Client) error { _, err := c.Descends(ctx, "o", "r", "s", "f"); return err },
 		"GenerateNotes": func(c *Client) error {
 			_, err := c.GenerateNotes(ctx, "o", "r", NotesParams{TagName: "v1.0.0"})
 			return err
@@ -443,9 +444,9 @@ func TestOnlyDocumentedMethodsCarryAStatusOut(t *testing.T) {
 					fmt.Fprint(w, `{"message":"No commit found for SHA: s"}`)
 				})
 				err := call(c)
-				if name == "TagExists" && status == http.StatusNotFound {
+				if (name == "TagExists" || name == "Descends") && status == http.StatusNotFound {
 					if err != nil {
-						t.Fatalf("TagExists over a 404 = %v, want its answer: no such tag", err)
+						t.Fatalf("%s over a 404 = %v, want its answer: no", name, err)
 					}
 					return
 				}
