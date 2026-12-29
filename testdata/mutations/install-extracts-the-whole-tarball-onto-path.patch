@@ -1,18 +1,18 @@
 diff --git a/.github/actions/install/action.yml b/.github/actions/install/action.yml
-index 46b4007..a90873b 100644
+index 6dc7e7d..4896ee2 100644
 --- a/.github/actions/install/action.yml
 +++ b/.github/actions/install/action.yml
-@@ -135,7 +135,7 @@ runs:
-         # That .goreleaser.yaml now stamps {{.Tag}} is internal/workflows' to hold.
+@@ -163,7 +163,7 @@ runs:
+         # leaves nothing in the PATH directory.
          stage="$RUNNER_TEMP/glyph-install"
          mkdir -p "$stage"
 -        tar -xzf "$RUNNER_TEMP/$file" -C "$stage" glyph
 +        tar -xzf "$RUNNER_TEMP/$file" -C "$stage"
-         # A binary that cannot answer (no --json before v1.0.0, or a crash)
-         # reports "" and is refused with the same annotation.
+         # A binary that cannot answer (a crash) reports "" and is refused with
+         # the same annotation.
          got="$("$stage/glyph" version --json | jq -r .version)" || got=""
-@@ -148,7 +148,7 @@ runs:
-         esac
+@@ -173,7 +173,7 @@ runs:
+         fi
  
          mkdir -p "$HOME/.local/bin"
 -        mv "$stage/glyph" "$HOME/.local/bin/glyph"

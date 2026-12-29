@@ -1,13 +1,13 @@
 diff --git a/.github/actions/install/action.yml b/.github/actions/install/action.yml
-index 05b534e..be2ea84 100644
+index 6dc7e7d..a9c8cdc 100644
 --- a/.github/actions/install/action.yml
 +++ b/.github/actions/install/action.yml
-@@ -142,7 +142,7 @@ runs:
-         # binary from the glyph-version input, which names an already released
-         # tag (glyph-livefire's release.yml records a drill doing exactly that).
-         # That .goreleaser.yaml now stamps {{.Tag}} is internal/workflows' to hold.
+@@ -161,7 +161,7 @@ runs:
+         # "dev", and the checks above prove only who built the tarball, not
+         # which version it is. It runs from a staging directory, so a refusal
+         # leaves nothing in the PATH directory.
 -        stage="$RUNNER_TEMP/glyph-install"
 +        stage="$HOME/.local/bin"
          mkdir -p "$stage"
          tar -xzf "$RUNNER_TEMP/$file" -C "$stage" glyph
-         # A binary that cannot answer (no --json before v1.0.0, or a crash)
+         # A binary that cannot answer (a crash) reports "" and is refused with

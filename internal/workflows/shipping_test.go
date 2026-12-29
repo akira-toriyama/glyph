@@ -93,8 +93,8 @@ func TestInstallActionRetriesSpanARealOutage(t *testing.T) {
 		`[ "$i" -eq 5 ]`,
 	} {
 		if !strings.Contains(body, want) {
-			t.Errorf("install action's attestation retry lost %q; the Sigstore/attestations API rides "+
-				"the same infrastructure that just proved able to stay down past a short retry", want)
+			t.Errorf("install action's attestation retry lost %q; gh downloads Sigstore's trust root before it "+
+				"verifies, and that download can fail like any other", want)
 		}
 	}
 }
@@ -474,13 +474,13 @@ func TestLdflagsNameTheRealVersionSymbols(t *testing.T) {
 	// v: the v5.0.0 asset answers `glyph version --json` with "5.0.0" (measured
 	// 2026-10-11 on the downloaded darwin_arm64 asset; v3.3.0-rc.2's answers
 	// "3.3.0-rc.2"), where build.sh, `go install …@v5.0.0` and README all say
-	// v5.0.0. This is the one guard of the tag stamp: the install action
-	// accepts a v-less stamp too, as the legacy form of every release through
-	// v5.0.0, so a revert to {{.Version}} would install without complaint.
+	// v5.0.0. The install action refuses a binary that does not report its tag,
+	// so a revert to {{.Version}} would stop the next release at its draft, with
+	// the tag already pushed.
 	if want := "-X " + wantPkg + ".Version={{.Tag}}"; !strings.Contains(repoFile(t, ".goreleaser.yaml"), want) {
 		t.Errorf(".goreleaser.yaml does not inject %q — any other template stamps released binaries with "+
-			"something that is not their tag ({{.Version}} drops the v: the v5.0.0 asset reports \"5.0.0\"), and "+
-			"the install action, which accepts the v-less form as legacy, would not notice", want)
+			"something that is not their tag ({{.Version}} drops the v: the v5.0.0 asset reports \"5.0.0\"), which "+
+			"the install action refuses", want)
 	}
 
 	// build.sh routes the same path through one PKG= variable, so the literal

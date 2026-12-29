@@ -227,12 +227,6 @@ func TestPRVerdictWritesTheTitleGlyphComputed(t *testing.T) {
 			why:     "no commit yields a sigil, or the listing sits at GitHub's cap",
 		},
 		{
-			name:    "a payload with no title is left alone",
-			current: ":sparkles:(cli)? add the thing",
-			why: "a caller pinning this workflow by branch or SHA passes glyph-version, and a release older than the " +
-				"field prints no title",
-		},
-		{
 			name:    "a title retitled since glyph read it is left alone",
 			title:   map[string]string{"text": ":sparkles:(cli)? add the thing", "sigil": "~", "rewrite": ":sparkles:(cli)~ add the thing"},
 			current: ":sparkles:(cli)? add the flag and its help",

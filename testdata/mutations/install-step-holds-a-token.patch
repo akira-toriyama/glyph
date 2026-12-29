@@ -1,0 +1,12 @@
+diff --git a/.github/actions/install/action.yml b/.github/actions/install/action.yml
+index 6dc7e7d..302a469 100644
+--- a/.github/actions/install/action.yml
++++ b/.github/actions/install/action.yml
+@@ -63,6 +63,7 @@ runs:
+       # release's assets still downloaded.
+       env:
+         VER: ${{ inputs.version }}
++        GH_TOKEN: ${{ inputs.token }}
+       run: |
+         set -euo pipefail
+         ver="$VER"

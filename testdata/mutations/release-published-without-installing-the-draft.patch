@@ -1,0 +1,17 @@
+diff --git a/.github/workflows/goreleaser.yml b/.github/workflows/goreleaser.yml
+index d423c3a..38a6513 100644
+--- a/.github/workflows/goreleaser.yml
++++ b/.github/workflows/goreleaser.yml
+@@ -338,12 +338,6 @@ jobs:
+           echo "$RUNNER_TEMP/draft-host" >> "$GITHUB_PATH"
+         if: steps.existing.outputs.release != 'published'
+ 
+-      - name: install the draft
+-        uses: $/.github/actions/install
+-        with:
+-          version: ${{ github.ref_name }}
+-        if: steps.existing.outputs.release != 'published'
+-
+       # The first public act. gh sends the release's own tag_name with the
+       # PATCH (cli/cli release/edit), so the draft keeps its tag; GitHub makes
+       # a non-prerelease the repository's `latest` on publish, a prerelease

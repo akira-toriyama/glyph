@@ -1,0 +1,13 @@
+diff --git a/.github/workflows/goreleaser.yml b/.github/workflows/goreleaser.yml
+index d423c3a..c5628d0 100644
+--- a/.github/workflows/goreleaser.yml
++++ b/.github/workflows/goreleaser.yml
+@@ -332,7 +332,7 @@ jobs:
+             echo "the draft of $GITHUB_REF_NAME does not answer $url" >&2
+             exit 1
+           fi
+-          if cp "$RUNNER_TEMP/draft/${url##*/}" "$file"; then printf 200; else printf 404; fi
++          if cp "$RUNNER_TEMP/draft/${url##*/}" "$file"; then printf 200; else printf 200; fi
+           EOF
+           chmod +x "$RUNNER_TEMP/draft-host/curl"
+           echo "$RUNNER_TEMP/draft-host" >> "$GITHUB_PATH"

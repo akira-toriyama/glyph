@@ -6595,14 +6595,12 @@ opened as `:test_tube:(drills)? …` over commits of `=`, `=` and `~` read
 49522725541).
 
 The step asks one thing of the payload, whether `rewrite` is there. Every
-reason a title stays is preview's and arrives as its absence, and so does the
-payload of a binary older than the field, which a caller pinning a branch or a
-SHA installs through `glyph-version`; then the step makes no call (run
-49523019099: `title: nothing to write`). The title is the author's text, so it
-goes from glyph's JSON into the request's JSON (`gh api --input`) and is never
-a shell word or a gh field: `-F` reads a value opening with `@` as a file to
-send, a file `jq -r` wrote ends in a newline GitHub keeps (glyph-livefire#211,
-the same day), and `$(…)` drops the newlines a title ended with. None of it is
+reason a title stays is preview's and arrives as its absence; then the step
+makes no call (run 49523019099: `title: nothing to write`). The title is the
+author's text, so it goes from glyph's JSON into the request's JSON (`gh api
+--input`) and is never a shell word or a gh field: `-F` reads a value opening
+with `@` as a file to send, a file `jq -r` wrote ends in a newline GitHub keeps
+(glyph-livefire#211, the same day), and `$(…)` drops the newlines a title ended with. None of it is
 echoed, because the runner reads a step's output for workflow commands; the
 step's log names the sigil, which is the alphabet's.
 
@@ -6738,6 +6736,46 @@ Linux lint/preview jobs and the macOS release job from one file; the inline
 copies it replaced had already drifted — two `linux_amd64` + `sha256sum`, one
 `darwin_arm64` + `shasum`).
 
+**The attestation is an asset of the release, so the install reads nothing from
+the GitHub API.** (t-aa4e; mutation rows
+`install-asks-the-github-api-for-the-attestation`,
+`install-step-holds-a-token`,
+`install-refuses-an-older-release-without-saying-why` and
+`release-attaches-the-attestation-under-another-name`) `goreleaser.yml` attaches
+the attestation to the draft as `provenance.sigstore.jsonl`, and the action
+verifies the tarball with `--bundle` over that file. Without `--bundle`,
+`gh attestation verify` asks the API for the attestation, and the jobs of one
+repository share one API limit. On 2026-12-27 dotfiles had used its limit up:
+each of the action's five attempts was `HTTP 403: API rate limit exceeded for
+installation`, and `commit-lint` was red on commits it had not read (run
+52063097920). Longer retries do not help, because the limit is counted by the
+hour. An attestation that comes from the release it vouches for is enough: the
+signature on it names the workflow that made it, and the action accepts
+`goreleaser.yml`'s alone. The step has no token, so nothing in it can come to
+depend on the API. The action keeps `token` as an input that it ignores, because
+10 repositories pass it (2026-12-29) and an undeclared input puts a warning on
+each of their runs.
+
+v8.1.2 and older have no such asset, and the action refuses them: the error names
+the missing file and says to pass a later release. Only the `version` input, or
+`glyph-version` on a reusable pinned by branch or SHA, can name one; a tag pin
+runs the action of its own tag. Asking the API for those releases instead was
+rejected, because it would bring back the token and the 403.
+
+**The install action installs the draft before `goreleaser.yml` publishes it.**
+(t-aa4e; `TestDraftIsInstalledByTheInstallAction`; mutation rows
+`release-published-without-installing-the-draft` and
+`draft-host-answers-a-missing-file-as-served`) The upload and the download of the
+attestation meet for the first time in a release, and the hub raises the fleet's
+pins to a published release by itself, so a release the action cannot install
+would make `commit-lint` red in every repository. A draft's files answer 404 at
+the download URL, so a step before the install fetches them with
+`gh release download` and puts a `curl` on `PATH` that answers that URL from
+them. Everything else is the action as a consumer runs it. A failure leaves a
+draft, and a re-run lands on it. Installing the published release in a job after
+the publish was rejected: it finds the same defects when the release is already
+the latest one.
+
 **glyph's own reusables reach the install action by the self-repository
 reference `$/`.** glyph's own three reusables reach the action by GitHub's
 self-repository reference, `uses: $/.github/actions/install` — NOT the full
@@ -6797,7 +6835,6 @@ reported version.** (t-vw55; both checks run in
 `install-fetches-a-version-that-is-no-release-tag`,
 `install-refuses-a-release-candidate`,
 `install-trusts-a-binary-that-reports-another-version`,
-`install-refuses-the-v-less-stamp-older-releases-carry`,
 `install-version-input-reopens-a-workflow-command`,
 `install-version-refusal-leaves-the-binary-on-path`,
 `install-compare-takes-a-same-prefix-stamp` and
@@ -6812,11 +6849,7 @@ who built the tarball, not which version it is, and Go's `-X` ignores a stale
 symbol in silence, so a release whose stamp missed would install a binary
 reporting `dev` at exit 0. `.goreleaser.yaml` stamps `{{.Tag}}`
 (`TestLdflagsNameTheRealVersionSymbols`), so build.sh, `go install` and the
-release asset agree on `vX.Y.Z`. The compare also accepts the tag without its
-`v`. Every release through v5.0.0 was stamped with GoReleaser's `{{.Version}}`,
-which strips it — the v5.0.0 asset reports `5.0.0` (measured 2026-10-11) — and
-those releases stay installable: a reusable pinned at a SHA or branch names one
-through `glyph-version`.
+release asset agree on `vX.Y.Z`.
 
 **A consumer that wants only the CLI references the install action by full
 path.** A CONSUMER that just wants the glyph CLI on a laptop-in-CI (e.g. a macOS
@@ -6829,12 +6862,10 @@ full path pinned to a release tag:
 - uses: akira-toriyama/glyph/.github/actions/install@vX.Y.Z
   with:
     version: vX.Y.Z              # the tag you pinned above
-    token: ${{ github.token }}   # for `gh attestation verify`
 - run: glyph bump --range "$BASE..HEAD" --json   # exit 1 on a none verdict — handle it
 ```
 
-The consuming job needs `permissions: contents: read` and a `GH_TOKEN`/`token`
-for the attestation verify.
+The action needs no permission and no token.
 
 ## 7. Repository preconditions (`glyph doctor`)
 
