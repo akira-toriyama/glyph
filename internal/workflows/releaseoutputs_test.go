@@ -2,6 +2,7 @@ package workflows
 
 import (
 	"fmt"
+	"os"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -77,6 +78,37 @@ func TestReleaseOutputsAreWiredThroughAllThreeLayers(t *testing.T) {
 	if got := strings.Count(body, "emit_packages\n"); got != 2 {
 		t.Errorf("the verdict step calls emit_packages %d time(s), want 2 (the none arm and the release arm) — "+
 			"the arm that lost its write answers \"\" and a packages caller reads that as NOT COMPUTED", got)
+	}
+}
+
+// TestReleaseSupersededRunIsAGreenNoOp: a run GitHub refuses its draft because
+// main has moved on exits 1 with a level and a next version in its envelope,
+// the one shape of exit 1 that carries them (DESIGN §4, "A run whose commit is
+// no longer its branch's tip, and whose draft GitHub refuses, ends at 1"). The
+// step stays green, `release` is false, so nothing is built or attached, and
+// `next` is empty, which is what a caller's own upload job gates on.
+func TestReleaseSupersededRunIsAGreenNoOp(t *testing.T) {
+	requireTool(t, "jq")
+	script := extractRun(t, repoFile(t, filepath.Join(".github", "workflows", "release.yml")), "Compose the verdict and upsert the rolling DRAFT")
+	const envelope = `{"current":"v2.0.1","level":"patch","next":"v2.0.2","action":"none","commits":[],"pulls":[],"reason":"main has moved on"}`
+	bin, temp := t.TempDir(), t.TempDir()
+	output := filepath.Join(temp, "output")
+	writeStub(t, bin, "glyph", "printf '%s' "+shq(envelope)+"\nexit 1\n")
+
+	run := runStep(t, script, unspecifiedShell, t.TempDir(), []string{
+		"PATH=" + bin + string(os.PathListSeparator) + os.Getenv("PATH"),
+		"RUNNER_TEMP=" + temp,
+		"GITHUB_OUTPUT=" + output,
+		"GH_TOKEN=stub",
+		"INSTALL_NOTES=",
+		"DRY_RUN=false",
+	})
+	if run.exit != 0 || !strings.Contains(run.stdout, "::notice::main has moved on") {
+		t.Errorf("want a green step whose notice is the reason:\n%s", run)
+	}
+	const want = "release=false\nlevel=patch\ncurrent=v2.0.1\naction=none\npackages=\nnext=\n"
+	if got := readIfAny(t, output); got != want {
+		t.Errorf("GITHUB_OUTPUT holds %q, want %q", got, want)
 	}
 }
 
