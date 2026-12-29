@@ -14,6 +14,10 @@ import (
 )
 
 const (
+	// commentonly is the program scripts/mutations.sh asks which Go files changed in
+	// their comments alone.
+	commentonly = "scripts/lib/commentonly/main.go"
+
 	ledgerFixtureTest = "package p\n\nimport \"testing\"\n\nfunc TestF(t *testing.T) {\n\tif F() != 1 {\n\t\tt.Fatal(\"F is not one\")\n\t}\n}\n"
 
 	// fReturnsTwoPatch breaks F; TestF is what must then fail.
@@ -39,6 +43,7 @@ func newLedgerFixture(t *testing.T, ledger string, patches map[string]string) st
 	for rel, content := range map[string]string{
 		"scripts/mutations.sh":          repoFile(t, "scripts/mutations.sh"),
 		"scripts/lib/trap.sh":           repoFile(t, "scripts/lib/trap.sh"),
+		commentonly:                     repoFile(t, commentonly),
 		"go.mod":                        fuzzFixtureMod,
 		"p/p.go":                        "package p\n\nfunc F() int { return 1 }\n",
 		"p/p_test.go":                   ledgerFixtureTest,
@@ -339,8 +344,10 @@ func commitAll(t *testing.T, dir, message string) {
 // local run measures, so each way a change reaches a row is held alone, by a row
 // nothing else selects: the file its patch mutates, a file under its package, its
 // patch, its line in the ledger. So is where the changes come from — a commit, the
-// working tree, an untracked file — and where they start, the fork point. The
-// final line counts the rows, and check.sh carries that count into its own.
+// working tree, an untracked file — and where they start, the fork point. Edited
+// comments reach a row through its patch alone: they can be the patch's context, and
+// they are no part of the code its package compiles to. The final line counts the
+// rows, and check.sh carries that count into its own.
 func TestMutationsRunnerMeasuresTheRowsTouchedSince(t *testing.T) {
 	for _, c := range []struct {
 		name  string
@@ -362,9 +369,22 @@ func TestMutationsRunnerMeasuresTheRowsTouchedSince(t *testing.T) {
 		{
 			name: "a file under a row's package, in the working tree",
 			touch: func(t *testing.T, dir string) {
-				testutil.WriteFile(t, dir, "p/reads_q_test.go", sinceFixturePReadsQ+"\n// p's tests moved.\n")
+				testutil.WriteFile(t, dir, "p/reads_q_test.go", sinceFixturePReadsQ+"\nvar _ = 1\n")
 			},
 			want: []string{"p-row.patch", "p-reads-q.patch"},
+		},
+		{
+			name: "comments and blank lines under a row's package",
+			touch: func(t *testing.T, dir string) {
+				testutil.WriteFile(t, dir, "p/reads_q_test.go", "// Package p reads q.\n"+sinceFixturePReadsQ+"\n\n// p's tests moved.\n")
+			},
+		},
+		{
+			name: "comments of a file a patch mutates",
+			touch: func(t *testing.T, dir string) {
+				testutil.WriteFile(t, dir, "q/q.go", sinceFixtureQ+"\n// That is all q answers.\n")
+			},
+			want: []string{"p-reads-q.patch", "q-row.patch"},
 		},
 		{
 			name: "an untracked file",

@@ -1,0 +1,12 @@
+diff --git a/scripts/lib/commentonly/main.go b/scripts/lib/commentonly/main.go
+index 86cf8b4..1d64d77 100644
+--- a/scripts/lib/commentonly/main.go
++++ b/scripts/lib/commentonly/main.go
+@@ -70,6 +70,6 @@ func code(path string) ([]string, bool) {
+ 		case lit == `"C"`:
+ 			return nil, false // the comment above import "C" is C code
+ 		}
+-		tokens = append(tokens, tok.String()+" "+lit)
++		tokens = append(tokens, tok.String())
+ 	}
+ }

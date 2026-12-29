@@ -276,6 +276,10 @@ const (
 	// go.mod never names, so a run under it read the line and copied nothing.
 	fixtureToolchain = "go9.8.7"
 
+	// fixtureLint is the golangci-lint that the fixture's go-ci.yml pins and its
+	// stub answers to.
+	fixtureLint = "2.12.2"
+
 	// floorArgs is how go-ci.yml hands its LINT_FLOOR to the action.
 	floorArgs    = "--enable=${{ env.LINT_FLOOR }}"
 	coverReports = `printf 'example.com/x/x.go:1:\tF\t100.0%%\ntotal:\t(statements)\t87.3%%\n'`
@@ -427,7 +431,7 @@ func hubGoCI(floor, args string) string {
 // empty leaves the step out altogether.
 func hubGoCIWithFloorStep(floor, args, floorStep string) string {
 	raw := "on:\n  workflow_call:\n    inputs:\n      golangci-lint-version:\n        type: string\n" +
-		"        default: 'v2.12.2'\n\njobs:\n  test:\n"
+		"        default: 'v" + fixtureLint + "'\n\njobs:\n  test:\n"
 	if floor != "" {
 		raw += "    env:\n      LINT_FLOOR: " + floor + "\n"
 	}
@@ -555,11 +559,7 @@ func newCheckFixture(t *testing.T) *checkFixture {
 	f.git("update-ref", "refs/remotes/origin/main", "HEAD")
 
 	f.stubGo(coverReports)
-	writeStub(t, f.stubs, "golangci-lint", `if [ "$1" = --version ]; then
-  echo 'golangci-lint has version 2.12.2 built with go1.26.5 from (unknown) on (unknown)'
-  exit 0
-fi
-`+recordArgv(f.lintLog))
+	f.stubLint(fixtureLint)
 	writeStub(t, f.stubs, "jq", "exit 0\n")
 
 	f.env = []string{
@@ -591,6 +591,16 @@ case "$1" in
   tool) `+cover+` ;;
 esac
 `)
+}
+
+// stubLint puts a golangci-lint of the given version on the script's PATH.
+func (f *checkFixture) stubLint(version string) {
+	f.t.Helper()
+	writeStub(f.t, f.stubs, "golangci-lint", `if [ "$1" = --version ]; then
+  echo 'golangci-lint has version `+version+` built with go1.26.5 from (unknown) on (unknown)'
+  exit 0
+fi
+`+recordArgv(f.lintLog))
 }
 
 // without takes tools off the script's PATH: their stubs, and the host's own
@@ -1260,6 +1270,39 @@ func TestCheckScriptFinalLineSaysWhoJudgedTheLint(t *testing.T) {
 
 		if final := f.runGreen(); !strings.Contains(final, "commit-lint judged by this tree, CI judges at a tag commit-lint.yml no longer names") {
 			t.Errorf("the final line does not say the pin is unreadable: %s", final)
+		}
+	})
+}
+
+// TestCheckScriptFinalLineSaysWhichLinterIsNewer: a golangci-lint that is not CI's
+// weakens the ✓ line in a direction that depends on which of the two is newer. Told
+// that CI's is newer when it is the older one, the reader looks for findings this run
+// could not make, where it made some that CI cannot (v2.16.0 here and v2.14.0 in CI,
+// 2026-12-29; t-2hj4).
+func TestCheckScriptFinalLineSaysWhichLinterIsNewer(t *testing.T) {
+	const (
+		ciNewer = "are invisible to this run"
+		ciOlder = "stop this run and never show in CI"
+	)
+	for _, c := range []struct{ name, here, want string }{
+		{"CI's, though not as text", "2.6.2", ciNewer},
+		{"CI's, by a patch", "2.12.1", ciNewer},
+		{"this one", "2.16.0", ciOlder},
+		{"this one, though not as text", "10.0.0", ciOlder},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			f := newCheckFixture(t)
+			f.stubLint(c.here)
+			want := "SKEWED FROM CI: golangci-lint v" + c.here + " here vs v" + fixtureLint + " in CI — findings only the newer one has " + c.want
+			if final := f.runGreen(); !strings.Contains(final, want) {
+				t.Errorf("the final line does not carry %q: %s", want, final)
+			}
+		})
+	}
+
+	t.Run("neither", func(t *testing.T) {
+		if final := newCheckFixture(t).runGreen(); strings.Contains(final, "SKEWED FROM CI") {
+			t.Errorf("the final line claims a skew between two equal versions: %s", final)
 		}
 	})
 }

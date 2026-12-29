@@ -558,7 +558,12 @@ if [ -z "$want_lint" ]; then
 elif [ -z "$got_lint" ]; then
   LINT_SKEW="golangci-lint: could not read the LOCAL version, so this run cannot say it matched CI"
 elif [ "$want_lint" != "$got_lint" ]; then
-  LINT_SKEW="golangci-lint v$got_lint here vs v$want_lint in CI — findings only the newer one has are invisible to this run"
+  # Numbers field by field: as text, 2.6.2 comes after 2.12.2.
+  if [ "$(printf '%s\n' "$want_lint" "$got_lint" | sort -t. -k1,1n -k2,2n -k3,3n | tail -1)" = "$want_lint" ]; then
+    LINT_SKEW="golangci-lint v$got_lint here vs v$want_lint in CI — findings only the newer one has are invisible to this run"
+  else
+    LINT_SKEW="golangci-lint v$got_lint here vs v$want_lint in CI — findings only the newer one has stop this run and never show in CI"
+  fi
 fi
 # The fleet's floor, as go-ci.yml at the pin hands it to the action: defined once
 # as the job's LINT_FLOOR, passed as `args: --enable=${{ env.LINT_FLOOR }}`.

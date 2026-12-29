@@ -1,0 +1,12 @@
+diff --git a/scripts/mutations.sh b/scripts/mutations.sh
+index 7f5db1b..2ea90aa 100755
+--- a/scripts/mutations.sh
++++ b/scripts/mutations.sh
+@@ -224,7 +224,6 @@ if [ -n "$SINCE" ]; then
+       while ((getline line < commentonly) > 0) same[line] = 1
+       while ((getline line < touched) > 0) {
+         paths[line] = 1
+-        if (line in same) continue
+         dirs["."] = 1
+         while (sub(/\/[^\/]*$/, "", line)) dirs[line] = 1
+       }
