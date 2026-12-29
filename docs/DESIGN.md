@@ -2332,8 +2332,8 @@ the v0.2.0 draft is retagged down to v0.1.1 at the older sha. This rule closes
 only the case above — a range folding above none, behind a release published
 from glyph's verdict. Closing the rest needs a guard on the run's sha against
 its ref's tip, and no fleet incident asks for one — recorded here, on the
-precedent of the laptop hole the authority rule names. The incident there was is
-the next decision's: a stale writer GitHub refuses.
+precedent of the laptop hole the authority rule names. The next decision covers
+the stale writer that GitHub refuses.
 
 **A run whose commit is no longer its branch's tip, and whose draft GitHub
 refuses, ends at 1.** (t-b81s) GitHub refuses a workflow's `GITHUB_TOKEN` a draft
@@ -2375,7 +2375,9 @@ the same on the 200 and the 403). What separates them is the branch: glyph reads
 its tip after a refusal, and only a tip that is not the checkout's HEAD makes
 the run superseded. At the tip, with no `$GITHUB_REF`, or with the tip
 unreadable, the refusal stays 4. A token that may not write is therefore green
-on a superseded run and red on the tip's. Mutation rows
+on a superseded run and red on the tip's. One price is left: glyph does not look
+for the tip's run, so behind a `[skip ci]` tip that changes a workflow the
+refused run is green, and the draft waits for the next push. Mutation rows
 `release-superseded-by-a-newer-commit-goes-red`,
 `release-refused-at-the-tip-ends-green`,
 `release-superseded-run-names-a-tag-it-did-not-write` and
