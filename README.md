@@ -759,7 +759,9 @@ pull when there is one and drop the parens with it when there is not. The
 template is one line and opens with a list marker (`- `, `* ` or `+ `) — each
 rendered line is fenced against @mentions on its own, which holds only when each
 line is its own list item (DESIGN §3) — and the loader refuses one that holds a
-line ending or opens with anything else. It refuses a
+line ending or opens with anything else. In a TOML `"""` string, put the closing
+quotes on the template's own line: on the next line, they leave a line ending in
+the template. The loader refuses a
 `<` where a rendered line can start a block, too, because GitHub opens an HTML
 block there, and no escape works inside one: a value in it would render raw —
 write text of the template's own before the `<` on its line (blanks, list-item
